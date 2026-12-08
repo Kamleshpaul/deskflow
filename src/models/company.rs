@@ -1,0 +1,153 @@
+use laravel::auth::{Access, policy};
+use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+
+use crate::models::{Booking, Location, Membership, User};
+
+#[model]
+pub struct Company {
+    pub id: u64,
+    pub name: String,
+    pub slug: String,
+    pub invite_code: String,
+    #[default]
+    pub timezone: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub memberships: HasMany<Membership>,
+    #[has_many]
+    pub locations: HasMany<Location>,
+    #[has_many]
+    pub bookings: HasMany<Booking>,
+    #[has_one]
+    pub settings: HasOne<Option<CompanySettings>>,
+}
+
+pub struct CompanyPolicy;
+
+#[policy]
+impl CompanyPolicy {
+    pub async fn manage(user: &User, company: &Company) -> laravel::Result<Access> {
+        if Membership::is_admin(user.id, company.id).await? {
+            Ok(Access::allow())
+        } else {
+            Ok(Access::deny("Only company admins can manage this company."))
+        }
+    }
+}
+
+#[model(table = "company_settings")]
+pub struct CompanySettings {
+    pub id: u64,
+    pub company_id: u64,
+    #[default]
+    pub max_days_ahead: i64,
+    #[default]
+    pub allowed_weekdays: i64,
+    #[default]
+    pub allow_past: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub company: BelongsTo<Company>,
+}
+
+#[derive(Clone, Debug)]
+pub struct BookingRules {
+    pub max_days_ahead: i64,
+    pub allowed_weekdays: i64,
+    pub allow_past: bool,
+}
+
+impl Default for BookingRules {
+    fn default() -> Self {
+        BookingRules {
+            max_days_ahead: 30,
+            allowed_weekdays: weekdays::WEEKDAYS,
+            allow_past: false,
+        }
+    }
+}
+
+impl From<&CompanySettings> for BookingRules {
+    fn from(settings: &CompanySettings) -> Self {
+        BookingRules {
+            max_days_ahead: settings.max_days_ahead,
+            allowed_weekdays: settings.allowed_weekdays,
+            allow_past: settings.allow_past,
+        }
+    }
+}
+
+impl CompanySettings {
+    pub async fn for_company(company_id: u64) -> laravel::Result<Option<CompanySettings>> {
+        CompanySettings::query()
+            .filter(CompanySettings::company_id.eq(company_id))
+            .first()
+            .await
+    }
+
+    /// The company's booking rules, falling back to the defaults when no settings row exists.
+    pub async fn rules_for(company_id: u64) -> laravel::Result<BookingRules> {
+        Ok(CompanySettings::for_company(company_id)
+            .await?
+            .as_ref()
+            .map(BookingRules::from)
+            .unwrap_or_default())
+    }
+}
+
+/// The `allowed_weekdays` bitmask: Monday is bit 0, Sunday is bit 6.
+pub mod weekdays {
+    use laravel::time::Weekday;
+
+    pub const MONDAY: i64 = 1 << 0;
+    pub const TUESDAY: i64 = 1 << 1;
+    pub const WEDNESDAY: i64 = 1 << 2;
+    pub const THURSDAY: i64 = 1 << 3;
+    pub const FRIDAY: i64 = 1 << 4;
+    pub const SATURDAY: i64 = 1 << 5;
+    pub const SUNDAY: i64 = 1 << 6;
+
+    pub const WEEKDAYS: i64 = MONDAY | TUESDAY | WEDNESDAY | THURSDAY | FRIDAY;
+    pub const ALL: i64 = WEEKDAYS | SATURDAY | SUNDAY;
+
+    pub fn bit(weekday: Weekday) -> i64 {
+        1 << (weekday as i64 - 1)
+    }
+
+    pub fn allows(mask: i64, weekday: Weekday) -> bool {
+        mask & bit(weekday) != 0
+    }
+}
+
+#[factory(Company)]
+pub struct CompanyFactory;
+
+impl CompanyFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Company> {
+        create!(Company {
+            name: fake.company(),
+            slug: fake.unique().slug(),
+            invite_code: fake.unique().alphanumeric(8).to_uppercase(),
+            timezone: "UTC",
+        })
+    }
+}
+
+#[factory(CompanySettings)]
+pub struct CompanySettingsFactory;
+
+impl CompanySettingsFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<CompanySettings> {
+        create!(CompanySettings {
+            company: Company::factory(),
+            max_days_ahead: 30,
+            allowed_weekdays: weekdays::WEEKDAYS,
+            allow_past: false,
+        })
+    }
+}
