@@ -1,34 +1,165 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# DeskFlow
 
-## About Laravel
+An open-source desk-booking app for hybrid offices, modeled on
+[workplacify](https://github.com/igeligel/workplacify).
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Companies model their offices as **Location → Building → Floor → Seats**. Admins draw seats on a floor
+plan with a visual builder. Members book a seat for a day and watch availability update live.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+> **Status: work in progress.** See [plan.md](plan.md) for the full design and the phase checklist.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Features
 
-## Learning Laravel
+- **Multi-tenant companies.** Users create a company or join one with an invite code, and can belong to
+  several companies.
+- **Two roles per company.**
+  - **Admin:** manages locations, buildings, floors, seats, members, booking rules, and all bookings.
+  - **User:** browses floors and books or cancels their own seat.
+- **Seat interaction builder.** Drag-and-drop seats over a floor-plan image: place, move, resize,
+  rotate, multi-select, box-select, duplicate, add a row of seats, snap to grid, and undo/redo.
+- **Whole-day booking.** One person per seat per day and one seat per person per day, enforced in a
+  transaction and by unique indexes. Company rules cover allowed weekdays, how far ahead people can
+  book, and whether past dates are allowed.
+- **Realtime.** The dashboard and floor maps update live through Laravel Reverb WebSockets.
+- **Queues.** Stats recalculation, confirmations, and broadcasts run as background jobs. A load
+  simulator pushes hundreds of bookings through the queue.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Tech stack
 
-## Code of Conduct
+| Layer     | Choice                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------- |
+| Backend   | [Laravel for Rust](https://laravel.com/rust/docs) (beta, Axum + Tokio)                   |
+| Database  | SQLite                                                                                   |
+| Frontend  | Inertia v3 · React 19 · TypeScript · Tailwind CSS v4 · Vite Plus                         |
+| UI        | [shadcn/ui](https://ui.shadcn.com) · lucide-react                                        |
+| Realtime  | [Laravel Reverb](https://laravel.com/rust/docs/websockets) + Laravel Echo                |
+| Queue     | Laravel queues (database driver, `jobs` table)                                           |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Requirements
 
-## Security Vulnerabilities
+- Rust 1.99+
+- Node.js LTS (22.18+)
+- The [Laravel CLI](https://laravel.com/rust/docs/installation): `curl -fsSL https://laravel.com/install.sh | sh`
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+## Getting started
+
+```bash
+git clone <repo-url> deskflow && cd deskflow
+cp .env.example .env            # then set APP_KEY and REVERB_APP_SECRET
+npm install
+laravel migrate:fresh --seed    # creates storage/app/database.sqlite with demo data
+laravel dev                     # app + queue worker + Vite + Reverb
+```
+
+Open <http://127.0.0.1:8000>.
+
+### Demo accounts
+
+All passwords are `password`.
+
+| Email               | Company               | Role  |
+| ------------------- | --------------------- | ----- |
+| `admin@demo.test`   | Acme (`/c/acme`)      | Admin |
+| `user@demo.test`    | Acme (`/c/acme`)      | User  |
+| `admin@globex.test` | Globex (`/c/globex`)  | Admin |
+
+New users can join Acme with the invite code `ACME-DEMO`.
+
+The seed creates the following:
+
+- **Acme:** Berlin and London locations, about 120 seats, about 40 members, and about 600 bookings from
+  two weeks ago to two weeks ahead.
+- **Globex:** a small second tenant for checking tenant isolation.
+
+### Realtime and load testing
+
+`laravel dev` starts the Reverb WebSocket server alongside the app and the queue worker. To watch the
+dashboard update under load, open `/c/acme` in a browser and run:
+
+```bash
+laravel simulate:bookings --company=acme --count=500 --days=14
+```
+
+Each simulated booking runs as a queued job. Bursts of bookings are debounced into one stats
+recalculation, and the result is broadcast on the private `company.{id}` channel.
+
+> SQLite runs in **WAL mode** (`journal_mode=wal`), so reads (page loads, dashboard queries) continue
+> while the queue worker writes. `busy_timeout=5000` makes a writer wait up to 5 seconds for the lock
+> instead of failing at once with `database is locked`. `synchronous=normal` is the safe, faster setting
+> for WAL.
+>
+> SQLite still allows only one writer at a time. The queue smooths out spikes, but for production-scale
+> traffic switch to Postgres or MySQL with the Redis queue driver. Both are Cargo features of
+> `laravel-rust`.
+
+### Environment
+
+The keys that matter in `.env`:
+
+```ini
+DB_CONNECTION=sqlite
+DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000
+QUEUE_CONNECTION=database
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=...
+REVERB_APP_KEY=...
+REVERB_APP_SECRET=...      # server only, never exposed to the browser
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+```
+
+## Project layout
+
+```
+src/
+  app.rs                 application config: migrations, auth, routing, middleware
+  routes/                web.rs, api.rs, channels.rs (broadcast channel authorization)
+  http/handlers/         resource handlers (auth, dashboard, admin/*, bookings, ...)
+  http/middleware/       Inertia shared props, company member/admin guards
+  models/                Company, Membership, Location, Building, Floor, Seat, Booking
+                         (each with its factory and policy)
+  events/  jobs/         broadcast events and queued jobs
+  console/               simulate:bookings and other commands
+database/
+  migrations/            forward-only Rust migrations
+  seeders/               demo + dummy data
+resources/js/
+  pages/                 Inertia pages (Auth, Onboarding, Dashboard, Admin/*, ...)
+  layouts/               AppLayout (sidebar + company switcher), AuthLayout
+  components/ui/         shadcn/ui
+  components/floor/      FloorCanvas, SeatBuilder, Inspector, BuilderToolbar
+  hooks/                 useCompanyChannel (Echo), ...
+tests/                   cargo feature tests
+```
+
+## Development
+
+| Task                | Command                                  |
+| ------------------- | ---------------------------------------- |
+| Run everything      | `laravel dev`                            |
+| Reset database      | `laravel migrate:fresh --seed`           |
+| New migration       | `laravel make:migration create_x_table`  |
+| List routes         | `laravel route:list -v`                  |
+| Rust tests          | `cargo test`                             |
+| Rust lint / format  | `cargo clippy --all-targets` · `cargo fmt` |
+| Frontend typecheck  | `npm run types:check`                    |
+| Frontend lint/format| `npm run check` · `npm run check:fix`    |
+| Production build    | `npm run build && cargo run --release`   |
+
+While the app runs, a demo of the seat builder is at `/dev/floor-builder` (outside production only).
+
+## Roadmap
+
+- [x] Scaffold, SQLite, shadcn/ui, email + password auth
+- [x] Data model, booking rules, policies
+- [x] Seat builder components
+- [ ] Tenancy: companies, onboarding, roles, members, settings *(in progress)*
+- [ ] Realtime (Reverb), queued jobs, load simulator, dummy data seed *(in progress)*
+- [ ] Admin CRUD for locations, buildings, and floors, plus floor-plan upload and builder save
+- [ ] Booking flow: date picker, live floor map, my bookings, admin bookings view
+- [ ] Time slots, recurring bookings, favorite seats, utilization reports
 
 ## License
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
