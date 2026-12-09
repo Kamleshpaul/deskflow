@@ -1,9 +1,9 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Image as ImageIcon, Layers, LayoutGrid, Pencil, Plus, Trash2 } from 'lucide-react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
 import ConfirmDelete from '@/components/admin/ConfirmDelete';
 import EmptyState from '@/components/admin/EmptyState';
+import PageHeader from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,26 +38,25 @@ export default function FloorsIndex({ location, building, floors }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex flex-col gap-2">
-                        <Breadcrumbs
-                            items={[
-                                { label: 'Locations', href: '/admin/locations' },
-                                { label: location.name, href: `/admin/locations/${location.id}/buildings` },
-                                { label: building.name, href: root },
-                                { label: 'Floors' },
-                            ]}
-                        />
-                        <h1 className="text-2xl font-semibold tracking-tight">Floors in {building.name}</h1>
-                        <p className="text-muted-foreground">Upload a floor plan and lay out seats on each floor.</p>
-                    </div>
-                    <Button asChild>
-                        <Link href={`${root}/create`}>
-                            <Plus /> New floor
-                        </Link>
-                    </Button>
-                </div>
+            <Head title={`Floors in ${building.name}`} />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title={`Floors in ${building.name}`}
+                    description="Upload a floor plan and lay out seats on each floor."
+                    breadcrumbs={[
+                        { label: 'Locations', href: '/admin/locations' },
+                        { label: location.name, href: `/admin/locations/${location.id}/buildings` },
+                        { label: building.name, href: root },
+                        { label: 'Floors' },
+                    ]}
+                    actions={
+                        <Button asChild>
+                            <Link href={`${root}/create`}>
+                                <Plus /> New floor
+                            </Link>
+                        </Button>
+                    }
+                />
 
                 {floors.length === 0 ? (
                     <EmptyState
@@ -97,7 +96,7 @@ export default function FloorsIndex({ location, building, floors }: Props) {
                                                 <div className="flex flex-col gap-1">
                                                     <Link
                                                         href={`/admin/floors/${floor.id}/seats`}
-                                                        className="inline-flex items-center gap-1.5 font-medium hover:underline"
+                                                        className="inline-flex items-center gap-1.5 font-medium hover:text-primary hover:underline"
                                                     >
                                                         <Layers className="size-3.5" />
                                                         {floor.name}
@@ -132,7 +131,11 @@ export default function FloorsIndex({ location, building, floors }: Props) {
                                                         description="This also deletes its seats and their bookings. This cannot be undone."
                                                         onConfirm={() => deleteFloor(floor)}
                                                     >
-                                                        <Button variant="ghost" size="sm" className="text-destructive">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        >
                                                             <Trash2 /> Delete
                                                         </Button>
                                                     </ConfirmDelete>

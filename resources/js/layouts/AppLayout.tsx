@@ -1,5 +1,4 @@
 import { Link, usePage } from '@inertiajs/react';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import {
     BookmarkCheck,
     Building,
@@ -12,9 +11,12 @@ import {
     Settings,
     Users,
 } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
+import { LogoMark } from '@/components/logo';
+import { PageTitleContext } from '@/components/page-header';
+import { AppearanceMenuItems } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -41,12 +43,44 @@ import {
     SidebarProvider,
     SidebarRail,
     SidebarTrigger,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import type { SharedProps } from '@/types/auth';
 
 interface Props {
     children: ReactNode;
+}
+
+const sectionLabels: Record<string, string> = {
+    admin: 'Admin',
+    locations: 'Locations',
+    buildings: 'Buildings',
+    floors: 'Floors',
+    seats: 'Seat builder',
+    members: 'Members',
+    settings: 'Settings',
+    bookings: 'Bookings',
+    dashboard: 'Dashboard',
+    book: 'Book a seat',
+    'my-bookings': 'My bookings',
+    onboarding: 'Get started',
+    login: 'Log in',
+    register: 'Register',
+    create: 'New',
+    edit: 'Edit',
+};
+
+function routeLabel(path: string): string {
+    const segments = path.split('/').filter((segment) => segment.length > 0 && !/^\d+$/.test(segment));
+    const last = segments.at(-1);
+
+    if (!last) {
+        return 'Dashboard';
+    }
+
+    return sectionLabels[last] ?? last.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function initials(name: string): string {
@@ -58,12 +92,27 @@ function initials(name: string): string {
         .toUpperCase();
 }
 
+/** Closes the mobile sidebar sheet whenever Inertia navigates. */
+function SidebarAutoClose() {
+    const { isMobile, setOpenMobile } = useSidebar();
+    const { url } = usePage();
+
+    useEffect(() => {
+        if (isMobile) {
+            setOpenMobile(false);
+        }
+    }, [url, isMobile, setOpenMobile]);
+
+    return null;
+}
+
 export default function AppLayout({ children }: Props) {
     const page = usePage<SharedProps>();
     const { auth, currentCompany } = page.props;
     const user = auth.user;
     const path = page.url.split('?')[0];
     const isAdmin = currentCompany?.role === 'admin';
+    const [pageTitle, setPageTitle] = useState<string | null>(null);
 
     const mainNav = currentCompany
         ? [
@@ -81,6 +130,14 @@ export default function AppLayout({ children }: Props) {
               { title: 'Bookings', href: '/admin/bookings', icon: ClipboardList },
           ]
         : [];
+
+    function isActive(href: string): boolean {
+        if (path === href || path.startsWith(`${href}/`)) {
+            return true;
+        }
+
+        return href === '/book' && path.startsWith('/floors');
+    }
 
     useEffect(() => {
         const sharedFlash = page.props.flash;
@@ -100,32 +157,46 @@ export default function AppLayout({ children }: Props) {
         }
     }, [page]);
 
+    const activeClass =
+        'bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary data-active:bg-primary/10 data-active:text-primary';
+
     return (
         <TooltipProvider>
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"
+            >
+                Skip to content
+            </a>
             <SidebarProvider>
                 <Sidebar collapsible="icon">
                     <SidebarHeader>
                         <SidebarMenu>
                             <SidebarMenuItem>
-                                <SidebarMenuButton size="lg" tooltip={currentCompany?.name ?? 'DeskFlow'}>
-                                    <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                                        <Building className="size-4" />
-                                    </div>
-                                    <div className="grid flex-1 text-left text-sm leading-tight">
-                                        <span className="truncate font-medium">
-                                            {currentCompany?.name ?? 'DeskFlow'}
-                                        </span>
-                                        {!currentCompany && (
-                                            <span className="truncate text-xs text-muted-foreground">
-                                                No company yet
+                                <SidebarMenuButton size="lg" asChild tooltip={currentCompany?.name ?? 'DeskFlow'}>
+                                    <Link href="/dashboard">
+                                        <LogoMark className="size-8! shrink-0" />
+                                        <div className="grid flex-1 text-left text-sm leading-tight">
+                                            <span className="truncate font-medium">
+                                                {currentCompany?.name ?? 'DeskFlow'}
                                             </span>
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {currentCompany
+                                                    ? isAdmin
+                                                        ? 'Administrator'
+                                                        : 'Member'
+                                                    : 'No company yet'}
+                                            </span>
+                                        </div>
+                                        {currentCompany && (
+                                            <Badge
+                                                variant="outline"
+                                                className="ml-auto h-4 border-primary/20 px-1.5 text-[10px] font-medium text-primary"
+                                            >
+                                                {isAdmin ? 'Admin' : 'Member'}
+                                            </Badge>
                                         )}
-                                    </div>
-                                    {currentCompany && (
-                                        <Badge variant="secondary" className="ml-auto">
-                                            {isAdmin ? 'Admin' : 'Member'}
-                                        </Badge>
-                                    )}
+                                    </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
                         </SidebarMenu>
@@ -139,8 +210,9 @@ export default function AppLayout({ children }: Props) {
                                         <SidebarMenuItem key={item.href}>
                                             <SidebarMenuButton
                                                 asChild
-                                                isActive={path === item.href}
+                                                isActive={isActive(item.href)}
                                                 tooltip={item.title}
+                                                className={isActive(item.href) ? activeClass : undefined}
                                             >
                                                 <Link href={item.href}>
                                                     <item.icon />
@@ -161,8 +233,9 @@ export default function AppLayout({ children }: Props) {
                                             <SidebarMenuItem key={item.href}>
                                                 <SidebarMenuButton
                                                     asChild
-                                                    isActive={path === item.href}
+                                                    isActive={isActive(item.href)}
                                                     tooltip={item.title}
+                                                    className={isActive(item.href) ? activeClass : undefined}
                                                 >
                                                     <Link href={item.href}>
                                                         <item.icon />
@@ -203,6 +276,8 @@ export default function AppLayout({ children }: Props) {
                                     >
                                         <DropdownMenuLabel>My account</DropdownMenuLabel>
                                         <DropdownMenuSeparator />
+                                        <AppearanceMenuItems />
+                                        <DropdownMenuSeparator />
                                         <DropdownMenuItem asChild>
                                             <Link href="/logout" method="post" as="button" className="w-full">
                                                 <LogOut />
@@ -216,15 +291,20 @@ export default function AppLayout({ children }: Props) {
                     </SidebarFooter>
                     <SidebarRail />
                 </Sidebar>
-                <SidebarInset>
-                    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                        <SidebarTrigger className="-ml-1" />
-                        <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-                        <span className="text-sm font-medium">{currentCompany?.name ?? 'DeskFlow'}</span>
-                    </header>
-                    <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">{children}</div>
+                <SidebarInset id="main-content" tabIndex={-1} className="focus:outline-none">
+                    <PageTitleContext.Provider value={setPageTitle}>
+                        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+                            <SidebarTrigger className="-ml-1" />
+                            <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+                            <span className="truncate text-sm font-medium text-foreground">
+                                {pageTitle ?? routeLabel(path)}
+                            </span>
+                        </header>
+                        <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">{children}</div>
+                    </PageTitleContext.Provider>
                 </SidebarInset>
                 <Toaster />
+                <SidebarAutoClose />
             </SidebarProvider>
         </TooltipProvider>
     );

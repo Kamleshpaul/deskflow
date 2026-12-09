@@ -1,28 +1,33 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
+import { clamp } from './geometry';
+import { SEAT_TONES, SELECTED_TONE } from '@/lib/seat-colors';
+import type { SeatToneColors } from '@/lib/seat-colors';
 import type { ResizeHandle, Seat, SeatKind, SeatStatus } from '../../types/floor';
 
-interface Palette {
-    fill: string;
-    stroke: string;
-    text: string;
-}
-
-const KIND_PALETTES: Record<SeatKind, Palette> = {
-    desk: { fill: '#e0f2fe', stroke: '#0284c7', text: '#0c4a6e' },
-    standing: { fill: '#fef3c7', stroke: '#d97706', text: '#78350f' },
-    room: { fill: '#ede9fe', stroke: '#7c3aed', text: '#4c1d95' },
-};
-
-const STATUS_PALETTES: Record<SeatStatus, Palette> = {
-    free: { fill: '#dcfce7', stroke: '#16a34a', text: '#14532d' },
-    taken: { fill: '#ffe4e6', stroke: '#e11d48', text: '#881337' },
-    mine: { fill: '#dbeafe', stroke: '#2563eb', text: '#1e3a8a' },
-    inactive: { fill: '#e2e8f0', stroke: '#94a3b8', text: '#475569' },
-    selected: { fill: '#e0e7ff', stroke: '#4338ca', text: '#312e81' },
-};
-
+/** Smallest label we are willing to render, in screen pixels. */
+const MIN_LABEL_PX = 10;
+/** Smallest tap target we aim for, in screen pixels. */
+const TAP_TARGET_PX = 32;
 const HANDLE_SIZE = 1.8;
+
+const KIND_TONES: Record<SeatKind, SeatToneColors> = {
+    desk: {
+        fill: 'var(--color-muted, #f1f5f9)',
+        stroke: 'color-mix(in oklab, var(--color-foreground, #0f172a) 40%, transparent)',
+        text: 'var(--color-foreground, #0f172a)',
+    },
+    standing: {
+        fill: 'color-mix(in oklab, var(--color-warning, #f59e0b) 20%, transparent)',
+        stroke: 'var(--color-warning, #d97706)',
+        text: 'var(--color-foreground, #0f172a)',
+    },
+    room: {
+        fill: 'color-mix(in oklab, var(--color-info, #3b82f6) 20%, transparent)',
+        stroke: 'var(--color-info, #2563eb)',
+        text: 'var(--color-foreground, #0f172a)',
+    },
+};
 
 const HANDLES: Array<{ handle: ResizeHandle; cursor: string }> = [
     { handle: 'nw', cursor: 'nwse-resize' },
@@ -30,6 +35,14 @@ const HANDLES: Array<{ handle: ResizeHandle; cursor: string }> = [
     { handle: 'sw', cursor: 'nesw-resize' },
     { handle: 'se', cursor: 'nwse-resize' },
 ];
+
+const STATUS_LABELS: Record<SeatStatus, string> = {
+    free: 'Free',
+    taken: 'Booked',
+    mine: 'Your booking',
+    inactive: 'Inactive',
+    selected: 'Selected',
+};
 
 function handlePosition(seat: Seat, handle: ResizeHandle): { x: number; y: number } {
     return {
@@ -44,12 +57,23 @@ function fitLabel(label: string, maxChars: number): string {
     return `${label.slice(0, maxChars - 1)}…`;
 }
 
+function toneFor(status: SeatStatus, mode: 'edit' | 'view', seat: Seat): SeatToneColors {
+    if (status === 'selected') return SELECTED_TONE;
+    if (mode === 'view') {
+        return status === 'inactive' ? SEAT_TONES.inactive : SEAT_TONES[status];
+    }
+    if (!seat.is_active) return SEAT_TONES.inactive;
+    return KIND_TONES[seat.kind];
+}
+
 export interface SeatShapeProps {
     seat: Seat;
     status: SeatStatus;
     mode: 'edit' | 'view';
     selected?: boolean;
     showHandles?: boolean;
+    /** Rendered width of the map in pixels, used to keep labels legible. */
+    containerWidth?: number;
     onPointerDown?: (seat: Seat, event: ReactPointerEvent<SVGGElement>) => void;
     onClick?: (seat: Seat) => void;
     onKeyDown?: (seat: Seat, event: ReactKeyboardEvent<SVGGElement>) => void;
@@ -64,6 +88,7 @@ export default function SeatShape({
     mode,
     selected = false,
     showHandles = false,
+    containerWidth,
     onPointerDown,
     onClick,
     onKeyDown,
@@ -71,20 +96,25 @@ export default function SeatShape({
     onPointerLeave,
     onHandlePointerDown,
 }: SeatShapeProps) {
-    const palette =
-        mode === 'view'
-            ? STATUS_PALETTES[status]
-            : seat.is_active
-              ? KIND_PALETTES[seat.kind]
-              : STATUS_PALETTES.inactive;
+    const tone = toneFor(status, mode, seat);
     const cx = seat.x + seat.w / 2;
     const cy = seat.y + seat.h / 2;
-    const fontSize = Math.max(1.4, Math.min(3, seat.w * 0.22, seat.h * 0.45));
-    const label = fitLabel(seat.label || '?', Math.max(2, Math.floor(seat.w / (fontSize * 0.62))));
+    const width = containerWidth && containerWidth > 0 ? containerWidth : 900;
+
+    // Font size lives in viewBox units, so it shrinks with the canvas on a
+    // phone. Clamp it to a readable pixel floor, and hide it when the seat is
+    // too small to fit even that (the tooltip still shows the label).
+    const minFont = (MIN_LABEL_PX / width) * 100;
+    const desiredFont = Math.min(3, seat.w * 0.24, seat.h * 0.5);
+    const fontSize = Math.max(desiredFont, minFont);
+    const fitsLabel = fontSize <= seat.h * 0.72 && fontSize * 0.6 <= seat.w * 0.8;
+    const label = fitLabel(seat.label || '?', Math.max(2, Math.floor((seat.w * 0.82) / (fontSize * 0.6))));
+
+    // Invisible padding enlarges the tap target without changing the drawing.
+    const minSide = Math.min(seat.w, seat.h);
+    const hitPad = clamp(((TAP_TARGET_PX / width) * 100 - minSide) / 2, 0, 2);
     const inactive = status === 'inactive' || !seat.is_active;
-    const stroke = selected ? '#4338ca' : palette.stroke;
-    const strokeWidth = selected ? 0.6 : 0.3;
-    const ariaLabel = `${seat.label || 'Unlabelled seat'}, ${seat.kind}${inactive ? ', inactive' : ''}`;
+    const ariaLabel = `${seat.label || 'Unlabelled seat'}, ${seat.kind}, ${STATUS_LABELS[status]}`;
 
     return (
         <g
@@ -100,19 +130,32 @@ export default function SeatShape({
             onPointerEnter={(event) => onPointerEnter?.(seat, event)}
             onPointerLeave={() => onPointerLeave?.(seat)}
         >
+            {hitPad > 0 && (
+                <rect
+                    x={seat.x - hitPad}
+                    y={seat.y - hitPad}
+                    width={seat.w + hitPad * 2}
+                    height={seat.h + hitPad * 2}
+                    rx={2}
+                    fill="transparent"
+                    pointerEvents="all"
+                />
+            )}
             <rect
                 x={seat.x}
                 y={seat.y}
                 width={seat.w}
                 height={seat.h}
                 rx={1.4}
-                fill={palette.fill}
-                stroke={stroke}
-                strokeWidth={strokeWidth}
+                fill={tone.fill}
+                stroke={tone.stroke}
+                strokeWidth={selected ? 2.5 : 1.5}
                 strokeDasharray={inactive ? '1.6 1.1' : undefined}
                 opacity={inactive ? 0.75 : 1}
-                className="transition-colors duration-150 group-hover:brightness-95"
+                vectorEffect="non-scaling-stroke"
+                className="transition-opacity duration-150"
             />
+            {/* Hover / keyboard focus ring. */}
             <rect
                 x={seat.x - 0.5}
                 y={seat.y - 0.5}
@@ -120,22 +163,40 @@ export default function SeatShape({
                 height={seat.h + 1}
                 rx={1.8}
                 fill="none"
-                stroke="#4338ca"
-                strokeWidth={0.4}
-                strokeDasharray="1.2 0.9"
-                className="pointer-events-none opacity-0 group-focus-visible:opacity-100"
+                stroke="var(--color-ring, #6366f1)"
+                strokeWidth={2}
+                strokeDasharray="3 2"
+                vectorEffect="non-scaling-stroke"
+                className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-100"
             />
-            <text
-                x={cx}
-                y={cy}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={fontSize}
-                fill={palette.text}
-                className="pointer-events-none select-none font-medium"
-            >
-                {label}
-            </text>
+            {/* Subtle pulse ring around the seat booked by the current user. */}
+            {mode === 'view' && status === 'mine' && (
+                <rect
+                    x={seat.x - 0.7}
+                    y={seat.y - 0.7}
+                    width={seat.w + 1.4}
+                    height={seat.h + 1.4}
+                    rx={2}
+                    fill="none"
+                    stroke={SEAT_TONES.mine.stroke}
+                    strokeWidth={1.5}
+                    vectorEffect="non-scaling-stroke"
+                    className="pointer-events-none animate-pulse motion-reduce:animate-none"
+                />
+            )}
+            {fitsLabel && (
+                <text
+                    x={cx}
+                    y={cy}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={fontSize}
+                    fill={tone.text}
+                    className="pointer-events-none select-none font-medium"
+                >
+                    {label}
+                </text>
+            )}
             {showHandles &&
                 HANDLES.map(({ handle, cursor }) => {
                     const position = handlePosition(seat, handle);
@@ -147,8 +208,8 @@ export default function SeatShape({
                             width={HANDLE_SIZE}
                             height={HANDLE_SIZE}
                             rx={0.5}
-                            fill="#ffffff"
-                            stroke="#4338ca"
+                            fill="var(--color-background, #ffffff)"
+                            stroke="var(--color-primary, #4f46e5)"
                             strokeWidth={1}
                             vectorEffect="non-scaling-stroke"
                             style={{ cursor }}

@@ -1,7 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::str::Str;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil::Date};
 
 use crate::models::{Booking, Location, Membership, User};
 
@@ -29,6 +29,14 @@ pub struct Company {
 pub struct CompanyPolicy;
 
 impl Company {
+    /// Today's date where the company operates, falling back to UTC for an unknown timezone.
+    pub fn today(&self) -> Date {
+        laravel::now()
+            .in_tz(&self.timezone)
+            .map(|now| now.date())
+            .unwrap_or_else(|_| laravel::time::today())
+    }
+
     /// A URL-safe slug for a company named `name`, with a counter when the slug is taken.
     pub async fn unique_slug(name: &str) -> laravel::Result<String> {
         let base = name.slug();

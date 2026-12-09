@@ -1,7 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,23 +40,18 @@ export default function LocationForm({ location }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex w-full max-w-2xl flex-col gap-6">
-                <div className="flex flex-col gap-2">
-                    <Breadcrumbs
-                        items={[
-                            { label: 'Locations', href: `/admin/locations` },
-                            { label: editing ? `Edit ${location.name}` : 'New location' },
-                        ]}
-                    />
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        {editing ? 'Edit location' : 'New location'}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        A location is an office, like Berlin or London. It groups buildings and floors.
-                    </p>
-                </div>
+            <Head title={editing ? 'Edit location' : 'New location'} />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title={editing ? 'Edit location' : 'New location'}
+                    description="A location is an office, like Berlin or London. It groups buildings and floors."
+                    breadcrumbs={[
+                        { label: 'Locations', href: `/admin/locations` },
+                        { label: editing ? location.name : 'New location' },
+                    ]}
+                />
 
-                <form onSubmit={submit}>
+                <form onSubmit={submit} className="w-full max-w-3xl">
                     <Card>
                         <CardHeader>
                             <CardTitle>Location details</CardTitle>

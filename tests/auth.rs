@@ -99,3 +99,57 @@ async fn users_can_log_out(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn failed_logins_are_rate_limited(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    for _ in 0..5 {
+        app.post("/login")
+            .form([("email", user.email.as_str()), ("password", "not-the-password")])
+            .await
+            .assert_redirect();
+    }
+
+    app.post("/login")
+        .form([("email", user.email.as_str()), ("password", "not-the-password")])
+        .await
+        .assert_status(429);
+
+    app.travel(1.minutes());
+
+    app.post("/login")
+        .form([("email", user.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn registration_is_rate_limited(app: Application) {
+    for index in 0..10 {
+        let email = format!("person{index}@example.com");
+
+        app.post("/register")
+            .form([
+                ("name", "Person"),
+                ("email", email.as_str()),
+                ("password", "password"),
+                ("password_confirmation", "password"),
+            ])
+            .await
+            .assert_redirect();
+    }
+
+    app.post("/register")
+        .form([
+            ("name", "Person"),
+            ("email", "person10@example.com"),
+            ("password", "password"),
+            ("password_confirmation", "password"),
+        ])
+        .await
+        .assert_status(429);
+}

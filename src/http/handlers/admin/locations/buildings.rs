@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::http::handlers::admin::scope;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Location};
+use crate::models::{Building, Floor, Location};
 
 pub mod floors;
 
@@ -86,10 +86,7 @@ pub async fn store(
 
     inertia::flash("success", "Building created.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location
-    ))
+    Ok(redirect!(index, location = &location))
 }
 
 pub async fn edit(current: CurrentCompany, location: Location, building: Building) -> laravel::Result<Page> {
@@ -126,22 +123,30 @@ pub async fn update(
 
     inertia::flash("success", "Building updated.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location
-    ))
+    Ok(redirect!(index, location = &location))
 }
 
 pub async fn destroy(current: CurrentCompany, location: Location, building: Building) -> laravel::Result<Redirect> {
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
+    let floor_ids = Floor::query()
+        .filter(Floor::building_id.eq(building.id))
+        .pluck(Floor::id)
+        .await?;
+
+    if scope::floors_have_upcoming_bookings(&floor_ids, current.today()).await? {
+        inertia::flash(
+            "error",
+            "This building still has upcoming bookings. Cancel them before deleting it.",
+        )?;
+
+        return Ok(redirect!(index, location = &location));
+    }
+
     building.delete().await?;
 
     inertia::flash("success", "Building deleted.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location
-    ))
+    Ok(redirect!(index, location = &location))
 }

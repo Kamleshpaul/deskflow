@@ -1,6 +1,6 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus } from '@laravel/echo-react';
-import { format, formatDistanceToNow, parseISO } from 'date-fns';
+import { format, formatDistance, parseISO } from 'date-fns';
 import {
     Activity,
     Armchair,
@@ -15,6 +15,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import OccupancyChart from '@/components/dashboard/OccupancyChart';
+import type { OccupancyDay } from '@/components/dashboard/OccupancyChart';
+import PageHeader from '@/components/page-header';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,14 +40,6 @@ interface TodayStats {
     activeSeats: number;
     occupancy: number;
     myBooking: MyBookingToday | null;
-}
-
-interface OccupancyDay {
-    date: string;
-    booked: number;
-    total: number;
-    occupancy: number;
-    isToday: boolean;
 }
 
 interface UpcomingBooking {
@@ -88,18 +84,34 @@ function shortDate(date: string): string {
     return format(parseISO(date), 'EEE d MMM');
 }
 
+function initials(name: string): string {
+    return name
+        .split(' ')
+        .map((part) => part.charAt(0))
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+}
+
 export default function Dashboard({ today: todayProp, occupancy, upcoming, floors, activity: initialActivity }: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
 
     const [today, setToday] = useState(todayProp);
     const [activity, setActivity] = useState(initialActivity);
+    const [clock, setClock] = useState(() => new Date());
     const reloadTimer = useRef<number | null>(null);
     const connection = useConnectionStatus();
 
     useEffect(() => {
         setToday(todayProp);
     }, [todayProp]);
+
+    // Keep the "3 minutes ago" labels honest without a page reload.
+    useEffect(() => {
+        const timer = window.setInterval(() => setClock(new Date()), 30_000);
+        return () => window.clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         return () => {
@@ -167,80 +179,100 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
 
     const connectionClass =
         connection === 'connected'
-            ? 'bg-emerald-500'
+            ? 'bg-success'
             : connection === 'failed' || connection === 'disconnected'
-              ? 'bg-rose-500'
-              : 'animate-pulse bg-amber-500';
+              ? 'bg-destructive'
+              : 'animate-pulse bg-warning';
 
     return (
         <AppLayout>
+            <Head title="Dashboard" />
             <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">{currentCompany?.name ?? 'Dashboard'}</h1>
-                        <p className="flex items-center gap-2 text-muted-foreground">
-                            <span
-                                className={`inline-block size-2 rounded-full ${connectionClass}`}
-                                title={`Realtime: ${connection}`}
-                            />
-                            Live overview for {format(parseISO(today.date), 'EEEE d MMMM')} · realtime {connection}
-                        </p>
-                    </div>
-                    <Button asChild>
-                        <Link href="/book">
-                            <CalendarPlus /> Book a seat
-                        </Link>
-                    </Button>
-                </div>
+                <PageHeader
+                    title="Dashboard"
+                    description={`Live overview for ${format(parseISO(today.date), 'EEEE d MMMM')}`}
+                    actions={
+                        <>
+                            <Badge variant="outline" className="gap-1.5 font-normal capitalize">
+                                <span className={`inline-block size-2 rounded-full ${connectionClass}`} />
+                                {connection}
+                            </Badge>
+                            <Button asChild>
+                                <Link href="/book">
+                                    <CalendarPlus /> Book a seat
+                                </Link>
+                            </Button>
+                        </>
+                    }
+                />
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <CheckCircle2 className="size-3.5" /> Booked today
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-3xl font-semibold">{today.booked}</p>
-                            <p className="text-xs text-muted-foreground">of {today.activeSeats} active seats</p>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <TrendingUp className="size-3.5" /> Occupancy
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            <p className="text-3xl font-semibold">{today.occupancy}%</p>
-                            <div className="h-2 overflow-hidden rounded-full bg-muted">
-                                <div
-                                    className="h-full rounded-full bg-primary transition-all duration-500"
-                                    style={{ width: `${Math.min(today.occupancy, 100)}%` }}
-                                />
+                    <Card className="h-full">
+                        <CardContent className="flex h-full flex-col gap-3">
+                            <div className="flex items-center gap-2">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <CheckCircle2 className="size-4" />
+                                </span>
+                                <CardDescription>Booked today</CardDescription>
+                            </div>
+                            <div className="mt-auto">
+                                <p className="text-3xl font-semibold tabular-nums">{today.booked}</p>
+                                <p className="text-xs text-muted-foreground">of {today.activeSeats} active seats</p>
                             </div>
                         </CardContent>
                     </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <Armchair className="size-3.5" /> Seats free
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-3xl font-semibold">{Math.max(today.activeSeats - today.booked, 0)}</p>
-                            <p className="text-xs text-muted-foreground">still available today</p>
+                    <Card className="h-full">
+                        <CardContent className="flex h-full flex-col gap-3">
+                            <div className="flex items-center gap-2">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-info/10 text-info">
+                                    <TrendingUp className="size-4" />
+                                </span>
+                                <CardDescription>Occupancy</CardDescription>
+                            </div>
+                            <div className="mt-auto flex flex-col gap-2">
+                                <p className="text-3xl font-semibold tabular-nums">{today.occupancy}%</p>
+                                <div
+                                    className="h-2 overflow-hidden rounded-full bg-muted"
+                                    role="progressbar"
+                                    aria-valuenow={today.occupancy}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-label="Today's occupancy"
+                                >
+                                    <div
+                                        className="h-full rounded-full bg-primary transition-all duration-500"
+                                        style={{ width: `${Math.min(today.occupancy, 100)}%` }}
+                                    />
+                                </div>
+                            </div>
                         </CardContent>
                     </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <CalendarDays className="size-3.5" /> My seat today
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
+                    <Card className="h-full">
+                        <CardContent className="flex h-full flex-col gap-3">
+                            <div className="flex items-center gap-2">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+                                    <Armchair className="size-4" />
+                                </span>
+                                <CardDescription>Seats free</CardDescription>
+                            </div>
+                            <div className="mt-auto">
+                                <p className="text-3xl font-semibold tabular-nums">
+                                    {Math.max(today.activeSeats - today.booked, 0)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">still available today</p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <Card className="h-full">
+                        <CardContent className="flex h-full flex-col gap-3">
+                            <div className="flex items-center gap-2">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-seat-mine/15 text-seat-mine">
+                                    <CalendarDays className="size-4" />
+                                </span>
+                                <CardDescription>My seat today</CardDescription>
+                            </div>
                             {today.myBooking ? (
-                                <div className="flex flex-col items-start gap-1">
+                                <div className="mt-auto flex flex-col items-start gap-1">
                                     <p className="text-2xl font-semibold">{today.myBooking.seatLabel}</p>
                                     <p className="text-xs text-muted-foreground">{today.myBooking.floorName}</p>
                                     {today.myBooking.floorId !== null && (
@@ -252,9 +284,9 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                                     )}
                                 </div>
                             ) : (
-                                <div className="flex flex-col items-start gap-1">
+                                <div className="mt-auto flex flex-col items-start gap-2">
                                     <p className="text-sm font-medium">No seat booked yet</p>
-                                    <Button asChild size="sm" className="mt-1">
+                                    <Button asChild size="sm">
                                         <Link href="/book">
                                             <CalendarPlus /> Book a seat
                                         </Link>
@@ -274,34 +306,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                             <CardDescription>Booked seats out of all active seats, 14 days.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="flex h-32 items-end gap-1">
-                                {occupancy.map((day) => (
-                                    <div
-                                        key={day.date}
-                                        className="group flex h-full flex-1 flex-col justify-end"
-                                        title={`${shortDate(day.date)}: ${day.booked}/${day.total} seats (${day.occupancy}%)`}
-                                    >
-                                        <div
-                                            className={`w-full rounded-t transition-all duration-500 ${
-                                                day.isToday ? 'bg-primary' : 'bg-primary/35 group-hover:bg-primary/60'
-                                            }`}
-                                            style={{ height: `${Math.max(day.occupancy, 1)}%` }}
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="mt-1 flex gap-1">
-                                {occupancy.map((day) => (
-                                    <span
-                                        key={day.date}
-                                        className={`flex-1 text-center text-[10px] ${
-                                            day.isToday ? 'font-semibold text-foreground' : 'text-muted-foreground'
-                                        }`}
-                                    >
-                                        {format(parseISO(day.date), 'EEEEE')}
-                                    </span>
-                                ))}
-                            </div>
+                            <OccupancyChart days={occupancy} />
                         </CardContent>
                     </Card>
 
@@ -400,33 +405,53 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                         </CardHeader>
                         <CardContent>
                             {activity.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">No activity yet.</p>
+                                <div className="flex flex-col items-center gap-2 py-8 text-center">
+                                    <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+                                        <Activity className="size-5 text-muted-foreground" />
+                                    </span>
+                                    <p className="text-sm text-muted-foreground">
+                                        No activity yet. Bookings and cancellations show up here live.
+                                    </p>
+                                </div>
                             ) : (
-                                <ol className="flex max-h-96 flex-col gap-1.5 overflow-y-auto">
-                                    {activity.map((item) => (
-                                        <li
-                                            key={item.id}
-                                            className={`flex items-start gap-2 rounded-md border-l-2 px-2 py-1.5 text-sm animate-in fade-in slide-in-from-top-1 ${
-                                                item.type === 'created' ? 'border-emerald-500' : 'border-rose-500'
-                                            }`}
-                                        >
-                                            {item.type === 'created' ? (
-                                                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                                            ) : (
-                                                <XCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
-                                            )}
-                                            <p className="min-w-0">
-                                                <span className="font-medium">{item.userName}</span>{' '}
-                                                {item.type === 'created' ? 'booked' : 'cancelled'}{' '}
-                                                <span className="font-medium">{item.seatLabel}</span> on{' '}
-                                                {item.floorName}
-                                                <span className="text-muted-foreground">
-                                                    {' '}
-                                                    · {formatDistanceToNow(new Date(item.at), { addSuffix: true })}
-                                                </span>
-                                            </p>
-                                        </li>
-                                    ))}
+                                <ol className="flex max-h-96 flex-col gap-0.5 overflow-y-auto pr-1">
+                                    {activity.map((item) => {
+                                        const Icon = item.type === 'created' ? CheckCircle2 : XCircle;
+                                        return (
+                                            <li
+                                                key={item.id}
+                                                className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-sm animate-in fade-in slide-in-from-top-1 hover:bg-muted/50"
+                                            >
+                                                <Avatar className="mt-0.5 size-7 shrink-0">
+                                                    <AvatarFallback className="text-[10px] font-medium">
+                                                        {initials(item.userName)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="leading-snug">
+                                                        <span className="font-medium">{item.userName}</span>{' '}
+                                                        {item.type === 'created' ? 'booked' : 'cancelled'}{' '}
+                                                        <span className="font-medium">{item.seatLabel}</span>{' '}
+                                                        <span className="text-muted-foreground">
+                                                            on {item.floorName}
+                                                        </span>
+                                                    </p>
+                                                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                        <Icon
+                                                            className={
+                                                                item.type === 'created'
+                                                                    ? 'size-3 text-success'
+                                                                    : 'size-3 text-destructive'
+                                                            }
+                                                        />
+                                                        {formatDistance(parseISO(item.at), clock, {
+                                                            addSuffix: true,
+                                                        })}
+                                                    </p>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
                                 </ol>
                             )}
                         </CardContent>

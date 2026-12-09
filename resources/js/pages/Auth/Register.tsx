@@ -1,6 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
+import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,7 +23,8 @@ export default function Register() {
 
     return (
         <AuthLayout title="Create an account" description="Start booking desks with DeskFlow">
-            <form onSubmit={submit} className="flex flex-col gap-4">
+            <Head title="Create account" />
+            <form onSubmit={submit} className="flex flex-col gap-5">
                 <div className="grid gap-2">
                     <Label htmlFor="name">Name</Label>
                     <Input
@@ -29,9 +32,15 @@ export default function Register() {
                         value={data.name}
                         autoComplete="name"
                         autoFocus
+                        aria-invalid={Boolean(errors.name)}
+                        aria-describedby={errors.name ? 'name-error' : undefined}
                         onChange={(event) => setData('name', event.target.value)}
                     />
-                    {errors.name && <p className="text-sm text-destructive">{errors.name}</p>}
+                    {errors.name && (
+                        <p id="name-error" className="text-sm text-destructive">
+                            {errors.name}
+                        </p>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="email">Email</Label>
@@ -40,41 +49,63 @@ export default function Register() {
                         type="email"
                         value={data.email}
                         autoComplete="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        aria-invalid={Boolean(errors.email)}
+                        aria-describedby={errors.email ? 'email-error' : undefined}
                         onChange={(event) => setData('email', event.target.value)}
                     />
-                    {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
+                    {errors.email && (
+                        <p id="email-error" className="text-sm text-destructive">
+                            {errors.email}
+                        </p>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="password">Password</Label>
-                    <Input
+                    <PasswordInput
                         id="password"
-                        type="password"
                         value={data.password}
                         autoComplete="new-password"
+                        aria-invalid={Boolean(errors.password)}
+                        aria-describedby={errors.password ? 'password-error' : undefined}
                         onChange={(event) => setData('password', event.target.value)}
                     />
-                    {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
+                    {errors.password && (
+                        <p id="password-error" className="text-sm text-destructive">
+                            {errors.password}
+                        </p>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="password_confirmation">Confirm password</Label>
-                    <Input
+                    <PasswordInput
                         id="password_confirmation"
-                        type="password"
                         value={data.password_confirmation}
                         autoComplete="new-password"
+                        aria-invalid={Boolean(errors.password_confirmation)}
+                        aria-describedby={errors.password_confirmation ? 'password-confirmation-error' : undefined}
                         onChange={(event) => setData('password_confirmation', event.target.value)}
                     />
                     {errors.password_confirmation && (
-                        <p className="text-sm text-destructive">{errors.password_confirmation}</p>
+                        <p id="password-confirmation-error" className="text-sm text-destructive">
+                            {errors.password_confirmation}
+                        </p>
                     )}
                 </div>
                 <Button type="submit" className="w-full" disabled={processing}>
-                    Create account
+                    {processing ? (
+                        <>
+                            <LoaderCircle className="animate-spin" /> Creating account…
+                        </>
+                    ) : (
+                        'Create account'
+                    )}
                 </Button>
             </form>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
+            <p className="mt-6 text-center text-sm text-muted-foreground">
                 Already have an account?{' '}
-                <Link href="/login" className="underline underline-offset-4">
+                <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
                     Log in
                 </Link>
             </p>

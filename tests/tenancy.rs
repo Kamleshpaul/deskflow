@@ -1,6 +1,4 @@
-use app::models::{
-    Booking, Company, CompanySettings, Location, Membership, Role, User, weekdays,
-};
+use app::models::{Booking, Company, CompanySettings, Location, Membership, Role, User, weekdays};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -21,8 +19,17 @@ async fn users_without_a_company_are_sent_to_onboarding(app: Application) -> lar
     support::demo().await?;
     let outsider = User::factory().create().await?;
 
-    for path in ["/dashboard", "/book", "/my-bookings", "/admin/members", "/admin/settings"] {
-        app.get(path).acting_as(&outsider).await.assert_redirect_to("/onboarding");
+    for path in [
+        "/dashboard",
+        "/book",
+        "/my-bookings",
+        "/admin/members",
+        "/admin/settings",
+    ] {
+        app.get(path)
+            .acting_as(&outsider)
+            .await
+            .assert_redirect_to("/onboarding");
     }
 
     Ok(())
@@ -40,7 +47,9 @@ async fn members_see_the_company_dashboard(app: Application) -> laravel::Result<
         .component("Dashboard")
         .equals("currentCompany.slug", "acme")
         .equals("currentCompany.role", "user")
-        .missing("companies");
+        .missing("companies")
+        .missing("auth.user.password")
+        .missing("auth.user.remember_token");
 
     app.get("/")
         .acting_as(&demo.member)
@@ -285,7 +294,13 @@ async fn a_second_company_is_rejected(app: Application) -> laravel::Result<()> {
         .assert_redirect()
         .assert_invalid(&["invite_code"]);
 
-    assert_eq!(Membership::query().filter(Membership::user_id.eq(demo.member.id)).count().await?, 1);
+    assert_eq!(
+        Membership::query()
+            .filter(Membership::user_id.eq(demo.member.id))
+            .count()
+            .await?,
+        1
+    );
 
     Ok(())
 }
@@ -384,6 +399,69 @@ async fn admins_can_regenerate_the_invite_code(app: Application) -> laravel::Res
 
     assert_ne!(company.invite_code, "ACME-DEMO");
     assert_eq!(company.invite_code.len(), 8);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn joining_is_rate_limited(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    for _ in 0..10 {
+        app.post("/onboarding/join")
+            .acting_as(&user)
+            .form([("invite_code", "NOPE-NOPE")])
+            .await
+            .assert_redirect();
+    }
+
+    app.post("/onboarding/join")
+        .acting_as(&user)
+        .form([("invite_code", "NOPE-NOPE")])
+        .await
+        .assert_status(429);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_cannot_change_their_own_role(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let membership = Membership::find_for(demo.member.id, demo.company.id)
+        .await?
+        .expect("member membership");
+
+    app.patch(format!("/admin/members/{}", membership.id))
+        .acting_as(&demo.member)
+        .form([("role", "admin")])
+        .await
+        .assert_forbidden();
+
+    assert_eq!(
+        Membership::role_for(demo.member.id, demo.company.id).await?,
+        Some(Role::User)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_companys_membership_is_not_found(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let globex = Company::factory().create().await?;
+    let other_admin = User::factory().create().await?;
+    let membership = support::join(&globex, &other_admin, Role::Admin).await?;
+
+    app.patch(format!("/admin/members/{}", membership.id))
+        .acting_as(&demo.admin)
+        .form([("role", "user")])
+        .await
+        .assert_not_found();
+
+    app.delete(format!("/admin/members/{}", membership.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_not_found();
 
     Ok(())
 }

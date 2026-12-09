@@ -10,7 +10,7 @@ use crate::models::{Booking, BookingError, BookingPolicy, Seat, User};
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NewBooking {
-    #[validate(required, exists(Seat::id))]
+    #[validate(required)]
     pub seat_id: u64,
     #[validate(required)]
     pub date: Date,

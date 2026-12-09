@@ -1,9 +1,9 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Building2, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
 import ConfirmDelete from '@/components/admin/ConfirmDelete';
 import EmptyState from '@/components/admin/EmptyState';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -35,25 +35,24 @@ export default function BuildingsIndex({ location, buildings }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex flex-col gap-2">
-                        <Breadcrumbs
-                            items={[
-                                { label: 'Locations', href: '/admin/locations' },
-                                { label: location.name, href: `${root}/buildings` },
-                                { label: 'Buildings' },
-                            ]}
-                        />
-                        <h1 className="text-2xl font-semibold tracking-tight">Buildings in {location.name}</h1>
-                        <p className="text-muted-foreground">Each building groups the floors of this location.</p>
-                    </div>
-                    <Button asChild>
-                        <Link href={`${root}/buildings/create`}>
-                            <Plus /> New building
-                        </Link>
-                    </Button>
-                </div>
+            <Head title={`Buildings in ${location.name}`} />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title={`Buildings in ${location.name}`}
+                    description="Each building groups the floors of this location."
+                    breadcrumbs={[
+                        { label: 'Locations', href: '/admin/locations' },
+                        { label: location.name, href: `${root}/buildings` },
+                        { label: 'Buildings' },
+                    ]}
+                    actions={
+                        <Button asChild>
+                            <Link href={`${root}/buildings/create`}>
+                                <Plus /> New building
+                            </Link>
+                        </Button>
+                    }
+                />
 
                 {buildings.length === 0 ? (
                     <EmptyState
@@ -92,7 +91,7 @@ export default function BuildingsIndex({ location, buildings }: Props) {
                                                 <div className="flex flex-col gap-1">
                                                     <Link
                                                         href={`${root}/buildings/${building.id}/floors`}
-                                                        className="font-medium hover:underline"
+                                                        className="font-medium hover:text-primary hover:underline"
                                                     >
                                                         {building.name}
                                                     </Link>
@@ -129,7 +128,11 @@ export default function BuildingsIndex({ location, buildings }: Props) {
                                                         description="This also deletes its floors, seats and their bookings. This cannot be undone."
                                                         onConfirm={() => deleteBuilding(building)}
                                                     >
-                                                        <Button variant="ghost" size="sm" className="text-destructive">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        >
                                                             <Trash2 /> Delete
                                                         </Button>
                                                     </ConfirmDelete>

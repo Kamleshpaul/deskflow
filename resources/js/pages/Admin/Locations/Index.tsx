@@ -1,9 +1,9 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Building2, Layers, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
 import ConfirmDelete from '@/components/admin/ConfirmDelete';
 import EmptyState from '@/components/admin/EmptyState';
+import PageHeader from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,21 +44,20 @@ export default function LocationsIndex({ locations }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex flex-col gap-2">
-                        <Breadcrumbs items={[{ label: 'Locations' }]} />
-                        <h1 className="text-2xl font-semibold tracking-tight">Locations</h1>
-                        <p className="text-muted-foreground">
-                            Offices, their buildings and floors. Each floor holds the seats people book.
-                        </p>
-                    </div>
-                    <Button asChild>
-                        <Link href={`/admin/locations/create`}>
-                            <Plus /> New location
-                        </Link>
-                    </Button>
-                </div>
+            <Head title="Locations" />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title="Locations"
+                    description="Offices, their buildings and floors. Each floor holds the seats people book."
+                    breadcrumbs={[{ label: 'Locations' }]}
+                    actions={
+                        <Button asChild>
+                            <Link href={`/admin/locations/create`}>
+                                <Plus /> New location
+                            </Link>
+                        </Button>
+                    }
+                />
 
                 {locations.length === 0 ? (
                     <EmptyState
@@ -97,7 +96,7 @@ export default function LocationsIndex({ locations }: Props) {
                                                 <div className="flex flex-col gap-1">
                                                     <Link
                                                         href={`/admin/locations/${location.id}/buildings`}
-                                                        className="font-medium hover:underline"
+                                                        className="font-medium hover:text-primary hover:underline"
                                                     >
                                                         {location.name}
                                                     </Link>
@@ -123,7 +122,7 @@ export default function LocationsIndex({ locations }: Props) {
                                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                                     <Link
                                                                         href={`/admin/locations/${location.id}/buildings/${building.id}/floors`}
-                                                                        className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+                                                                        className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-primary hover:underline"
                                                                     >
                                                                         <Building2 className="size-3.5" />
                                                                         {building.name}
@@ -183,7 +182,11 @@ export default function LocationsIndex({ locations }: Props) {
                                                         description="This also deletes its buildings, floors, seats and their bookings. This cannot be undone."
                                                         onConfirm={() => deleteLocation(location)}
                                                     >
-                                                        <Button variant="ghost" size="sm" className="text-destructive">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        >
                                                             <Trash2 /> Delete
                                                         </Button>
                                                     </ConfirmDelete>

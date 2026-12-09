@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::ModelList;
 use laravel::prelude::*;
 use laravel::storage;
-use laravel::time::{Dates, ToSpan, civil::Date, today};
+use laravel::time::civil::Date;
 use serde_json::{Map, Value, json};
 
 use crate::http::handlers::company_scope;
@@ -25,11 +25,12 @@ pub async fn show(
     company_scope::ensure_floor(&current, &floor).await?;
 
     let company_id = current.company.id;
+    let today = current.today();
     let rules = CompanySettings::rules_for(company_id).await?;
     let date = filters
         .date
-        .unwrap_or_else(|| company_scope::next_bookable_date(&rules));
-    let can_book = Booking::validate_date(date, &rules).is_ok();
+        .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+    let can_book = Booking::validate_date(date, today, &rules).is_ok();
 
     let building = Building::find_or_fail(floor.building_id).await?;
     let location = Location::find_or_fail(building.location_id).await?;
@@ -104,15 +105,15 @@ pub async fn show(
                 "planHeight": floor.plan_height,
             }),
             date,
-            today => today(),
+            today => today,
             canBook => can_book,
             rules => json!({
                 "maxDaysAhead": rules.max_days_ahead,
                 "allowedWeekdays": rules.allowed_weekdays,
                 "allowPast": rules.allow_past,
             }),
-            prevDate => date.minus(1.days()),
-            nextDate => date.plus(1.days()),
+            prevDate => company_scope::day_before(date),
+            nextDate => company_scope::day_after(date),
             currentUserId => user.id,
             seats,
             bookings => by_seat,

@@ -1,14 +1,27 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus } from '@laravel/echo-react';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import {
+    AppWindow,
+    Armchair,
+    CalendarDays,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    Info,
+    Loader2,
+    MapPin,
+    Monitor,
+    PersonStanding,
+    Plug,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import FloorCanvas from '@/components/floor/FloorCanvas';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogClose,
@@ -20,8 +33,9 @@ import {
 } from '@/components/ui/dialog';
 import { useCompanyChannel } from '@/hooks/use-company-channel';
 import AppLayout from '@/layouts/AppLayout';
+import { SEAT_TONES } from '@/lib/seat-colors';
 import type { SharedProps } from '@/types/auth';
-import type { Seat, SeatStatus } from '@/types/floor';
+import type { Seat, SeatKind, SeatStatus } from '@/types/floor';
 import type { BookingRules } from '@/types/models';
 
 interface BookingInfo {
@@ -61,12 +75,25 @@ interface Props {
     myBooking: MyBooking | null;
 }
 
-const LEGEND: Array<{ status: SeatStatus; label: string; className: string }> = [
-    { status: 'free', label: 'Free', className: 'bg-emerald-100 border-emerald-600' },
-    { status: 'taken', label: 'Taken', className: 'bg-rose-100 border-rose-600' },
-    { status: 'mine', label: 'Mine', className: 'bg-blue-100 border-blue-600' },
-    { status: 'inactive', label: 'Inactive', className: 'bg-slate-200 border-slate-400' },
+const LEGEND: Array<{ status: Exclude<SeatStatus, 'selected'>; label: string }> = [
+    { status: 'free', label: 'Free' },
+    { status: 'taken', label: 'Taken' },
+    { status: 'mine', label: 'Mine' },
+    { status: 'inactive', label: 'Inactive' },
 ];
+
+const KIND_LABELS: Record<SeatKind, string> = {
+    desk: 'Desk',
+    standing: 'Standing desk',
+    room: 'Room',
+};
+
+const AMENITY_ICONS: Record<string, typeof Monitor> = {
+    monitor: Monitor,
+    dock: Plug,
+    standing: PersonStanding,
+    window: AppWindow,
+};
 
 export default function FloorShow({
     location,
@@ -171,6 +198,11 @@ export default function FloorShow({
         return localBookings[String(seat.id)]?.userName;
     }
 
+    const counts: Record<Exclude<SeatStatus, 'selected'>, number> = { free: 0, taken: 0, mine: 0, inactive: 0 };
+    for (const seat of seats) {
+        counts[statusFor(seat) as Exclude<SeatStatus, 'selected'>] += 1;
+    }
+
     function handleSeatClick(seat: Seat) {
         if (!canBook) {
             toast.error(`Bookings are not open for ${format(parseISO(date), 'EEE d MMM')}.`);
@@ -190,13 +222,20 @@ export default function FloorShow({
             return;
         }
 
+        const seat = pendingSeat;
         setProcessing(true);
         router.post(
             '/bookings',
-            { seat_id: Number(pendingSeat.id), date },
+            { seat_id: Number(seat.id), date },
             {
                 preserveScroll: true,
-                onSuccess: () => setPendingSeat(null),
+                onSuccess: () => {
+                    toast.success(`Seat ${seat.label} booked for ${format(selectedDate, 'EEE d MMM')}.`, {
+                        description: `${floor.name} · ${building.name}`,
+                    });
+                    setPendingSeat(null);
+                },
+                onError: () => toast.error('That seat could not be booked. Pick another one.'),
                 onFinish: () => setProcessing(false),
             },
         );
@@ -209,13 +248,14 @@ export default function FloorShow({
 
     const connectionClass =
         connection === 'connected'
-            ? 'bg-emerald-500'
+            ? 'bg-success'
             : connection === 'failed' || connection === 'disconnected'
-              ? 'bg-rose-500'
-              : 'animate-pulse bg-amber-500';
+              ? 'bg-destructive'
+              : 'animate-pulse bg-warning';
 
     return (
         <AppLayout>
+            <Head title={`${floor.name} · Seat map`} />
             <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-1">
@@ -224,14 +264,14 @@ export default function FloorShow({
                                 href={`/book?date=${date}`}
                                 className="inline-flex items-center gap-1 hover:underline"
                             >
-                                <ArrowLeft className="size-3.5" /> Book a seat
+                                <ChevronLeft className="size-3.5" /> Book a seat
                             </Link>
                             <span>/</span>
                             <span>{location.name}</span>
                             <span>/</span>
                             <span>{building.name}</span>
                         </div>
-                        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+                        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
                             {floor.name}
                             <span className="text-base font-normal text-muted-foreground">
                                 · {format(selectedDate, 'EEEE d MMMM')}
@@ -247,6 +287,7 @@ export default function FloorShow({
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
+                                aria-label="Previous day"
                                 disabled={prevDisabled}
                                 onClick={() =>
                                     router.get(
@@ -265,6 +306,7 @@ export default function FloorShow({
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
+                                aria-label="Next day"
                                 disabled={nextDisabled}
                                 onClick={() =>
                                     router.get(
@@ -281,38 +323,50 @@ export default function FloorShow({
                 </div>
 
                 {myBooking && (
-                    <Card className="border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20">
-                        <CardContent className="flex flex-wrap items-center gap-2 pt-6 text-sm">
-                            <Info className="size-4 text-blue-600" />
-                            You already have <strong>{myBooking.seatLabel}</strong> on {myBooking.floorName} for this
-                            day.
-                            {myBooking.floorId !== floor.id && (
-                                <Button asChild variant="link" size="sm">
+                    <Alert variant="info">
+                        <Info />
+                        <AlertTitle>
+                            You already have {myBooking.seatLabel} on {myBooking.floorName}
+                        </AlertTitle>
+                        <AlertDescription>
+                            Booked for {format(selectedDate, 'EEEE d MMMM')}. One seat per person per day.
+                        </AlertDescription>
+                        {myBooking.floorId !== floor.id && (
+                            <AlertAction>
+                                <Button asChild variant="outline" size="sm">
                                     <Link href={`/floors/${myBooking.floorId}?date=${date}`}>Open that floor</Link>
                                 </Button>
-                            )}
-                        </CardContent>
-                    </Card>
+                            </AlertAction>
+                        )}
+                    </Alert>
                 )}
 
                 {!canBook && (
-                    <Card className="border-amber-300 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20">
-                        <CardContent className="flex items-center gap-2 pt-6 text-sm">
-                            <Info className="size-4 text-amber-600" />
-                            This day can't be booked under the company's rules, but you can still browse the map.
-                        </CardContent>
-                    </Card>
+                    <Alert variant="warning">
+                        <Info />
+                        <AlertTitle>This day can't be booked</AlertTitle>
+                        <AlertDescription>
+                            The company's booking rules close this day, but you can still browse the map.
+                        </AlertDescription>
+                    </Alert>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                     {LEGEND.map((item) => (
                         <span key={item.status} className="flex items-center gap-1.5">
-                            <span className={`inline-block size-3 rounded border ${item.className}`} />
-                            {item.label}
+                            <span
+                                className="inline-block size-3 rounded border"
+                                style={{
+                                    backgroundColor: SEAT_TONES[item.status].fill,
+                                    borderColor: SEAT_TONES[item.status].stroke,
+                                }}
+                            />
+                            {item.label}{' '}
+                            <span className="font-medium tabular-nums text-foreground">{counts[item.status]}</span>
                         </span>
                     ))}
-                    <Badge variant="outline" className="ml-auto">
-                        Click a free seat to book it
+                    <Badge variant="outline" className="ml-auto hidden sm:inline-flex">
+                        Tap a free seat to book it
                     </Badge>
                 </div>
 
@@ -330,21 +384,72 @@ export default function FloorShow({
                 />
             </div>
 
-            <Dialog open={pendingSeat !== null} onOpenChange={(open) => !open && setPendingSeat(null)}>
+            <Dialog
+                open={pendingSeat !== null}
+                onOpenChange={(open) => {
+                    if (!open && !processing) setPendingSeat(null);
+                }}
+            >
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Book {pendingSeat?.label}?</DialogTitle>
+                        <DialogTitle className="flex flex-wrap items-center gap-2">
+                            Book seat {pendingSeat?.label}
+                            {pendingSeat && <Badge variant="secondary">{KIND_LABELS[pendingSeat.kind]}</Badge>}
+                        </DialogTitle>
                         <DialogDescription>
                             {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}. The seat is yours for the whole
                             day.
                         </DialogDescription>
                     </DialogHeader>
+
+                    {pendingSeat && (
+                        <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                            <p className="flex items-center gap-2">
+                                <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                                {location.name} / {building.name} / {floor.name}
+                            </p>
+                            <p className="flex items-center gap-2">
+                                <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+                                {format(selectedDate, 'EEEE d MMMM yyyy')}
+                            </p>
+                            <p className="flex items-center gap-2">
+                                <Armchair className="size-4 shrink-0 text-muted-foreground" />
+                                Seat {pendingSeat.label} · {KIND_LABELS[pendingSeat.kind]}
+                            </p>
+                            {pendingSeat.amenities.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="mr-1 text-muted-foreground">Amenities</span>
+                                    {pendingSeat.amenities.map((amenity) => {
+                                        const Icon = AMENITY_ICONS[amenity] ?? Check;
+                                        return (
+                                            <span
+                                                key={amenity}
+                                                className="flex items-center gap-1 rounded-md bg-background px-1.5 py-0.5 text-xs capitalize ring-1 ring-foreground/10"
+                                            >
+                                                <Icon className="size-3.5" />
+                                                {amenity}
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     <DialogFooter>
                         <DialogClose asChild>
-                            <Button variant="outline">Not now</Button>
+                            <Button variant="outline" disabled={processing}>
+                                Not now
+                            </Button>
                         </DialogClose>
                         <Button onClick={confirmBooking} disabled={processing}>
-                            {processing ? 'Booking…' : 'Confirm booking'}
+                            {processing ? (
+                                <>
+                                    <Loader2 className="animate-spin" /> Booking…
+                                </>
+                            ) : (
+                                'Confirm booking'
+                            )}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

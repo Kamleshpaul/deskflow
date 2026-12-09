@@ -4,8 +4,17 @@ import { createInertiaApp, router } from '@inertiajs/react';
 
 void createInertiaApp({
     serverHead: true,
+    // Page titles arrive as `<Head title="Members" />` (or from the server head); the
+    // browser tab always reads "Members · DeskFlow".
+    title: (title) => {
+        if (!title) {
+            return 'DeskFlow';
+        }
+
+        return title === 'DeskFlow' || title.endsWith(' · DeskFlow') ? title : `${title} · DeskFlow`;
+    },
     progress: {
-        color: '#F53003',
+        color: '#0f766e',
     },
 });
 

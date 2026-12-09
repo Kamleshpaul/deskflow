@@ -153,10 +153,10 @@ export default function SeatBuilder({
 
     const handleSeatPointerDown = (seat: Seat, event: ReactPointerEvent<SVGGElement>) => {
         if (event.button !== 0) return;
+        // In Pan mode the event must bubble to FloorCanvas so the map pans.
+        if (tool === 'pan') return;
         event.stopPropagation();
         const id = seatKey(seat);
-
-        if (tool === 'pan') return;
 
         if (tool === 'desk' || tool === 'room') {
             dispatch({ type: 'select', ids: [id] });
@@ -345,6 +345,22 @@ export default function SeatBuilder({
                     event.preventDefault();
                     dispatch({ type: 'rotate' });
                     break;
+                case 'v':
+                case 'V':
+                    setTool('select');
+                    break;
+                case 'd':
+                case 'D':
+                    setTool('desk');
+                    break;
+                case 'o':
+                case 'O':
+                    setTool('room');
+                    break;
+                case 'h':
+                case 'H':
+                    setTool('pan');
+                    break;
                 case 'Escape':
                     dispatch({ type: 'select', ids: [] });
                     setTool('select');
@@ -410,7 +426,7 @@ export default function SeatBuilder({
             />
 
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <FloorCanvas
                         seats={state.seats}
                         mode="edit"
@@ -422,6 +438,8 @@ export default function SeatBuilder({
                         cursor={cursor}
                         marquee={marquee}
                         showHandles={tool === 'select' && selectedSeats.length === 1}
+                        fitHeight
+                        panTool={tool === 'pan'}
                         surfaceHandlers={{
                             onPointerDown: handleSurfacePointerDown,
                             onPointerMove: handleSurfacePointerMove,
@@ -432,7 +450,7 @@ export default function SeatBuilder({
                         onSeatKeyDown={handleSeatKeyDown}
                         onHandlePointerDown={handleHandlePointerDown}
                     />
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                         Drag to move · Shift-click to multi-select · R rotates · Arrows nudge · Cmd/Ctrl+D duplicates ·
                         Cmd/Ctrl+Z undoes
                     </p>
@@ -446,7 +464,7 @@ export default function SeatBuilder({
                     onDelete={() => dispatch({ type: 'delete' })}
                     onDuplicate={() => dispatch({ type: 'duplicate' })}
                     onRotate={() => dispatch({ type: 'rotate' })}
-                    className="lg:w-80"
+                    className="lg:w-80 lg:shrink-0"
                 />
             </div>
         </div>

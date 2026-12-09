@@ -1,8 +1,9 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { format, parseISO } from 'date-fns';
 import { Armchair, Building2, CalendarCheck, CalendarDays, Layers, MapPin } from 'lucide-react';
 import { useState } from 'react';
 
+import PageHeader from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -96,36 +97,37 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
 
     return (
         <AppLayout>
+            <Head title="Book a seat" />
             <div className="flex flex-col gap-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">Book a seat</h1>
-                        <p className="text-muted-foreground">Pick a day, then a floor to see which seats are free.</p>
-                    </div>
-                    <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" className="justify-start gap-2">
-                                <CalendarDays />
-                                {format(selected, 'EEE d MMM yyyy')}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="end" className="w-auto p-0">
-                            <Calendar
-                                mode="single"
-                                selected={selected}
-                                defaultMonth={selected}
-                                onSelect={chooseDate}
-                                disabled={(day) => !isBookableDay(day, rules, parseISO(today))}
-                            />
-                        </PopoverContent>
-                    </Popover>
-                </div>
+                <PageHeader
+                    title="Book a seat"
+                    description="Pick a day, then a floor to see which seats are free."
+                    actions={
+                        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className="justify-start gap-2">
+                                    <CalendarDays />
+                                    {format(selected, 'EEE d MMM yyyy')}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" className="w-auto p-0">
+                                <Calendar
+                                    mode="single"
+                                    selected={selected}
+                                    defaultMonth={selected}
+                                    onSelect={chooseDate}
+                                    disabled={(day) => !isBookableDay(day, rules, parseISO(today))}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                    }
+                />
 
                 {myBooking && (
-                    <Card className="border-emerald-300 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30">
+                    <Card className="border-seat-mine/40 bg-seat-mine/5">
                         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
                             <div className="flex items-center gap-3">
-                                <span className="flex size-10 items-center justify-center rounded-full bg-emerald-600 text-white">
+                                <span className="flex size-10 items-center justify-center rounded-full bg-seat-mine text-seat-mine-foreground">
                                     <CalendarCheck className="size-5" />
                                 </span>
                                 <div>
@@ -176,7 +178,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                 )}
 
                 {!canBook && (
-                    <Card className="border-amber-300 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20">
+                    <Card className="border-warning/35 bg-warning/10">
                         <CardContent className="pt-6 text-sm">
                             {format(selected, 'EEEE d MMMM')} can't be booked under this company's rules. Pick another
                             day with the date picker.
@@ -215,49 +217,56 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                             <p className="text-sm text-muted-foreground">No floors yet.</p>
                                         ) : (
                                             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                                                {building.floors.map((floor) => (
-                                                    <Link
-                                                        key={floor.id}
-                                                        href={`/floors/${floor.id}?date=${date}`}
-                                                        className={`group flex flex-col gap-2 rounded-lg border p-3 transition hover:border-primary hover:bg-muted/40 ${
-                                                            myBooking?.floorId === floor.id
-                                                                ? 'border-emerald-400 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20'
-                                                                : ''
-                                                        }`}
-                                                    >
-                                                        <span className="flex items-center justify-between gap-2">
-                                                            <span className="flex items-center gap-1.5 text-sm font-medium">
-                                                                <Layers className="size-4" /> {floor.name}
-                                                            </span>
-                                                            <Badge variant={floor.free > 0 ? 'secondary' : 'outline'}>
-                                                                {floor.free} free
-                                                            </Badge>
-                                                        </span>
-                                                        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                                            {floor.booked} of {floor.total} seats booked
-                                                            {myBooking?.floorId === floor.id && (
-                                                                <span className="flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
-                                                                    <Armchair className="size-3.5" /> Your seat{' '}
-                                                                    {myBooking.seatLabel}
+                                                {building.floors.map((floor) => {
+                                                    const total = floor.total || floor.booked + floor.free;
+                                                    const bookedPercent =
+                                                        total === 0 ? 0 : Math.round((floor.booked / total) * 100);
+                                                    const freePercent = total === 0 ? 0 : 100 - bookedPercent;
+                                                    const mine = myBooking?.floorId === floor.id;
+                                                    return (
+                                                        <Link
+                                                            key={floor.id}
+                                                            href={`/floors/${floor.id}?date=${date}`}
+                                                            className={`group flex flex-col gap-2 rounded-lg border p-3 transition hover:border-primary hover:bg-muted/40 ${
+                                                                mine ? 'border-seat-mine/60 bg-seat-mine/5' : ''
+                                                            }`}
+                                                        >
+                                                            <span className="flex items-center justify-between gap-2">
+                                                                <span className="flex items-center gap-1.5 text-sm font-medium">
+                                                                    <Layers className="size-4" /> {floor.name}
                                                                 </span>
-                                                            )}
-                                                        </span>
-                                                        <span className="h-1.5 overflow-hidden rounded-full bg-muted">
+                                                                <Badge
+                                                                    variant={floor.free > 0 ? 'secondary' : 'outline'}
+                                                                >
+                                                                    {floor.free} free
+                                                                </Badge>
+                                                            </span>
+                                                            <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                                {floor.booked} of {total} seats booked
+                                                                {mine && (
+                                                                    <span className="flex items-center gap-1 font-medium text-seat-mine">
+                                                                        <Armchair className="size-3.5" /> Your seat{' '}
+                                                                        {myBooking.seatLabel}
+                                                                    </span>
+                                                                )}
+                                                            </span>
                                                             <span
-                                                                className="block h-full rounded-full bg-primary/70 transition-all group-hover:bg-primary"
-                                                                style={{
-                                                                    width: `${
-                                                                        floor.total === 0
-                                                                            ? 0
-                                                                            : Math.round(
-                                                                                  (floor.booked / floor.total) * 100,
-                                                                              )
-                                                                    }%`,
-                                                                }}
-                                                            />
-                                                        </span>
-                                                    </Link>
-                                                ))}
+                                                                className="flex h-1.5 overflow-hidden rounded-full bg-muted"
+                                                                role="img"
+                                                                aria-label={`${floor.booked} booked, ${floor.free} free`}
+                                                            >
+                                                                <span
+                                                                    className="h-full bg-seat-taken transition-all"
+                                                                    style={{ width: `${bookedPercent}%` }}
+                                                                />
+                                                                <span
+                                                                    className="h-full bg-seat-free transition-all"
+                                                                    style={{ width: `${freePercent}%` }}
+                                                                />
+                                                            </span>
+                                                        </Link>
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                     </div>

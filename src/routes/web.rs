@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::PreventRequestForgery;
+use laravel::http::middleware::{PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
@@ -18,13 +18,17 @@ pub fn routes(route: &mut Router) {
         route.get("/login", auth::show_login);
         route.post("/login", auth::login);
         route.get("/register", auth::show_register);
-        route.post("/register", auth::register);
+        route
+            .post("/register", auth::register)
+            .middleware(Throttle::per_minute(10).bucket("register"));
     });
 
     route.middleware(Authenticate).group(|route| {
         route.get("/onboarding", onboarding::show);
         route.post("/onboarding/company", companies::store);
-        route.post("/onboarding/join", company_memberships::store);
+        route
+            .post("/onboarding/join", company_memberships::store)
+            .middleware(Throttle::per_minute(10).bucket("join"));
         route.post("/logout", auth::logout);
 
         route.middleware(ensure_company_member).group(|route| {

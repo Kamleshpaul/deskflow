@@ -4,7 +4,7 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::time::{Dates, ToSpan, civil::Date, today};
+use laravel::time::{Dates, ToSpan, civil::Date};
 use laravel::validation::invalid;
 use serde_json::json;
 
@@ -22,7 +22,7 @@ pub struct NewCompany {
 #[laravel::auth::page(home)]
 pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let company_id = current.company.id;
-    let today = today();
+    let today = current.today();
     let office = CompanyOffice::load(company_id).await?;
 
     let active_by_floor = office.active_count_by_floor();
@@ -30,9 +30,7 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
 
     let todays_bookings = Booking::query()
         .filter(
-            Booking::company_id.eq(company_id)
-                & Booking::date.eq(today)
-                & Booking::status.eq(BookingStatus::Booked),
+            Booking::company_id.eq(company_id) & Booking::date.eq(today) & Booking::status.eq(BookingStatus::Booked),
         )
         .order_by(Booking::id.desc())
         .get()

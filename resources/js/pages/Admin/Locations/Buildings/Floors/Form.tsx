@@ -1,8 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { Image as ImageIcon, Upload } from 'lucide-react';
 import type { ChangeEvent, FormEvent } from 'react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -89,23 +89,20 @@ export default function FloorForm({ location, building, floor, planUrl }: Props)
 
     return (
         <AppLayout>
-            <div className="flex w-full max-w-2xl flex-col gap-6">
-                <div className="flex flex-col gap-2">
-                    <Breadcrumbs
-                        items={[
-                            { label: 'Locations', href: '/admin/locations' },
-                            { label: location.name, href: `/admin/locations/${location.id}/buildings` },
-                            { label: building.name, href: root },
-                            { label: editing ? `Edit ${floor.name}` : 'New floor' },
-                        ]}
-                    />
-                    <h1 className="text-2xl font-semibold tracking-tight">{editing ? 'Edit floor' : 'New floor'}</h1>
-                    <p className="text-muted-foreground">
-                        Floors belong to {building.name}. Seats are laid out on the floor plan.
-                    </p>
-                </div>
+            <Head title={editing ? 'Edit floor' : 'New floor'} />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title={editing ? 'Edit floor' : 'New floor'}
+                    description={`Floors belong to ${building.name}. Seats are laid out on the floor plan.`}
+                    breadcrumbs={[
+                        { label: 'Locations', href: '/admin/locations' },
+                        { label: location.name, href: `/admin/locations/${location.id}/buildings` },
+                        { label: building.name, href: root },
+                        { label: editing ? floor.name : 'New floor' },
+                    ]}
+                />
 
-                <form onSubmit={submit}>
+                <form onSubmit={submit} className="w-full max-w-3xl">
                     <Card>
                         <CardHeader>
                             <CardTitle>Floor details</CardTitle>
@@ -145,7 +142,7 @@ export default function FloorForm({ location, building, floor, planUrl }: Props)
                 </form>
 
                 {floor && (
-                    <form onSubmit={uploadPlan}>
+                    <form onSubmit={uploadPlan} className="w-full max-w-3xl">
                         <Card>
                             <CardHeader>
                                 <CardTitle>Floor plan</CardTitle>
@@ -197,7 +194,7 @@ export default function FloorForm({ location, building, floor, planUrl }: Props)
                 )}
 
                 {floor && (
-                    <Card>
+                    <Card className="w-full max-w-3xl">
                         <CardHeader>
                             <CardTitle>Seat layout</CardTitle>
                             <CardDescription>

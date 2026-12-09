@@ -149,6 +149,24 @@ pub async fn update(
 pub async fn destroy(current: CurrentCompany, location: Location) -> laravel::Result<Redirect> {
     scope::ensure_location(&current, &location)?;
 
+    let building_ids = Building::query()
+        .filter(Building::location_id.eq(location.id))
+        .pluck(Building::id)
+        .await?;
+    let floor_ids = Floor::query()
+        .filter(Floor::building_id.is_in(&building_ids))
+        .pluck(Floor::id)
+        .await?;
+
+    if scope::floors_have_upcoming_bookings(&floor_ids, current.today()).await? {
+        inertia::flash(
+            "error",
+            "This location still has upcoming bookings. Cancel them before deleting it.",
+        )?;
+
+        return Ok(redirect!(index));
+    }
+
     location.delete().await?;
 
     inertia::flash("success", "Location deleted.")?;

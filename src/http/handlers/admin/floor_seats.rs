@@ -18,7 +18,7 @@ use crate::models::{Booking, BookingStatus, Building, Floor, Location, Seat, Sea
 #[laravel::input]
 #[validate(authenticated)]
 pub struct SaveSeats {
-    #[validate(max_items(500))]
+    #[validate(max_items(1000))]
     pub seats: Vec<SeatInput>,
 }
 
@@ -33,9 +33,9 @@ pub struct SeatInput {
     pub x: f64,
     #[validate(min_value(0), max_value(100))]
     pub y: f64,
-    #[validate(min_value(0), max_value(100))]
+    #[validate(min_value(1), max_value(100))]
     pub w: f64,
-    #[validate(min_value(0), max_value(100))]
+    #[validate(min_value(1), max_value(100))]
     pub h: f64,
     #[validate(min_value(0), max_value(360))]
     pub rotation: f64,
@@ -148,7 +148,7 @@ pub async fn edit(current: CurrentCompany, floor: Floor) -> laravel::Result<Page
 pub async fn update(current: CurrentCompany, floor: Floor, Valid(form): Valid<SaveSeats>) -> laravel::Result<Redirect> {
     scope::ensure_floor_company(&current, &floor).await?;
 
-    let deactivated = db::transaction(async |_| -> laravel::Result<usize> {
+    let deactivated = db::transaction_with_attempts(3, async |_| -> laravel::Result<usize> {
         let existing = Seat::query()
             .filter(Seat::floor_id.eq(floor.id))
             .get()

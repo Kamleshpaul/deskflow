@@ -1,6 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
+import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -21,7 +23,8 @@ export default function Login() {
 
     return (
         <AuthLayout title="Welcome back" description="Sign in to your DeskFlow account">
-            <form onSubmit={submit} className="flex flex-col gap-4">
+            <Head title="Log in" />
+            <form onSubmit={submit} className="flex flex-col gap-5">
                 <div className="grid gap-2">
                     <Label htmlFor="email">Email</Label>
                     <Input
@@ -29,38 +32,57 @@ export default function Login() {
                         type="email"
                         value={data.email}
                         autoComplete="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         autoFocus
+                        aria-invalid={Boolean(errors.email)}
+                        aria-describedby={errors.email ? 'email-error' : undefined}
                         onChange={(event) => setData('email', event.target.value)}
                     />
-                    {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
+                    {errors.email && (
+                        <p id="email-error" className="text-sm text-destructive">
+                            {errors.email}
+                        </p>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="password">Password</Label>
-                    <Input
+                    <PasswordInput
                         id="password"
-                        type="password"
                         value={data.password}
                         autoComplete="current-password"
+                        aria-invalid={Boolean(errors.password)}
+                        aria-describedby={errors.password ? 'password-error' : undefined}
                         onChange={(event) => setData('password', event.target.value)}
                     />
-                    {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
+                    {errors.password && (
+                        <p id="password-error" className="text-sm text-destructive">
+                            {errors.password}
+                        </p>
+                    )}
                 </div>
-                <div className="flex items-center gap-2">
+                <label htmlFor="remember" className="flex w-fit items-center gap-2 text-sm">
                     <Checkbox
                         id="remember"
                         checked={data.remember}
                         onCheckedChange={(checked) => setData('remember', checked === true)}
                     />
-                    <Label htmlFor="remember">Remember me</Label>
-                </div>
+                    Remember me
+                </label>
                 <Button type="submit" className="w-full" disabled={processing}>
-                    Log in
+                    {processing ? (
+                        <>
+                            <LoaderCircle className="animate-spin" /> Signing in…
+                        </>
+                    ) : (
+                        'Log in'
+                    )}
                 </Button>
             </form>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
+            <p className="mt-6 text-center text-sm text-muted-foreground">
                 Don&apos;t have an account?{' '}
-                <Link href="/register" className="underline underline-offset-4">
-                    Register
+                <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+                    Create one
                 </Link>
             </p>
         </AuthLayout>

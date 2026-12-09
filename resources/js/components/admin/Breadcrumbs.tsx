@@ -13,7 +13,7 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
                 <span key={`${item.label}-${index}`} className="flex items-center gap-1">
                     {index > 0 && <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
                     {item.href ? (
-                        <Link href={item.href} className="transition hover:text-foreground">
+                        <Link href={item.href} className="transition hover:text-primary">
                             {item.label}
                         </Link>
                     ) : (

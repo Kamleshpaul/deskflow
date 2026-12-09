@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use laravel::model::ModelList;
-use laravel::time::{Dates, ToSpan, civil::Date, today};
+use laravel::time::{Dates, ToSpan, civil::Date};
 
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Booking, BookingRules, BookingStatus, Building, Floor, Location, Seat};
@@ -46,7 +46,6 @@ impl MyBooking {
         })
     }
 }
-
 
 /// Every location, building, floor and seat of one company, loaded once so handlers can map
 /// between them without re-querying or leaking another company's records.
@@ -172,14 +171,22 @@ pub fn ensure_booking(current: &CurrentCompany, booking: &Booking) -> laravel::R
     laravel::abort_unless(booking.company_id == current.company.id, 404)
 }
 
-/// The first date the company's rules allow, starting today.
-pub fn next_bookable_date(rules: &BookingRules) -> Date {
-    let start = today();
-
+/// The first date the company's rules allow, starting from the company's today.
+pub fn next_bookable_date(rules: &BookingRules, today: Date) -> Date {
     (0..=rules.max_days_ahead)
-        .map(|offset| start.plus(offset.days()))
-        .find(|date| Booking::validate_date(*date, rules).is_ok())
-        .unwrap_or(start)
+        .map(|offset| today.plus(offset.days()))
+        .find(|date| Booking::validate_date(*date, today, rules).is_ok())
+        .unwrap_or(today)
+}
+
+/// One day before `date`, staying put at the first representable date.
+pub fn day_before(date: Date) -> Date {
+    date.checked_sub(1.days()).unwrap_or(date)
+}
+
+/// One day after `date`, staying put at the last representable date.
+pub fn day_after(date: Date) -> Date {
+    date.checked_add(1.days()).unwrap_or(date)
 }
 
 pub fn percent(part: u64, total: u64) -> f64 {

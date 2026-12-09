@@ -1,6 +1,8 @@
-import { useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
+import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -53,12 +55,10 @@ export default function Settings({ company, settings }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex w-full max-w-2xl flex-col gap-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-                    <p className="text-muted-foreground">Booking rules and company details for {company.name}.</p>
-                </div>
-                <form onSubmit={submit}>
+            <Head title="Settings" />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader title="Settings" description={`Booking rules and company details for ${company.name}.`} />
+                <form onSubmit={submit} className="grid items-start gap-4 lg:grid-cols-2">
                     <Card>
                         <CardHeader>
                             <CardTitle>Company</CardTitle>
@@ -70,6 +70,7 @@ export default function Settings({ company, settings }: Props) {
                                 <Input
                                     id="name"
                                     value={form.data.name}
+                                    aria-invalid={Boolean(form.errors.name)}
                                     onChange={(event) => form.setData('name', event.target.value)}
                                 />
                                 {form.errors.name && <p className="text-sm text-destructive">{form.errors.name}</p>}
@@ -80,15 +81,19 @@ export default function Settings({ company, settings }: Props) {
                                     id="timezone"
                                     value={form.data.timezone}
                                     placeholder="Europe/Berlin"
+                                    aria-invalid={Boolean(form.errors.timezone)}
                                     onChange={(event) => form.setData('timezone', event.target.value)}
                                 />
+                                <p className="text-xs text-muted-foreground">
+                                    Use an IANA timezone name, like Europe/Berlin or America/New_York.
+                                </p>
                                 {form.errors.timezone && (
                                     <p className="text-sm text-destructive">{form.errors.timezone}</p>
                                 )}
                             </div>
                         </CardContent>
                     </Card>
-                    <Card className="mt-4">
+                    <Card>
                         <CardHeader>
                             <CardTitle>Booking rules</CardTitle>
                             <CardDescription>Control which days people may book seats for.</CardDescription>
@@ -145,7 +150,13 @@ export default function Settings({ company, settings }: Props) {
                         </CardContent>
                         <CardFooter>
                             <Button type="submit" disabled={form.processing}>
-                                Save settings
+                                {form.processing ? (
+                                    <>
+                                        <LoaderCircle className="animate-spin" /> Saving…
+                                    </>
+                                ) : (
+                                    'Save settings'
+                                )}
                             </Button>
                         </CardFooter>
                     </Card>

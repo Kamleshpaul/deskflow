@@ -85,11 +85,7 @@ pub async fn store(
 
     inertia::flash("success", "Floor created.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location,
-        building = &building
-    ))
+    Ok(redirect!(index, location = &location, building = &building))
 }
 
 pub async fn edit(
@@ -144,11 +140,7 @@ pub async fn update(
 
     inertia::flash("success", "Floor updated.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location,
-        building = &building
-    ))
+    Ok(redirect!(index, location = &location, building = &building))
 }
 
 pub async fn destroy(
@@ -161,6 +153,15 @@ pub async fn destroy(
     scope::ensure_building(&location, &building)?;
     scope::ensure_floor(&building, &floor)?;
 
+    if scope::floors_have_upcoming_bookings(&[floor.id], current.today()).await? {
+        inertia::flash(
+            "error",
+            "This floor still has upcoming bookings. Cancel them before deleting it.",
+        )?;
+
+        return Ok(redirect!(index, location = &location, building = &building));
+    }
+
     let plan_path = floor.plan_path.clone();
 
     floor.delete().await?;
@@ -171,9 +172,5 @@ pub async fn destroy(
 
     inertia::flash("success", "Floor deleted.")?;
 
-    Ok(redirect!(
-        index,
-        location = &location,
-        building = &building
-    ))
+    Ok(redirect!(index, location = &location, building = &building))
 }

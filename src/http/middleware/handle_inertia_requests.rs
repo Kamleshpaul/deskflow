@@ -1,26 +1,34 @@
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::models::{Membership, User};
+use crate::http::middleware::CurrentCompany;
+use crate::models::{Company, Membership, Role, User};
 
 pub struct HandleInertiaRequests;
+
+fn company_prop(company: &Company, role: Role) -> Value {
+    json!({
+        "id": company.id,
+        "name": company.name,
+        "slug": company.slug,
+        "role": role,
+    })
+}
 
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
         let session = request.session().ok();
 
-        let current_company = match &user {
-            Some(user) => Membership::of_user(user.id).await?.map(|membership| {
-                json!({
-                    "id": membership.company.id,
-                    "name": membership.company.name,
-                    "slug": membership.company.slug,
-                    "role": membership.role,
-                })
-            }),
-            None => None,
+        let current_company = match request.extension::<CurrentCompany>() {
+            Some(current) => Some(company_prop(&current.company, current.membership.role)),
+            None => match &user {
+                Some(user) => Membership::of_user(user.id)
+                    .await?
+                    .map(|membership| company_prop(&membership.company, membership.role)),
+                None => None,
+            },
         };
 
         Ok(props! {

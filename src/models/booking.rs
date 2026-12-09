@@ -3,7 +3,7 @@ use laravel::auth::{Access, policy};
 use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model, update};
-use laravel::time::{Timestamp, ToSpan, civil::Date, today};
+use laravel::time::{Timestamp, ToSpan, civil::Date};
 use serde::{Deserialize, Serialize};
 
 use crate::events::{BookingCancelled, BookingCreated};
@@ -61,13 +61,15 @@ pub enum BookingError {
 
 impl Booking {
     /// Books a seat for a whole day, checking the company's rules and both conflicts inside a
-    /// transaction so the check and the insert cannot interleave with another writer.
+    /// transaction so the check and the insert cannot interleave with another writer. A busy
+    /// database retries the transaction, so the second attempt sees the first writer's booking.
     pub async fn book(user: &User, seat: &Seat, date: Date) -> laravel::Result<Booking> {
-        db::transaction(async |_| {
+        db::transaction_with_attempts(3, async |_| {
             let company_id = seat.company_id().await?;
+            let company = Company::find_or_fail(company_id).await?;
             let rules = CompanySettings::rules_for(company_id).await?;
 
-            Booking::validate_date(date, &rules)?;
+            Booking::validate_date(date, company.today(), &rules)?;
 
             if !seat.is_active {
                 return Err(BookingError::SeatInactive.into());
@@ -144,9 +146,7 @@ impl Booking {
         .await
     }
 
-    pub fn validate_date(date: Date, rules: &BookingRules) -> Result<(), BookingError> {
-        let today = today();
-
+    pub fn validate_date(date: Date, today: Date, rules: &BookingRules) -> Result<(), BookingError> {
         if date < today && !rules.allow_past {
             return Err(BookingError::PastDate);
         }

@@ -1,10 +1,29 @@
-import { router, usePage } from '@inertiajs/react';
-import { Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { Copy, MoreHorizontal, RefreshCw, ShieldCheck, Ticket, Trash2, UserRound } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
+import PageHeader from '@/components/page-header';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types/auth';
@@ -19,6 +38,8 @@ interface Props {
 export default function Members({ members, inviteCode, currentMembershipId }: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const adminCount = members.filter((member) => member.role === 'admin').length;
+    const [pendingRemoval, setPendingRemoval] = useState<Member | null>(null);
+    const [removing, setRemoving] = useState(false);
 
     function isLastAdmin(member: Member): boolean {
         return member.role === 'admin' && adminCount === 1 && member.id === currentMembershipId;
@@ -32,12 +53,19 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
         router.patch(`/admin/members/${member.id}`, { role }, { preserveScroll: true });
     }
 
-    function removeMember(member: Member) {
-        if (!window.confirm(`Remove ${member.name} from ${currentCompany?.name}?`)) {
+    function confirmRemoval() {
+        if (!pendingRemoval) {
             return;
         }
 
-        router.delete(`/admin/members/${member.id}`, { preserveScroll: true });
+        setRemoving(true);
+        router.delete(`/admin/members/${pendingRemoval.id}`, {
+            preserveScroll: true,
+            onFinish: () => {
+                setRemoving(false);
+                setPendingRemoval(null);
+            },
+        });
     }
 
     async function copyInviteCode() {
@@ -55,20 +83,19 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
 
     return (
         <AppLayout>
-            <div className="flex flex-col gap-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
-                    <p className="text-muted-foreground">
-                        Manage who belongs to {currentCompany?.name} and their role.
-                    </p>
-                </div>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Invite code</CardTitle>
-                        <CardDescription>Share this code so people can join your company.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-wrap items-center gap-2">
-                        <code className="rounded-md border bg-muted px-3 py-2 font-mono text-sm tracking-widest">
+            <Head title="Members" />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title="Members"
+                    description={`Manage who belongs to ${currentCompany?.name ?? 'your company'} and their role.`}
+                />
+
+                <Alert variant="info">
+                    <Ticket />
+                    <AlertTitle>Invite code</AlertTitle>
+                    <AlertDescription>Share this code so people can join your company.</AlertDescription>
+                    <AlertAction className="flex flex-wrap items-center gap-2">
+                        <code className="rounded-md border border-info/30 bg-background/60 px-3 py-1.5 font-mono text-sm tracking-widest">
                             {inviteCode}
                         </code>
                         <Button type="button" variant="outline" size="sm" onClick={copyInviteCode}>
@@ -77,12 +104,15 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                         <Button type="button" variant="outline" size="sm" onClick={regenerateInviteCode}>
                             <RefreshCw /> Regenerate
                         </Button>
-                    </CardContent>
-                </Card>
+                    </AlertAction>
+                </Alert>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>Company members</CardTitle>
-                        <CardDescription>{members.length} members in this company.</CardDescription>
+                        <CardDescription>
+                            {members.length} member{members.length === 1 ? '' : 's'} in this company.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Table>
@@ -96,38 +126,76 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
+                                {members.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                                            No members yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                                 {members.map((member) => (
                                     <TableRow key={member.id}>
-                                        <TableCell className="font-medium">{member.name}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <span className="flex items-center gap-2">
+                                                {member.name}
+                                                {member.id === currentMembershipId && (
+                                                    <Badge
+                                                        variant="outline"
+                                                        className="text-[10px] text-muted-foreground"
+                                                    >
+                                                        You
+                                                    </Badge>
+                                                )}
+                                            </span>
+                                        </TableCell>
                                         <TableCell className="text-muted-foreground">{member.email}</TableCell>
                                         <TableCell>
-                                            <Select
-                                                value={member.role}
-                                                disabled={isLastAdmin(member)}
-                                                onValueChange={(value) => changeRole(member, value as CompanyRole)}
+                                            <Badge
+                                                variant="outline"
+                                                className={
+                                                    member.role === 'admin'
+                                                        ? 'border-primary/20 bg-primary/10 text-primary'
+                                                        : 'text-muted-foreground'
+                                                }
                                             >
-                                                <SelectTrigger size="sm" className="w-32">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="admin">Admin</SelectItem>
-                                                    <SelectItem value="user">User</SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                                {member.role === 'admin' ? 'Admin' : 'Member'}
+                                            </Badge>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {member.joinedAt.slice(0, 10)}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={isLastAdmin(member)}
-                                                onClick={() => removeMember(member)}
-                                            >
-                                                <Trash2 /> Remove
-                                            </Button>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon-sm" aria-label="Member actions">
+                                                        <MoreHorizontal />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuLabel>{member.name}</DropdownMenuLabel>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem
+                                                        disabled={member.role === 'admin' || isLastAdmin(member)}
+                                                        onClick={() => changeRole(member, 'admin')}
+                                                    >
+                                                        <ShieldCheck /> Make admin
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        disabled={member.role === 'user'}
+                                                        onClick={() => changeRole(member, 'user')}
+                                                    >
+                                                        <UserRound /> Make member
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem
+                                                        variant="destructive"
+                                                        disabled={isLastAdmin(member)}
+                                                        onClick={() => setPendingRemoval(member)}
+                                                    >
+                                                        <Trash2 /> Remove member
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -136,6 +204,25 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                     </CardContent>
                 </Card>
             </div>
+
+            <Dialog open={pendingRemoval !== null} onOpenChange={(open) => !open && setPendingRemoval(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Remove {pendingRemoval?.name}?</DialogTitle>
+                        <DialogDescription>
+                            They will lose access to {currentCompany?.name ?? 'this company'}. This cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setPendingRemoval(null)}>
+                            Cancel
+                        </Button>
+                        <Button type="button" variant="destructive" disabled={removing} onClick={confirmRemoval}>
+                            <Trash2 /> Remove member
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

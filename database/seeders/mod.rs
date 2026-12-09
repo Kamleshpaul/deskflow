@@ -1,11 +1,10 @@
-use laravel::db::{Json, seeder};
+use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{
-    Building, Company, CompanySettings, Floor, Location, Membership, Role, Seat, SeatKind, User, weekdays,
-};
+use crate::models::{Building, Company, CompanySettings, Floor, Location, Membership, Role, User, weekdays};
 
 mod demo;
+pub mod floor_layouts;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -66,7 +65,7 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    let ground = create!(Floor {
+    let mut ground = create!(Floor {
         building: &building,
         name: "Ground floor",
         level: 0,
@@ -75,7 +74,7 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    let upper = create!(Floor {
+    let mut upper = create!(Floor {
         building: &building,
         name: "First floor",
         level: 1,
@@ -84,31 +83,10 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    seed_seats(&ground, "G").await?;
-    seed_seats(&upper, "F").await?;
+    floor_layouts::seed(&mut ground, floor_layouts::Layout::LShape).await?;
+    floor_layouts::seed(&mut upper, floor_layouts::Layout::Horizontal).await?;
 
-    demo::seed_extras(&company, &admin, &member, &[ground, upper]).await?;
-
-    Ok(())
-}
-
-async fn seed_seats(floor: &Floor, prefix: &str) -> laravel::Result<()> {
-    for row in 0..3 {
-        for column in 0..5 {
-            let number = row * 5 + column + 1;
-            create!(Seat {
-                floor,
-                label: format!("{prefix}-{number:02}"),
-                kind: if row == 2 { SeatKind::Standing } else { SeatKind::Desk },
-                x: 10.0 + column as f64 * 17.0,
-                y: 15.0 + row as f64 * 25.0,
-                w: 8.0,
-                h: 6.0,
-                amenities: Json(vec!["monitor".to_string(), "dock".to_string()]),
-            })
-            .await?;
-        }
-    }
+    demo::seed_extras(&company, &admin, &member).await?;
 
     Ok(())
 }

@@ -1,7 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import Breadcrumbs from '@/components/admin/Breadcrumbs';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -45,24 +45,19 @@ export default function BuildingForm({ location, building }: Props) {
 
     return (
         <AppLayout>
-            <div className="flex w-full max-w-2xl flex-col gap-6">
-                <div className="flex flex-col gap-2">
-                    <Breadcrumbs
-                        items={[
-                            { label: 'Locations', href: '/admin/locations' },
-                            { label: location.name, href: root },
-                            { label: editing ? `Edit ${building.name}` : 'New building' },
-                        ]}
-                    />
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        {editing ? 'Edit building' : 'New building'}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        {editing ? 'Update this building.' : `Add a building to ${location.name}.`}
-                    </p>
-                </div>
+            <Head title={editing ? 'Edit building' : 'New building'} />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title={editing ? 'Edit building' : 'New building'}
+                    description={editing ? 'Update this building.' : `Add a building to ${location.name}.`}
+                    breadcrumbs={[
+                        { label: 'Locations', href: '/admin/locations' },
+                        { label: location.name, href: root },
+                        { label: editing ? building.name : 'New building' },
+                    ]}
+                />
 
-                <form onSubmit={submit}>
+                <form onSubmit={submit} className="w-full max-w-3xl">
                     <Card>
                         <CardHeader>
                             <CardTitle>Building details</CardTitle>

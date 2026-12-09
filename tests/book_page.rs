@@ -49,3 +49,19 @@ async fn book_page_has_no_booking_for_other_people_or_days(app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_far_future_date_still_renders_the_floor_map(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+
+    app.get(format!("/floors/{}?date=9999-12-31", demo.floor.id))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Floors/Show")
+        .has("prevDate")
+        .has("nextDate");
+
+    Ok(())
+}

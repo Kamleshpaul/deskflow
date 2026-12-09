@@ -1,13 +1,13 @@
-import { Link } from '@inertiajs/react';
-import { format, parseISO } from 'date-fns';
-import { CalendarDays } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { format, parseISO, startOfWeek } from 'date-fns';
+import { CalendarDays, CalendarPlus, CalendarX2, History } from 'lucide-react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import PageHeader from '@/components/page-header';
 import Pagination from '@/components/Pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout';
 import type { Paginator } from '@/types/pagination';
 
@@ -27,97 +27,169 @@ interface Props {
     bookings: Paginator<BookingRow>;
 }
 
+function weekLabel(weekStart: Date): string {
+    const thisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
+    const diff = Math.round((weekStart.getTime() - thisWeek.getTime()) / (7 * 24 * 60 * 60 * 1000));
+    if (diff === 0) return 'This week';
+    if (diff === 1) return 'Next week';
+    if (diff === -1) return 'Last week';
+    return `Week of ${format(weekStart, 'd MMM yyyy')}`;
+}
+
 export default function MyBookings({ tab, bookings }: Props) {
     const tabs = [
-        { value: 'upcoming', label: 'Upcoming' },
-        { value: 'past', label: 'Past' },
+        { value: 'upcoming', label: 'Upcoming', icon: CalendarDays },
+        { value: 'past', label: 'Past', icon: History },
     ] as const;
+
+    const groups = new Map<string, { start: Date; items: BookingRow[] }>();
+    for (const booking of bookings.data) {
+        const start = startOfWeek(parseISO(booking.date), { weekStartsOn: 1 });
+        const key = format(start, 'yyyy-MM-dd');
+        const group = groups.get(key);
+        if (group) {
+            group.items.push(booking);
+        } else {
+            groups.set(key, { start, items: [booking] });
+        }
+    }
 
     return (
         <AppLayout>
+            <Head title="My bookings" />
             <div className="flex flex-col gap-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">My bookings</h1>
-                    <p className="text-muted-foreground">Every seat you reserved, upcoming and past.</p>
-                </div>
-
-                <div className="flex w-fit items-center gap-1 rounded-lg border p-1">
-                    {tabs.map((item) => (
-                        <Button key={item.value} asChild variant={tab === item.value ? 'default' : 'ghost'} size="sm">
-                            <Link href={`/my-bookings?tab=${item.value}`} preserveScroll>
-                                {item.label}
+                <PageHeader
+                    title="My bookings"
+                    description="Every seat you reserved, upcoming and past."
+                    actions={
+                        <Button asChild>
+                            <Link href="/book">
+                                <CalendarPlus /> Book a seat
                             </Link>
                         </Button>
-                    ))}
+                    }
+                />
+
+                <div className="flex w-fit items-center gap-1 rounded-lg border p-1">
+                    {tabs.map((item) => {
+                        const active = tab === item.value;
+                        return (
+                            <Button key={item.value} asChild variant={active ? 'default' : 'ghost'} size="sm">
+                                <Link
+                                    href={`/my-bookings?tab=${item.value}`}
+                                    preserveScroll
+                                    aria-current={active ? 'page' : undefined}
+                                >
+                                    <item.icon />
+                                    {item.label}
+                                    {active && (
+                                        <span className="ml-0.5 rounded-full bg-background/20 px-1.5 text-[10px] font-semibold tabular-nums">
+                                            {bookings.total}
+                                        </span>
+                                    )}
+                                </Link>
+                            </Button>
+                        );
+                    })}
                 </div>
 
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <CalendarDays className="size-4" />
-                            {tab === 'upcoming' ? 'Upcoming bookings' : 'Past bookings'}
-                        </CardTitle>
-                        <CardDescription>{bookings.total} bookings in total.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-4">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Seat</TableHead>
-                                    <TableHead>Floor</TableHead>
-                                    <TableHead>Location</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {bookings.data.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                                            {tab === 'upcoming'
-                                                ? 'No upcoming bookings. Find a seat to get started.'
-                                                : 'No past bookings yet.'}
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                                {bookings.data.map((booking) => (
-                                    <TableRow key={booking.id}>
-                                        <TableCell className="font-medium">
-                                            {format(parseISO(booking.date), 'EEE d MMM yyyy')}
-                                        </TableCell>
-                                        <TableCell>{booking.seatLabel}</TableCell>
-                                        <TableCell className="text-muted-foreground">{booking.floorName}</TableCell>
-                                        <TableCell className="text-muted-foreground">{booking.locationName}</TableCell>
-                                        <TableCell>
-                                            <Badge variant={booking.status === 'booked' ? 'secondary' : 'outline'}>
-                                                {booking.status === 'booked' ? 'Booked' : 'Cancelled'}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {booking.canCancel ? (
-                                                <CancelBookingButton
-                                                    bookingId={booking.id}
-                                                    seatLabel={booking.seatLabel}
-                                                    date={format(parseISO(booking.date), 'EEE d MMM')}
-                                                />
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground">—</span>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                    <CardContent className="flex flex-col gap-5">
+                        {bookings.data.length === 0 ? (
+                            <div className="flex flex-col items-center gap-3 py-10 text-center">
+                                <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+                                    {tab === 'upcoming' ? (
+                                        <CalendarX2 className="size-6 text-muted-foreground" />
+                                    ) : (
+                                        <History className="size-6 text-muted-foreground" />
+                                    )}
+                                </span>
+                                <div>
+                                    <p className="font-medium">
+                                        {tab === 'upcoming' ? 'No upcoming bookings' : 'Nothing in the past yet'}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {tab === 'upcoming'
+                                            ? 'Book a seat and it will show up here.'
+                                            : 'Once a booking date passes, it moves here.'}
+                                    </p>
+                                </div>
+                                <Button asChild size="sm">
+                                    <Link href="/book">
+                                        <CalendarPlus /> Book a seat
+                                    </Link>
+                                </Button>
+                            </div>
+                        ) : (
+                            [...groups.values()].map((group) => (
+                                <section key={group.start.toISOString()} className="flex flex-col gap-2">
+                                    <h2 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                        {weekLabel(group.start)}
+                                        <span className="h-px flex-1 bg-border" />
+                                    </h2>
+                                    <ul className="flex flex-col gap-2">
+                                        {group.items.map((booking) => {
+                                            const date = parseISO(booking.date);
+                                            return (
+                                                <li
+                                                    key={booking.id}
+                                                    className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
+                                                >
+                                                    <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-muted/60">
+                                                        <span className="text-lg font-semibold leading-none">
+                                                            {format(date, 'd')}
+                                                        </span>
+                                                        <span className="text-[10px] uppercase text-muted-foreground">
+                                                            {format(date, 'EEE')}
+                                                        </span>
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                                                            {booking.seatLabel}
+                                                            <Badge
+                                                                variant={
+                                                                    booking.status === 'booked'
+                                                                        ? 'secondary'
+                                                                        : 'outline'
+                                                                }
+                                                            >
+                                                                {booking.status === 'booked' ? 'Booked' : 'Cancelled'}
+                                                            </Badge>
+                                                        </p>
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {booking.floorName} · {booking.locationName}
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {booking.floorId !== null && (
+                                                            <Button asChild variant="outline" size="sm">
+                                                                <Link
+                                                                    href={`/floors/${booking.floorId}?date=${booking.date}`}
+                                                                >
+                                                                    View
+                                                                </Link>
+                                                            </Button>
+                                                        )}
+                                                        {booking.canCancel ? (
+                                                            <CancelBookingButton
+                                                                bookingId={booking.id}
+                                                                seatLabel={booking.seatLabel}
+                                                                date={format(date, 'EEE d MMM')}
+                                                            />
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">—</span>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            ))
+                        )}
                         <Pagination links={bookings.links} />
                     </CardContent>
                 </Card>
-
-                {tab === 'upcoming' && (
-                    <Button asChild className="self-start">
-                        <Link href="/book">Book another seat</Link>
-                    </Button>
-                )}
             </div>
         </AppLayout>
     );

@@ -2,6 +2,7 @@ use laravel::axum::extract::FromRequestParts;
 use laravel::axum::http::request::Parts;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 
 use crate::models::{Company, Membership, Role, User};
 
@@ -28,6 +29,11 @@ impl CurrentCompany {
 
     pub fn is_admin(&self) -> bool {
         self.membership.role.is_admin()
+    }
+
+    /// Today's date in the company's timezone.
+    pub fn today(&self) -> Date {
+        self.company.today()
     }
 }
 

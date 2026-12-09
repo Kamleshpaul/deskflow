@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::time::{civil::Date, today};
+use laravel::time::civil::Date;
 use serde_json::json;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
@@ -22,11 +22,12 @@ pub async fn index(
     Query(filters): Query<BookFilters>,
 ) -> laravel::Result<Page> {
     let company_id = current.company.id;
+    let today = current.today();
     let rules = CompanySettings::rules_for(company_id).await?;
     let date = filters
         .date
-        .unwrap_or_else(|| company_scope::next_bookable_date(&rules));
-    let can_book = Booking::validate_date(date, &rules).is_ok();
+        .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+    let can_book = Booking::validate_date(date, today, &rules).is_ok();
 
     let office = CompanyOffice::load(company_id).await?;
 
@@ -119,7 +120,7 @@ pub async fn index(
         "Book/Index",
         props! {
             date,
-            today => today(),
+            today => today,
             canBook => can_book,
             rules => json!({
                 "maxDaysAhead": rules.max_days_ahead,

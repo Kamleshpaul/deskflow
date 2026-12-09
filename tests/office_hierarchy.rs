@@ -117,15 +117,12 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
         .component("Admin/Locations/Buildings/Index")
         .has("buildings");
 
-    app.get(format!(
-        "/admin/locations/{}/buildings/{}/edit",
-        location.id, annex.id
-    ))
-    .acting_as(&demo.admin)
-    .await
-    .assert_ok()
-    .assert_inertia()
-    .component("Admin/Locations/Buildings/Form");
+    app.get(format!("/admin/locations/{}/buildings/{}/edit", location.id, annex.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Locations/Buildings/Form");
 
     app.post(format!(
         "/admin/locations/{}/buildings/{}/floors",
@@ -342,6 +339,25 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
         .await
         .assert_invalid(&["seats.1.label"]);
 
+    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+        .acting_as(&demo.admin)
+        .json(json!({
+            "seats": [{
+                "id": json!(first.id),
+                "label": "Z-01",
+                "kind": "desk",
+                "x": 10.0,
+                "y": 10.0,
+                "w": 0.0,
+                "h": 6.0,
+                "rotation": 0.0,
+                "amenities": [],
+                "is_active": true,
+            }],
+        }))
+        .await
+        .assert_invalid(&["seats.0.w"]);
+
     // A seat id that belongs to another floor is rejected instead of being updated.
     let other_seat = Seat::factory().create().await?;
     app.put(format!("/admin/floors/{}/seats", demo.floor.id))
@@ -415,6 +431,48 @@ async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<(
         .await
         .assert_redirect()
         .assert_invalid(&["plan_height"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let (location, building) = parents(&demo).await?;
+    let booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
+
+    app.delete(format!(
+        "/admin/locations/{}/buildings/{}/floors/{}",
+        location.id, building.id, demo.floor.id
+    ))
+    .acting_as(&demo.admin)
+    .follow_redirects()
+    .await
+    .assert_ok()
+    .assert_inertia()
+    .has_flash("error");
+    assert!(Floor::find(demo.floor.id).await?.is_some());
+
+    app.delete(format!("/admin/locations/{}", location.id))
+        .acting_as(&demo.admin)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
+    assert!(Location::find(location.id).await?.is_some());
+
+    let mut booking = Booking::find_or_fail(booking.id).await?;
+    booking.cancel().await?;
+
+    app.delete(format!(
+        "/admin/locations/{}/buildings/{}/floors/{}",
+        location.id, building.id, demo.floor.id
+    ))
+    .acting_as(&demo.admin)
+    .await
+    .assert_redirect();
+    assert!(Floor::find(demo.floor.id).await?.is_none());
 
     Ok(())
 }

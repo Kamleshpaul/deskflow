@@ -71,11 +71,42 @@ New users can join Acme with the invite code `ACME-DEMO`.
 The seed creates the following:
 
 - **Acme:** Berlin and London, 4 floors, 120 active seats plus 3 inactive, 42 members (3 admins), and
-  588 bookings from two weeks ago to two weeks ahead (weekdays busier).
-- **Globex:** 1 floor, 20 seats, 3 members, and 57 bookings. A second tenant for checking isolation.
+  about 590 bookings from two weeks ago to two weeks ahead (weekdays busier).
+- **Globex:** 2 floors, 90 seats (87 active plus 3 inactive), 3 members, and about 55 bookings. A second
+  tenant for checking isolation.
 
 The seed is deterministic and takes about a second. It inserts rows directly, so it doesn't fill the
 queue with broadcasts.
+
+### Floor plans
+
+The demo floors are not blank grids: each one ships with an architectural plan image, drawn by
+[`scripts/floor-plans/generate.py`](scripts/floor-plans/generate.py), and the seeder places seat
+markers on exactly the desks and rooms drawn in it.
+
+| Floor                        | Shape                         | Plan size (px) | Seats             |
+| ---------------------------- | ----------------------------- | -------------- | ----------------- |
+| Berlin · HQ · Ground floor   | L-shaped office               | 2600 × 2000    | 18 (17 active)    |
+| Berlin · HQ · First floor    | Wide strip                    | 2600 × 1000    | 17 (17 active)    |
+| London · Canary Wharf · Ground | U around a courtyard        | 2800 × 1866    | 44 (43 active)    |
+| London · Canary Wharf · First  | Open plan with a central core | 2700 × 2454   | 44 (43 active)    |
+| Globex HQ · Ground floor     | Tall narrow tower             | 2000 × 3334    | 20 (18 active)    |
+| Globex HQ · Tower floor      | Very long 1:4 strip (scroll test) | 2000 × 8000 | 70 (69 active)    |
+
+The generator writes a PNG plus a JSON seat layout (positions as percentages of the image) to
+`database/seeders/floor_plans/`. Regenerate them with:
+
+```bash
+python3 scripts/floor-plans/generate.py   # needs cairosvg and Pillow
+```
+
+The seeder copies each PNG onto the `public` disk (`storage/app/public/floor-plans`) and stores the
+path on the floor. Laravel for Rust serves the `public` disk at `/storage`, so the image is available
+at `/storage/floor-plans/<name>.png` with no `storage:link` step.
+
+Admins can bring their own plan: upload an image on a floor (`POST /admin/floors/{floor}/plan`,
+PNG/JPG/WebP up to 5 MB, with its pixel width and height), then place, move, resize and rotate seats
+over it in the seat builder at `/admin/floors/{floor}/seats`.
 
 ### Realtime and load testing
 

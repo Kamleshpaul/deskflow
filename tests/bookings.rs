@@ -119,3 +119,43 @@ async fn an_inactive_seat_cannot_be_booked(_app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_max_days_ahead_boundary_is_inclusive(_app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let today = laravel::time::today();
+    let mut settings = app::models::CompanySettings::for_company(demo.company.id)
+        .await?
+        .expect("settings");
+    settings
+        .update()
+        .allowed_weekdays(app::models::weekdays::ALL)
+        .max_days_ahead(7)
+        .await?;
+
+    Booking::book(&demo.member, &demo.seats[0], today.plus(7.days())).await?;
+
+    let error = Booking::book(&demo.admin, &demo.seats[1], today.plus(8.days()))
+        .await
+        .unwrap_err();
+
+    assert!(error.to_string().contains("days ahead"), "{error}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn cancelling_an_already_cancelled_booking_is_idempotent(_app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut booking = Booking::book(&demo.member, &demo.seats[0], next_weekday(1)).await?;
+
+    booking.cancel().await?;
+    let updated_at = booking.updated_at;
+
+    booking.cancel().await?;
+
+    assert_eq!(booking.status, BookingStatus::Cancelled);
+    assert_eq!(booking.updated_at, updated_at);
+
+    Ok(())
+}

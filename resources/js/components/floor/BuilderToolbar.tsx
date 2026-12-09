@@ -1,5 +1,28 @@
+import {
+    Armchair,
+    Check,
+    CircleDot,
+    Copy,
+    DoorOpen,
+    Hand,
+    MousePointer2,
+    Redo2,
+    RotateCw,
+    Rows3,
+    Save,
+    Trash2,
+    Undo2,
+} from 'lucide-react';
 import { useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { BuilderTool } from '../../types/floor';
 
 interface BuilderToolbarProps {
@@ -20,30 +43,24 @@ interface BuilderToolbarProps {
     onRotate: () => void;
 }
 
-const TOOLS: Array<{ id: BuilderTool; label: string }> = [
-    { id: 'select', label: 'Select' },
-    { id: 'desk', label: 'Add desk' },
-    { id: 'room', label: 'Add room' },
-    { id: 'pan', label: 'Pan' },
+const TOOLS: Array<{ id: BuilderTool; label: string; shortcut: string; icon: typeof MousePointer2 }> = [
+    { id: 'select', label: 'Select', shortcut: 'V', icon: MousePointer2 },
+    { id: 'desk', label: 'Add desk', shortcut: 'D', icon: Armchair },
+    { id: 'room', label: 'Add room', shortcut: 'O', icon: DoorOpen },
+    { id: 'pan', label: 'Pan', shortcut: 'H', icon: Hand },
 ];
-
-const BUTTON_BASE =
-    'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40';
-
-const NUMBER_INPUT =
-    'w-14 rounded-md border border-slate-300 px-1.5 py-1 text-xs text-slate-900 outline-none focus:border-indigo-500';
-
-function buttonClass(active = false): string {
-    return `${BUTTON_BASE} ${
-        active
-            ? 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
-            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-    }`;
-}
 
 function asNumber(value: string, fallback: number): number {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function Shortcut({ children }: { children: string }) {
+    return (
+        <kbd className="rounded border border-background/25 bg-background/15 px-1 font-sans text-[10px] leading-4">
+            {children}
+        </kbd>
+    );
 }
 
 export default function BuilderToolbar({
@@ -67,128 +84,166 @@ export default function BuilderToolbar({
     const [rowSpacing, setRowSpacing] = useState(12);
 
     return (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Tools">
+        <div className="sticky top-0 z-30 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <ToggleGroup
+                type="single"
+                size="sm"
+                variant="outline"
+                value={tool}
+                onValueChange={(value) => value && onToolChange(value as BuilderTool)}
+                aria-label="Tools"
+            >
                 {TOOLS.map((entry) => (
-                    <button
-                        key={entry.id}
-                        type="button"
-                        aria-pressed={tool === entry.id}
-                        onClick={() => onToolChange(entry.id)}
-                        className={buttonClass(tool === entry.id)}
-                    >
-                        {entry.label}
-                    </button>
+                    <Tooltip key={entry.id}>
+                        <TooltipTrigger asChild>
+                            <ToggleGroupItem value={entry.id} aria-label={entry.label}>
+                                <entry.icon />
+                            </ToggleGroupItem>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            {entry.label} <Shortcut>{entry.shortcut}</Shortcut>
+                        </TooltipContent>
+                    </Tooltip>
                 ))}
-            </div>
+            </ToggleGroup>
 
-            <div className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+            <Separator orientation="vertical" className="mx-1 hidden h-6 sm:block" />
 
             <div className="flex items-center gap-1">
-                <button
-                    type="button"
-                    onClick={onUndo}
-                    disabled={!canUndo}
-                    className={buttonClass()}
-                    title="Undo (Ctrl/Cmd+Z)"
-                >
-                    Undo
-                </button>
-                <button
-                    type="button"
-                    onClick={onRedo}
-                    disabled={!canRedo}
-                    className={buttonClass()}
-                    title="Redo (Shift+Ctrl/Cmd+Z)"
-                >
-                    Redo
-                </button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" onClick={onUndo} disabled={!canUndo} aria-label="Undo">
+                            <Undo2 />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Undo <Shortcut>⌘Z</Shortcut>
+                    </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" onClick={onRedo} disabled={!canRedo} aria-label="Redo">
+                            <Redo2 />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Redo <Shortcut>⇧⌘Z</Shortcut>
+                    </TooltipContent>
+                </Tooltip>
             </div>
 
-            <div className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+            <Separator orientation="vertical" className="mx-1 hidden h-6 sm:block" />
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                <input
-                    type="checkbox"
-                    checked={snap}
-                    onChange={(event) => onSnapChange(event.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600"
-                />
+            <Label
+                htmlFor="builder-snap"
+                className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground"
+            >
+                <Checkbox id="builder-snap" checked={snap} onCheckedChange={(value) => onSnapChange(value === true)} />
                 Snap 1%
-            </label>
+            </Label>
 
-            <div className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+            <Separator orientation="vertical" className="mx-1 hidden h-6 sm:block" />
 
-            <div className="flex items-center gap-1 text-xs text-slate-600">
-                <label className="inline-flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
+                <Label htmlFor="builder-row-count" className="text-xs font-normal text-muted-foreground">
                     Row
-                    <input
-                        type="number"
-                        min={1}
-                        max={20}
-                        value={rowCount}
-                        onChange={(event) => setRowCount(asNumber(event.target.value, 1))}
-                        className={NUMBER_INPUT}
-                        aria-label="Seats in row"
-                    />
-                </label>
-                <label className="inline-flex items-center gap-1">
-                    gap
-                    <input
-                        type="number"
-                        min={3}
-                        max={60}
-                        value={rowSpacing}
-                        onChange={(event) => setRowSpacing(asNumber(event.target.value, 12))}
-                        className={NUMBER_INPUT}
-                        aria-label="Row spacing in percent"
-                    />
-                </label>
-                <button type="button" onClick={() => onAddRow(rowCount, rowSpacing)} className={buttonClass()}>
-                    Add row
-                </button>
+                </Label>
+                <Input
+                    id="builder-row-count"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={rowCount}
+                    onChange={(event) => setRowCount(asNumber(event.target.value, 1))}
+                    className="h-7 w-14 text-xs"
+                />
+                <Label htmlFor="builder-row-gap" className="text-xs font-normal text-muted-foreground">
+                    Gap
+                </Label>
+                <Input
+                    id="builder-row-gap"
+                    type="number"
+                    min={3}
+                    max={60}
+                    value={rowSpacing}
+                    onChange={(event) => setRowSpacing(asNumber(event.target.value, 12))}
+                    className="h-7 w-14 text-xs"
+                />
+                <Button variant="outline" size="sm" onClick={() => onAddRow(rowCount, rowSpacing)}>
+                    <Rows3 /> Add row
+                </Button>
             </div>
 
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-500">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                <Badge
+                    variant={dirty ? 'default' : 'secondary'}
+                    className="gap-1 text-[10px] uppercase tracking-wide"
+                    aria-live="polite"
+                >
+                    {dirty ? (
+                        <>
+                            <CircleDot className="size-3" /> Unsaved
+                        </>
+                    ) : (
+                        <>
+                            <Check className="size-3" /> Saved
+                        </>
+                    )}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
                     {selectionCount > 0 ? `${selectionCount} selected` : 'No selection'}
                 </span>
-                <button
-                    type="button"
-                    onClick={onRotate}
-                    disabled={selectionCount === 0}
-                    className={buttonClass()}
-                    title="Rotate 90° (R)"
-                >
-                    Rotate
-                </button>
-                <button
-                    type="button"
-                    onClick={onDuplicate}
-                    disabled={selectionCount === 0}
-                    className={buttonClass()}
-                    title="Duplicate (Ctrl/Cmd+D)"
-                >
-                    Duplicate
-                </button>
-                <button
-                    type="button"
-                    onClick={onDelete}
-                    disabled={selectionCount === 0}
-                    className={buttonClass()}
-                    title="Delete (Del)"
-                >
-                    Delete
-                </button>
-                <button
-                    type="button"
-                    onClick={onSave}
-                    disabled={!dirty}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    Save layout
-                    {dirty && <span className="h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden />}
-                </button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={onRotate}
+                            disabled={selectionCount === 0}
+                            aria-label="Rotate selection"
+                        >
+                            <RotateCw /> Rotate
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Rotate 90° <Shortcut>R</Shortcut>
+                    </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={onDuplicate}
+                            disabled={selectionCount === 0}
+                            aria-label="Duplicate selection"
+                        >
+                            <Copy /> Duplicate
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Duplicate <Shortcut>⌘D</Shortcut>
+                    </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={onDelete}
+                            disabled={selectionCount === 0}
+                            aria-label="Delete selection"
+                        >
+                            <Trash2 /> Delete
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        Delete <Shortcut>Del</Shortcut>
+                    </TooltipContent>
+                </Tooltip>
+                <Button size="sm" onClick={onSave} disabled={!dirty}>
+                    <Save /> Save
+                </Button>
             </div>
         </div>
     );

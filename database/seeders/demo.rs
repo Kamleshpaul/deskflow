@@ -1,6 +1,7 @@
 use laravel::model::{Faker, create, row};
-use laravel::time::{Dates, ToSpan, today};
+use laravel::time::{Dates, ToSpan};
 
+use super::floor_layouts::{self, Layout};
 use crate::models::{
     Booking, BookingStatus, Building, Company, CompanySettings, Floor, Location, Membership, Role, Seat, User, weekdays,
 };
@@ -9,7 +10,7 @@ use crate::models::{
 /// second office, enough seats for a busy floor plan, and two weeks of bookings on either side
 /// of today. Rows go in through factories and bulk inserts, never `Booking::book`, so seeding
 /// dispatches no events or broadcasts.
-pub async fn seed_extras(acme: &Company, admin: &User, member: &User, berlin_floors: &[Floor]) -> laravel::Result<()> {
+pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel::Result<()> {
     Faker::seed(20261208);
 
     let extra_users = User::factory().count(40).create().await?;
@@ -38,7 +39,7 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User, berlin_flo
     })
     .await?;
 
-    let london_ground = create!(Floor {
+    let mut london_ground = create!(Floor {
         building: &canary_wharf,
         name: "Ground floor",
         level: 0,
@@ -47,7 +48,7 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User, berlin_flo
     })
     .await?;
 
-    let london_upper = create!(Floor {
+    let mut london_upper = create!(Floor {
         building: &canary_wharf,
         name: "First floor",
         level: 1,
@@ -56,22 +57,8 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User, berlin_flo
     })
     .await?;
 
-    for (floor, prefix) in [(&london_ground, "L0"), (&london_upper, "L1")] {
-        Seat::factory()
-            .count(45)
-            .for_(Seat::floor, floor)
-            .sequence(move |seat, _, index| seat.label(format!("{prefix}-{:02}", index + 1)))
-            .insert()
-            .await?;
-    }
-
-    // A few inactive seats so availability filters have something to exclude.
-    Seat::factory()
-        .inactive()
-        .count(3)
-        .for_(Seat::floor, &berlin_floors[0])
-        .insert()
-        .await?;
+    floor_layouts::seed(&mut london_ground, Layout::UShape).await?;
+    floor_layouts::seed(&mut london_upper, Layout::OpenCore).await?;
 
     let users: Vec<User> = std::iter::once(admin.clone())
         .chain(std::iter::once(member.clone()))
@@ -139,7 +126,7 @@ async fn seed_globex() -> laravel::Result<()> {
     })
     .await?;
 
-    let floor = create!(Floor {
+    let mut floor = create!(Floor {
         building: &building,
         name: "Ground floor",
         level: 0,
@@ -148,12 +135,19 @@ async fn seed_globex() -> laravel::Result<()> {
     })
     .await?;
 
-    Seat::factory()
-        .count(20)
-        .for_(Seat::floor, &floor)
-        .sequence(|seat, _, index| seat.label(format!("GX-{:02}", index + 1)))
-        .insert()
-        .await?;
+    floor_layouts::seed(&mut floor, Layout::Vertical).await?;
+
+    // A very long 1:4 floor, kept in the demo to check how long plans scroll and zoom.
+    let mut tower = create!(Floor {
+        building: &building,
+        name: "Tower floor",
+        level: 1,
+        plan_width: 100.0,
+        plan_height: 100.0,
+    })
+    .await?;
+
+    floor_layouts::seed(&mut tower, Layout::Tall).await?;
 
     let users: Vec<User> = std::iter::once(admin).chain(members).collect();
     let seats = Seat::active_for_company(company.id).await?;
@@ -173,7 +167,7 @@ async fn seed_bookings(
     weekday_base: usize,
     weekend_base: usize,
 ) -> laravel::Result<()> {
-    let today = today();
+    let today = company.today();
     let mut rows = Vec::new();
 
     for offset in -days..=days {

@@ -1,6 +1,6 @@
 use app::events::{BookingCancelled, BookingCreated, DashboardStatsUpdated};
 use app::jobs::{RecalculateDailyStats, SimulateBooking};
-use app::models::{Booking, User};
+use app::models::{Booking, BookingStatus, User};
 use laravel::broadcast;
 use laravel::event;
 use laravel::queue;
@@ -141,6 +141,24 @@ async fn simulate_bookings_dispatches_the_requested_jobs(app: Application) -> la
         .assert_successful();
 
     queue.assert_pushed_times::<SimulateBooking>(5);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn simulated_bookings_do_not_collide(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+
+    app.command("simulate:bookings --company=acme --count=5 --days=7")
+        .await
+        .assert_successful();
+
+    let booked = Booking::query()
+        .filter(Booking::company_id.eq(demo.company.id) & Booking::status.eq(BookingStatus::Booked))
+        .count()
+        .await?;
+
+    assert_eq!(booked, 5);
 
     Ok(())
 }

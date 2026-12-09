@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AlertTriangle, Image as ImageIcon } from 'lucide-react';
 
 import Breadcrumbs from '@/components/admin/Breadcrumbs';
@@ -66,6 +66,7 @@ export default function Seats({ location, building, floor, planUrl, seats, layou
 
     return (
         <AppLayout>
+            <Head title="Seat layout" />
             <div className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex flex-col gap-2">

@@ -18,6 +18,10 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<JoinCompany>,
 ) -> laravel::Result<Redirect> {
+    if Membership::of_user(user.id).await?.is_some() {
+        invalid!(invite_code => "You already belong to a company.");
+    }
+
     let Some(company) = Company::query()
         .filter(Company::invite_code.eq(&form.invite_code))
         .first()
@@ -25,10 +29,6 @@ pub async fn store(
     else {
         invalid!(invite_code => "This invite code is not valid.");
     };
-
-    if Membership::of_user(user.id).await?.is_some() {
-        invalid!(invite_code => "You already belong to a company.");
-    }
 
     create!(Membership {
         company: &company,

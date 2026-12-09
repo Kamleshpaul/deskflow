@@ -1,7 +1,5 @@
 use app::events::BookingCreated;
-use app::models::{
-    Booking, BookingStatus, Building, Company, CompanySettings, Floor, Location, Role, Seat, User,
-};
+use app::models::{Booking, BookingStatus, Building, Company, CompanySettings, Floor, Location, Role, Seat, User};
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -114,9 +112,7 @@ async fn booking_a_past_date_is_rejected(app: Application) -> laravel::Result<()
 #[laravel::test]
 async fn booking_a_disallowed_weekday_is_rejected(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
-    let mut settings = CompanySettings::for_company(demo.company.id)
-        .await?
-        .expect("settings");
+    let mut settings = CompanySettings::for_company(demo.company.id).await?.expect("settings");
     settings.update().allowed_weekdays(0).await?;
 
     let date = support::next_weekday(1);
@@ -152,10 +148,7 @@ async fn users_cannot_cancel_someone_elses_booking_but_admins_can(app: Applicati
         .await
         .assert_forbidden();
 
-    assert_eq!(
-        Booking::find_or_fail(booking.id).await?.status,
-        BookingStatus::Booked
-    );
+    assert_eq!(Booking::find_or_fail(booking.id).await?.status, BookingStatus::Booked);
 
     app.delete(format!("/bookings/{}", booking.id))
         .acting_as(&demo.admin)
@@ -181,8 +174,17 @@ async fn another_companys_floor_seat_and_booking_are_not_found(app: Application)
         timezone: "UTC",
     })
     .await?;
-    let location = create!(Location { company: &globex, name: "NY", timezone: "UTC" }).await?;
-    let building = create!(Building { location: &location, name: "HQ" }).await?;
+    let location = create!(Location {
+        company: &globex,
+        name: "NY",
+        timezone: "UTC"
+    })
+    .await?;
+    let building = create!(Building {
+        location: &location,
+        name: "HQ"
+    })
+    .await?;
     let floor = create!(Floor {
         building: &building,
         name: "Ground",
@@ -352,7 +354,12 @@ async fn admins_see_every_booking_and_can_filter_by_person(app: Application) -> 
 async fn admin_bookings_rejects_another_companys_location_filter(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let globex = Company::factory().create().await?;
-    let location = create!(Location { company: &globex, name: "NY", timezone: "UTC" }).await?;
+    let location = create!(Location {
+        company: &globex,
+        name: "NY",
+        timezone: "UTC"
+    })
+    .await?;
 
     app.get(format!("/admin/bookings?location_id={}", location.id))
         .acting_as(&demo.admin)
@@ -380,7 +387,30 @@ async fn the_company_dashboard_requires_a_membership(app: Application) -> larave
     let _demo = support::demo().await?;
     let outsider = User::factory().create().await?;
 
-    app.get("/dashboard").acting_as(&outsider).await.assert_redirect_to("/onboarding");
+    app.get("/dashboard")
+        .acting_as(&outsider)
+        .await
+        .assert_redirect_to("/onboarding");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_far_future_date_is_rejected_with_a_flash(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let seat_id = demo.seats[0].id.to_string();
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([("seat_id", seat_id.as_str()), ("date", "9999-12-31")])
+        .from("/")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
+
+    app.assert_database_count("bookings", 0).await;
 
     Ok(())
 }

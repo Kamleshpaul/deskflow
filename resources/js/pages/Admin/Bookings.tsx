@@ -1,10 +1,11 @@
-import { router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus } from '@laravel/echo-react';
 import { format, parseISO } from 'date-fns';
-import { ClipboardList, Filter, RotateCcw } from 'lucide-react';
+import { Filter, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import PageHeader from '@/components/page-header';
 import Pagination from '@/components/Pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -125,26 +126,28 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
 
     const connectionClass =
         connection === 'connected'
-            ? 'bg-emerald-500'
+            ? 'bg-success'
             : connection === 'failed' || connection === 'disconnected'
-              ? 'bg-rose-500'
-              : 'animate-pulse bg-amber-500';
+              ? 'bg-destructive'
+              : 'animate-pulse bg-warning';
 
     return (
         <AppLayout>
-            <div className="flex flex-col gap-6">
-                <div>
-                    <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                        <ClipboardList className="size-5" /> Bookings
+            <Head title="Bookings" />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+                <PageHeader
+                    title="Bookings"
+                    description={`Every booking in ${currentCompany?.name ?? 'your company'}. Admins can cancel anyone's booking.`}
+                    actions={
                         <span
-                            className={`ml-1 inline-block size-2 rounded-full ${connectionClass}`}
+                            className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs text-muted-foreground"
                             title={`Realtime: ${connection}`}
-                        />
-                    </h1>
-                    <p className="text-muted-foreground">
-                        Every booking in {currentCompany?.name}. Admins can cancel anyone's booking.
-                    </p>
-                </div>
+                        >
+                            <span className={`inline-block size-2 rounded-full ${connectionClass}`} />
+                            {connection === 'connected' ? 'Live' : connection}
+                        </span>
+                    }
+                />
 
                 <Card>
                     <CardHeader>
@@ -283,7 +286,14 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                             {booking.location?.name ?? '—'}
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant={booking.status === 'booked' ? 'secondary' : 'outline'}>
+                                            <Badge
+                                                variant="outline"
+                                                className={
+                                                    booking.status === 'booked'
+                                                        ? 'border-success/25 bg-success/10 text-success'
+                                                        : 'border-destructive/25 bg-destructive/10 text-destructive'
+                                                }
+                                            >
                                                 {booking.status === 'booked' ? 'Booked' : 'Cancelled'}
                                             </Badge>
                                         </TableCell>
