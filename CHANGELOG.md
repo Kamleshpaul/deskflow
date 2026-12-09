@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Ready-to-run release packages for Linux, macOS and Windows: one archive with the binary, built
+  frontend, views and launchers, plus a `start` command that bootstraps `.env`, migrates, seeds
+  demo data on request, and runs the web app, queue worker and Reverb together.
+- A GitHub Actions release workflow that builds, smoke-tests and publishes the archives and
+  checksums on `v*` tags.
+- Realtime settings are shared with the browser at runtime through Inertia props instead of
+  `VITE_REVERB_*` build-time variables, so one prebuilt frontend connects to any host.
 - Half-day time slots (morning / afternoon) behind a company setting, with slot-aware conflicts,
   a floor-map slot picker and partly-booked seats.
 - Weekly recurring bookings that skip clashing dates, with cancel-one-day and cancel-series.

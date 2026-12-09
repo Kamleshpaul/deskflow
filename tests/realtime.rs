@@ -39,6 +39,21 @@ async fn company_channel_allows_members_and_denies_outsiders(app: Application) -
 }
 
 #[laravel::test]
+async fn pages_share_the_public_reverb_settings_without_the_secret(app: Application) -> laravel::Result<()> {
+    app.get("/login")
+        .await
+        .assert_inertia()
+        .has("reverb")
+        .has("reverb.key")
+        .has("reverb.host")
+        .has("reverb.port")
+        .has("reverb.scheme")
+        .missing("reverb.secret");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn booking_a_seat_dispatches_booking_created(_app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let date = support::next_weekday(1);

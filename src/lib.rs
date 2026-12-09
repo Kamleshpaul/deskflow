@@ -12,3 +12,4 @@ pub mod seeders;
 pub mod testing;
 
 pub use app::{configure, create};
+pub use console::start::prepare_runtime;

@@ -37,6 +37,7 @@ Model your offices as locations, buildings, floors and seats, then let people bo
   - [Installation](#installation)
   - [Demo accounts](#demo-accounts)
   - [Troubleshooting](#troubleshooting)
+- [Download a release](#download-a-release)
 - [Configuration](#configuration)
 - [Usage](#usage)
   - [As an admin](#as-an-admin)
@@ -344,9 +345,9 @@ or start the app on another port with `cargo run -- serve --port 8001` (and upda
 
 **Realtime never connects.** The dashboard badge and the floor-map dot show the Echo connection state
 (green when connected, red when disconnected, pulsing while connecting). Check that the Reverb
-process is running (`npm run dev` includes it, or `cargo run -- reverb:start`), that `REVERB_*` and
-`VITE_REVERB_*` agree, and that port 8080 is free. Restart Vite after changing `.env`, and check the
-browser console for WebSocket errors.
+process is running (`npm run dev` includes it, or `cargo run -- reverb:start`), that `REVERB_*` is
+set, and that port 8080 is free. Restart the app after changing `.env`, and check the browser
+console for WebSocket errors.
 
 **Reset the database.** Stop the dev processes, then run `laravel migrate:fresh --seed`. This drops
 every table and reseeds the demo data.
@@ -359,6 +360,25 @@ stale or locked, stop every process first, then remove `database.sqlite`, `datab
 
 **Floor plans are missing.** Re-run `laravel migrate:fresh --seed`; the seeder copies the bundled
 plan images onto the `public` disk (`storage/app/public/floor-plans`).
+
+## Download a release
+
+Prebuilt packages for Linux (x86_64 and arm64), macOS (Intel and Apple silicon) and Windows are on
+the [Releases page](https://github.com/Kamleshpaul/deskflow/releases). Each archive is
+self-contained: extract it, run the launcher, and open <http://localhost:8000>.
+
+```bash
+tar xzf deskflow-<version>-<target>.tar.gz
+cd deskflow-<version>-<target>
+./start.sh --demo
+```
+
+On Windows, extract the `.zip` and double-click `start.bat` (or run `.\start.ps1 -demo`).
+
+`start` creates `.env` on the first run, migrates the database, and runs the web app, queue worker
+and Reverb together; `--demo` seeds the demo company and logins. See
+[docs/RELEASE.md](docs/RELEASE.md) for per-OS notes (Gatekeeper, SmartScreen), ports, LAN access,
+upgrades and running it as a service.
 
 ## Configuration
 
@@ -384,16 +404,16 @@ development:
 | `REVERB_APP_ID`         | `deskflow`                                              | Reverb application ID                                          |
 | `REVERB_APP_KEY`        | `deskflow-key`                                          | Public Reverb key                                              |
 | `REVERB_APP_SECRET`     | *(set locally)*                                         | Server-only Reverb secret; never expose it to the browser      |
-| `REVERB_HOST`           | `localhost`                                             | Reverb host                                                    |
+| `REVERB_HOST`           | `localhost`                                             | Reverb host; `localhost` makes the browser use the page's host |
 | `REVERB_PORT`           | `8080`                                                  | Reverb port                                                    |
 | `REVERB_SCHEME`         | `http`                                                  | `http` locally, `https` behind TLS                              |
-| `VITE_REVERB_APP_KEY`   | `${REVERB_APP_KEY}`                                     | Same values, exposed to the browser by Vite                    |
-| `VITE_REVERB_HOST`      | `${REVERB_HOST}`                                        |                                                                |
-| `VITE_REVERB_PORT`      | `${REVERB_PORT}`                                        |                                                                |
-| `VITE_REVERB_SCHEME`    | `${REVERB_SCHEME}`                                      |                                                                |
 | `FILESYSTEM_DISK`       | `local`                                                 | Default disk; floor plans use the `public` disk                |
 | `MAIL_MAILER`           | `log`                                                   | Booking confirmations are written to the log locally           |
 | `INERTIA_SSR`           | `false`                                                 | Server-side rendering toggle                                   |
+
+The server shares `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` with the
+browser at runtime through the Inertia `reverb` prop; `REVERB_APP_SECRET` stays on the server.
+There are no build-time `VITE_REVERB_*` variables to keep in sync.
 
 `.env.example` also has placeholders for optional integrations (Redis, Resend, Telnyx, Slack,
 AWS/SQS). They are not required to run the app.
@@ -627,6 +647,7 @@ Everything is run from the repository root.
 | Task                       | Command                                                        |
 | -------------------------- | -------------------------------------------------------------- |
 | Run the full dev stack     | `npm run dev`                                                  |
+| Start a release-like run   | `laravel start --demo`                                         |
 | App only                   | `cargo run` (or `laravel serve`)                                |
 | App command shorthand      | `laravel <command>` (or `cargo run -- <command>`)               |
 | Queue worker               | `laravel queue:work --queue=bookings,default`                    |
@@ -693,6 +714,14 @@ SQLite in WAL mode handles a small team well: readers keep working while the que
 one writer runs at a time. Keep the database on local disk (not a network filesystem). For heavier
 write traffic, switch to Postgres or MySQL (enable the matching `laravel-rust` Cargo feature) with
 the Redis queue driver (the `redis` feature is already enabled).
+
+### Cutting a release
+
+1. Bump `version` in `Cargo.toml` and add a `CHANGELOG.md` entry.
+2. Tag and push it: `git tag v0.1.0 && git push origin v0.1.0`.
+3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
+   assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
+   GitHub Releases. A manual `workflow_dispatch` run builds the same artifacts without publishing.
 
 ## Roadmap
 

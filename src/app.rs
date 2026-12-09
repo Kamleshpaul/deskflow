@@ -22,6 +22,10 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // DeskFlow is self-hosted: people open it on localhost, 127.0.0.1 or a LAN address,
+            // so there is no single canonical host to pin. A release runs in production mode,
+            // where the default (APP_URL only) would reject every address but localhost.
+            middleware.trust_hosts(["*"]);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });

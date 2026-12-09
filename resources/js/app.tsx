@@ -1,8 +1,11 @@
 import '../css/app.css';
-import './lib/echo';
+import { configureEchoFromProps } from './lib/echo';
 import { createInertiaApp, router } from '@inertiajs/react';
+import { createRoot } from 'react-dom/client';
 
-void createInertiaApp({
+import type { SharedProps } from './types/auth';
+
+void createInertiaApp<SharedProps>({
     serverHead: true,
     // Page titles arrive as `<Head title="Members" />` (or from the server head); the
     // browser tab always reads "Members · DeskFlow".
@@ -15,6 +18,16 @@ void createInertiaApp({
     },
     progress: {
         color: '#0f766e',
+    },
+    setup({ el, App, props }) {
+        // Shared props arrive before the first render, so Echo is ready for the realtime hooks.
+        configureEchoFromProps(props.initialPage.props.reverb);
+
+        if (!el) {
+            return <App {...props} />;
+        }
+
+        createRoot(el).render(<App {...props} />);
     },
 });
 
