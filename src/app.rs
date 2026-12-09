@@ -14,18 +14,12 @@ pub fn configure() -> ApplicationBuilder {
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
-        .with_routing(|routing, config| {
+        .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
-
-            if !config.app.env.is_production() {
-                routing.web(|route| {
-                    route.inertia("/dev/floor-builder", "Dev/FloorBuilderDemo");
-                });
-            }
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

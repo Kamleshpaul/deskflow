@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -23,6 +24,12 @@ pub struct User {
     pub memberships: HasMany<Membership>,
     #[has_many]
     pub bookings: HasMany<Booking>,
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
+    }
 }
 
 #[factory(User)]

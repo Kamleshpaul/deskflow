@@ -1,8 +1,15 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
+use laravel::routing::resource;
 
-use crate::http::handlers::{auth, dashboard};
+use crate::http::handlers::admin;
+use crate::http::handlers::admin::locations;
+use crate::http::handlers::{
+    auth, bookings, bookings_finder, companies, company_memberships, floor_maps, my_bookings, onboarding,
+};
+use crate::http::middleware::ensure_company_admin::ensure_company_admin;
+use crate::http::middleware::ensure_company_member::ensure_company_member;
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/dashboard");
@@ -15,8 +22,40 @@ pub fn routes(route: &mut Router) {
     });
 
     route.middleware(Authenticate).group(|route| {
-        route.get("/dashboard", dashboard::show);
+        route.get("/onboarding", onboarding::show);
+        route.post("/onboarding/company", companies::store);
+        route.post("/onboarding/join", company_memberships::store);
         route.post("/logout", auth::logout);
+
+        route.middleware(ensure_company_member).group(|route| {
+            route.get("/dashboard", companies::show);
+
+            route.get("/book", bookings_finder::index);
+            route.get("/floors/{floor}", floor_maps::show);
+            route.post("/bookings", bookings::store);
+            route.delete("/bookings/{booking}", bookings::destroy);
+            route.get("/my-bookings", my_bookings::index);
+
+            route.prefix("/admin").middleware(ensure_company_admin).group(|route| {
+                resource!(locations);
+
+                resource!(locations::buildings);
+                resource!(locations::buildings::floors);
+
+                route.get("/floors/{floor}/seats", admin::floor_seats::edit);
+                route.put("/floors/{floor}/seats", admin::floor_seats::update);
+                route.post("/floors/{floor}/plan", admin::floor_plans::update);
+
+                route.get("/bookings", admin::bookings::index);
+
+                route.get("/members", admin::members::index);
+                route.patch("/members/{membership}", admin::members::update);
+                route.delete("/members/{membership}", admin::members::destroy);
+                route.post("/invite-code", admin::invite_code::update);
+                route.get("/settings", admin::settings::edit);
+                route.patch("/settings", admin::settings::update);
+            });
+        });
     });
 
     route

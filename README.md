@@ -10,9 +10,9 @@ plan with a visual builder. Members book a seat for a day and watch availability
 
 ## Features
 
-- **Multi-tenant companies.** Users create a company or join one with an invite code, and can belong to
-  several companies.
-- **Two roles per company.**
+- **Multi-tenant companies.** Users create a company or join one with an invite code. Each user
+  belongs to exactly one company, and every app URL is company-less (`/dashboard`, `/book`, `/admin/...`).
+- **Two roles.**
   - **Admin:** manages locations, buildings, floors, seats, members, booking rules, and all bookings.
   - **User:** browses floors and books or cancels their own seat.
 - **Seat interaction builder.** Drag-and-drop seats over a floor-plan image: place, move, resize,
@@ -48,8 +48,11 @@ git clone <repo-url> deskflow && cd deskflow
 cp .env.example .env            # then set APP_KEY and REVERB_APP_SECRET
 npm install
 laravel migrate:fresh --seed    # creates storage/app/database.sqlite with demo data
-laravel dev                     # app + queue worker + Vite + Reverb
+npm run dev                     # app + queue worker (bookings,default) + Vite + Reverb
 ```
+
+`npm run dev` starts all four processes. If you use `laravel dev` instead (app + queue + Vite), run
+`laravel reverb:start` in a second terminal.
 
 Open <http://127.0.0.1:8000>.
 
@@ -57,24 +60,27 @@ Open <http://127.0.0.1:8000>.
 
 All passwords are `password`.
 
-| Email               | Company               | Role  |
-| ------------------- | --------------------- | ----- |
-| `admin@demo.test`   | Acme (`/c/acme`)      | Admin |
-| `user@demo.test`    | Acme (`/c/acme`)      | User  |
-| `admin@globex.test` | Globex (`/c/globex`)  | Admin |
+| Email               | Company | Role  |
+| ------------------- | ------- | ----- |
+| `admin@demo.test`   | Acme    | Admin |
+| `user@demo.test`    | Acme    | User  |
+| `admin@globex.test` | Globex  | Admin |
 
 New users can join Acme with the invite code `ACME-DEMO`.
 
 The seed creates the following:
 
-- **Acme:** Berlin and London locations, about 120 seats, about 40 members, and about 600 bookings from
-  two weeks ago to two weeks ahead.
-- **Globex:** a small second tenant for checking tenant isolation.
+- **Acme:** Berlin and London, 4 floors, 120 active seats plus 3 inactive, 42 members (3 admins), and
+  588 bookings from two weeks ago to two weeks ahead (weekdays busier).
+- **Globex:** 1 floor, 20 seats, 3 members, and 57 bookings. A second tenant for checking isolation.
+
+The seed is deterministic and takes about a second. It inserts rows directly, so it doesn't fill the
+queue with broadcasts.
 
 ### Realtime and load testing
 
-`laravel dev` starts the Reverb WebSocket server alongside the app and the queue worker. To watch the
-dashboard update under load, open `/c/acme` in a browser and run:
+`npm run dev` starts the Reverb WebSocket server (port 8080) alongside the app and the queue worker. To watch the
+dashboard update under load, open `/dashboard` in a browser and run:
 
 ```bash
 laravel simulate:bookings --company=acme --count=500 --days=14
@@ -101,12 +107,13 @@ DB_CONNECTION=sqlite
 DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000
 QUEUE_CONNECTION=database
 BROADCAST_CONNECTION=reverb
-REVERB_APP_ID=...
-REVERB_APP_KEY=...
+REVERB_APP_ID=deskflow
+REVERB_APP_KEY=deskflow-key
 REVERB_APP_SECRET=...      # server only, never exposed to the browser
 REVERB_HOST=localhost
 REVERB_PORT=8080
 REVERB_SCHEME=http
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"   # plus VITE_REVERB_HOST/PORT/SCHEME
 ```
 
 ## Project layout
@@ -126,7 +133,7 @@ database/
   seeders/               demo + dummy data
 resources/js/
   pages/                 Inertia pages (Auth, Onboarding, Dashboard, Admin/*, ...)
-  layouts/               AppLayout (sidebar + company switcher), AuthLayout
+  layouts/               AppLayout (sidebar + company header), AuthLayout
   components/ui/         shadcn/ui
   components/floor/      FloorCanvas, SeatBuilder, Inspector, BuilderToolbar
   hooks/                 useCompanyChannel (Echo), ...
@@ -137,7 +144,9 @@ tests/                   cargo feature tests
 
 | Task                | Command                                  |
 | ------------------- | ---------------------------------------- |
-| Run everything      | `laravel dev`                            |
+| Run everything      | `npm run dev`                            |
+| WebSocket server    | `laravel reverb:start`                   |
+| Queue worker        | `laravel queue:work --queue=bookings,default` |
 | Reset database      | `laravel migrate:fresh --seed`           |
 | New migration       | `laravel make:migration create_x_table`  |
 | List routes         | `laravel route:list -v`                  |
@@ -147,17 +156,16 @@ tests/                   cargo feature tests
 | Frontend lint/format| `npm run check` · `npm run check:fix`    |
 | Production build    | `npm run build && cargo run --release`   |
 
-While the app runs, a demo of the seat builder is at `/dev/floor-builder` (outside production only).
 
 ## Roadmap
 
 - [x] Scaffold, SQLite, shadcn/ui, email + password auth
 - [x] Data model, booking rules, policies
 - [x] Seat builder components
-- [ ] Tenancy: companies, onboarding, roles, members, settings *(in progress)*
-- [ ] Realtime (Reverb), queued jobs, load simulator, dummy data seed *(in progress)*
-- [ ] Admin CRUD for locations, buildings, and floors, plus floor-plan upload and builder save
-- [ ] Booking flow: date picker, live floor map, my bookings, admin bookings view
+- [x] Tenancy: companies, onboarding, roles, members, settings
+- [x] Realtime (Reverb), queued jobs, load simulator, dummy data seed, SQLite WAL
+- [ ] Admin CRUD for locations, buildings, and floors, plus floor-plan upload and builder save *(in progress)*
+- [ ] Booking flow, live dashboard, live floor map, my bookings, admin bookings view *(in progress)*
 - [ ] Time slots, recurring bookings, favorite seats, utilization reports
 
 ## License

@@ -1,5 +1,6 @@
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
+use laravel::str::Str;
 use laravel::time::Timestamp;
 
 use crate::models::{Booking, Location, Membership, User};
@@ -26,6 +27,34 @@ pub struct Company {
 }
 
 pub struct CompanyPolicy;
+
+impl Company {
+    /// A URL-safe slug for a company named `name`, with a counter when the slug is taken.
+    pub async fn unique_slug(name: &str) -> laravel::Result<String> {
+        let base = name.slug();
+        let base = if base.is_empty() { "company".to_owned() } else { base };
+        let mut slug = base.clone();
+        let mut suffix = 1;
+
+        while Company::query().filter(Company::slug.eq(&slug)).exists().await? {
+            suffix += 1;
+            slug = format!("{base}-{suffix}");
+        }
+
+        Ok(slug)
+    }
+
+    /// A random invite code that no company uses yet.
+    pub async fn generate_invite_code() -> laravel::Result<String> {
+        loop {
+            let code = laravel::str::random(8).to_uppercase();
+
+            if !Company::query().filter(Company::invite_code.eq(&code)).exists().await? {
+                return Ok(code);
+            }
+        }
+    }
+}
 
 #[policy]
 impl CompanyPolicy {

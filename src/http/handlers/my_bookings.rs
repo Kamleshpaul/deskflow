@@ -1,0 +1,100 @@
+use laravel::auth::Authenticated;
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use laravel::time::today;
+use serde::Serialize;
+use serde_json::json;
+
+use crate::http::handlers::company_scope::CompanyOffice;
+use crate::http::middleware::CurrentCompany;
+use crate::models::{Booking, BookingStatus, User};
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct MyBookingFilters {
+    pub tab: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Upcoming,
+    Past,
+}
+
+impl Tab {
+    fn from_query(tab: Option<&str>) -> Tab {
+        match tab {
+            Some("past") => Tab::Past,
+            _ => Tab::Upcoming,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Tab::Upcoming => "upcoming",
+            Tab::Past => "past",
+        }
+    }
+}
+
+pub async fn index(
+    current: CurrentCompany,
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<MyBookingFilters>,
+) -> laravel::Result<Page> {
+    let tab = Tab::from_query(filters.tab.as_deref());
+    let office = CompanyOffice::load(current.company.id).await?;
+
+    let query = Booking::query().filter(
+        Booking::company_id.eq(current.company.id)
+            & Booking::user_id.eq(user.id),
+    );
+
+    let query = match tab {
+        Tab::Upcoming => query
+            .filter(Booking::date.ge(today()) & Booking::status.eq(BookingStatus::Booked))
+            .order_by(Booking::date)
+            .order_by(Booking::id),
+        Tab::Past => query
+            .filter(Booking::date.lt(today()) | Booking::status.eq(BookingStatus::Cancelled))
+            .order_by(Booking::date.desc())
+            .order_by(Booking::id.desc()),
+    };
+
+    let filters = MyBookingFilters {
+        tab: Some(tab.as_str().to_owned()),
+    };
+
+    let bookings = query
+        .paginate(10)
+        .await?
+        .appends(&filters)
+        .map(|booking| {
+            let seat = office.seat(booking.seat_id);
+
+            json!({
+                "id": booking.id,
+                "date": booking.date,
+                "status": booking.status,
+                "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
+                "floorId": seat.map(|seat| seat.floor_id),
+                "floorName": seat
+                    .and_then(|seat| office.floor(seat.floor_id))
+                    .map(|floor| floor.name.clone())
+                    .unwrap_or_default(),
+                "locationName": seat
+                    .and_then(|seat| office.location_of_floor(seat.floor_id))
+                    .map(|location| location.name.clone())
+                    .unwrap_or_default(),
+                "canCancel": booking.status == BookingStatus::Booked && booking.date >= today(),
+            })
+        });
+
+    Ok(inertia::render(
+        "MyBookings",
+        props! {
+            tab => tab.as_str(),
+            bookings,
+        },
+    ))
+}

@@ -79,7 +79,10 @@ async fn guests_are_redirected_from_the_dashboard(app: Application) {
 async fn authenticated_users_are_redirected_away_from_the_login_page(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.get("/login").acting_as(&user).await.assert_redirect_to("/dashboard");
+    app.get("/login")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/dashboard");
 
     Ok(())
 }

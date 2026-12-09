@@ -1,0 +1,133 @@
+use std::collections::HashSet;
+
+use laravel::auth::Authenticated;
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use laravel::time::{civil::Date, today};
+use serde_json::json;
+
+use crate::http::handlers::company_scope::{self, CompanyOffice};
+use crate::http::middleware::CurrentCompany;
+use crate::models::{Booking, BookingStatus, CompanySettings, User};
+
+#[laravel::query]
+pub struct BookFilters {
+    pub date: Option<Date>,
+}
+
+/// Picks a date and then a floor: the booking entry point from the sidebar and "Book a seat".
+pub async fn index(
+    current: CurrentCompany,
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<BookFilters>,
+) -> laravel::Result<Page> {
+    let company_id = current.company.id;
+    let rules = CompanySettings::rules_for(company_id).await?;
+    let date = filters
+        .date
+        .unwrap_or_else(|| company_scope::next_bookable_date(&rules));
+    let can_book = Booking::validate_date(date, &rules).is_ok();
+
+    let office = CompanyOffice::load(company_id).await?;
+
+    let booked_seats: HashSet<u64> = Booking::query()
+        .filter(Booking::company_id.eq(company_id) & Booking::date.eq(date) & Booking::status.eq(BookingStatus::Booked))
+        .pluck(Booking::seat_id)
+        .await?
+        .into_iter()
+        .collect();
+
+    let my_booking = Booking::query()
+        .filter(
+            Booking::company_id.eq(company_id)
+                & Booking::user_id.eq(user.id)
+                & Booking::date.eq(date)
+                & Booking::status.eq(BookingStatus::Booked),
+        )
+        .first()
+        .await?
+        .and_then(|booking| {
+            let seat = office.seat(booking.seat_id)?;
+            let floor = office.floor(seat.floor_id)?;
+            let building = office.building(floor.building_id)?;
+            let location = office.location(building.location_id)?;
+
+            Some(json!({
+                "id": booking.id,
+                "seatId": seat.id,
+                "seatLabel": seat.label,
+                "floorId": floor.id,
+                "floorName": floor.name,
+                "buildingName": building.name,
+                "locationName": location.name,
+            }))
+        });
+
+    let locations: Vec<_> = office
+        .locations
+        .iter()
+        .map(|location| {
+            let buildings: Vec<_> = office
+                .buildings
+                .iter()
+                .filter(|building| building.location_id == location.id)
+                .map(|building| {
+                    let floors: Vec<_> = office
+                        .floors
+                        .iter()
+                        .filter(|floor| floor.building_id == building.id)
+                        .map(|floor| {
+                            let seats: Vec<_> = office
+                                .seats
+                                .iter()
+                                .filter(|seat| seat.floor_id == floor.id && seat.is_active)
+                                .collect();
+                            let total = seats.len() as u64;
+                            let booked = seats.iter().filter(|seat| booked_seats.contains(&seat.id)).count() as u64;
+
+                            json!({
+                                "id": floor.id,
+                                "name": floor.name,
+                                "level": floor.level,
+                                "booked": booked,
+                                "total": total,
+                                "free": total - booked,
+                            })
+                        })
+                        .collect();
+
+                    json!({
+                        "id": building.id,
+                        "name": building.name,
+                        "address": building.address,
+                        "floors": floors,
+                    })
+                })
+                .collect();
+
+            json!({
+                "id": location.id,
+                "name": location.name,
+                "address": location.address,
+                "timezone": location.timezone,
+                "buildings": buildings,
+            })
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Book/Index",
+        props! {
+            date,
+            today => today(),
+            canBook => can_book,
+            rules => json!({
+                "maxDaysAhead": rules.max_days_ahead,
+                "allowedWeekdays": rules.allowed_weekdays,
+                "allowPast": rules.allow_past,
+            }),
+            locations,
+            myBooking => my_booking,
+        },
+    ))
+}

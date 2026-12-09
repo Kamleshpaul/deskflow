@@ -6,8 +6,9 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model, updat
 use laravel::time::{Timestamp, ToSpan, civil::Date, today};
 use serde::{Deserialize, Serialize};
 
+use crate::events::{BookingCancelled, BookingCreated};
 use crate::models::company::{BookingRules, weekdays};
-use crate::models::{Company, CompanySettings, Membership, Seat, User};
+use crate::models::{Company, CompanySettings, Floor, Membership, Seat, User};
 
 #[model]
 pub struct Booking {
@@ -80,24 +81,67 @@ impl Booking {
                 return Err(BookingError::AlreadyBooked { date }.into());
             }
 
-            create!(Booking {
+            let booking = create!(Booking {
                 user,
                 seat,
                 company_id,
                 date,
             })
-            .await
+            .await?;
+
+            let floor = Floor::find_or_fail(seat.floor_id).await?;
+
+            // Dispatched inside the transaction, so listeners and broadcasts run only after it
+            // commits (and a rollback discards them).
+            BookingCreated {
+                booking_id: booking.id,
+                seat_id: seat.id,
+                seat_label: seat.label.clone(),
+                floor_id: floor.id,
+                floor_name: floor.name.clone(),
+                user_name: user.name.clone(),
+                date,
+                company_id,
+            }
+            .dispatch()
+            .await?;
+
+            Ok(booking)
         })
         .await
     }
 
     pub async fn cancel(&mut self) -> laravel::Result<()> {
-        update!(self {
-            status: BookingStatus::Cancelled
-        })
-        .await?;
+        if self.status == BookingStatus::Cancelled {
+            return Ok(());
+        }
 
-        Ok(())
+        db::transaction(async |_| {
+            update!(self {
+                status: BookingStatus::Cancelled
+            })
+            .await?;
+
+            let seat = Seat::find_or_fail(self.seat_id).await?;
+            let floor = Floor::find_or_fail(seat.floor_id).await?;
+            let user = User::find_or_fail(self.user_id).await?;
+
+            BookingCancelled {
+                booking_id: self.id,
+                seat_id: seat.id,
+                seat_label: seat.label.clone(),
+                floor_id: floor.id,
+                floor_name: floor.name.clone(),
+                user_name: user.name.clone(),
+                date: self.date,
+                company_id: self.company_id,
+            }
+            .dispatch()
+            .await?;
+
+            Ok(())
+        })
+        .await
     }
 
     pub fn validate_date(date: Date, rules: &BookingRules) -> Result<(), BookingError> {

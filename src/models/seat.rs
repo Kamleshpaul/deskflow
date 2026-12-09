@@ -49,6 +49,29 @@ impl Seat {
 
         Ok(location.company_id)
     }
+
+    /// Every active seat in the company, walking location → building → floor.
+    pub async fn active_for_company(company_id: u64) -> laravel::Result<Vec<Seat>> {
+        let location_ids = Location::query()
+            .filter(Location::company_id.eq(company_id))
+            .pluck(Location::id)
+            .await?;
+
+        let building_ids = Building::query()
+            .filter(Building::location_id.is_in(&location_ids))
+            .pluck(Building::id)
+            .await?;
+
+        let floor_ids = Floor::query()
+            .filter(Floor::building_id.is_in(&building_ids))
+            .pluck(Floor::id)
+            .await?;
+
+        Seat::query()
+            .filter(Seat::floor_id.is_in(&floor_ids) & Seat::is_active.eq(true))
+            .get()
+            .await
+    }
 }
 
 #[factory(Seat)]

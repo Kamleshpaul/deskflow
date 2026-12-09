@@ -1,3 +1,11 @@
+pub mod admin;
 pub mod auth;
-pub mod dashboard;
+pub mod bookings;
+pub mod bookings_finder;
+mod company_scope;
+pub mod companies;
+pub mod company_memberships;
+pub mod floor_maps;
+pub mod my_bookings;
+pub mod onboarding;
 pub mod welcome;

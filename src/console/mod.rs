@@ -1,4 +1,5 @@
 mod inspire;
+mod simulate_bookings;
 
 use laravel::schedule::{self, Schedule};
 

@@ -10,7 +10,8 @@ import type { BuilderTool, Rect, ResizeHandle, Seat } from '../../types/floor';
 
 interface SeatBuilderProps {
     initialSeats: Seat[];
-    onSave?: (seats: Seat[]) => void;
+    /** Return `false` (or a promise of it) to keep the layout dirty when saving fails. */
+    onSave?: (seats: Seat[]) => boolean | void | Promise<boolean | void>;
     planUrl?: string;
     planWidth?: number;
     planHeight?: number;
@@ -378,9 +379,12 @@ export default function SeatBuilder({
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, [dirty]);
 
-    const handleSave = () => {
-        onSave?.(state.seats);
-        dispatch({ type: 'saved' });
+    const handleSave = async () => {
+        const result = await onSave?.(state.seats);
+
+        if (result !== false) {
+            dispatch({ type: 'saved' });
+        }
     };
 
     const cursor = tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : 'crosshair';

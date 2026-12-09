@@ -112,21 +112,15 @@ async fn booking_owners_and_admins_can_cancel(_app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn membership_roles_are_per_company(_app: Application) -> laravel::Result<()> {
+async fn membership_helpers_read_the_users_membership(_app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
-    let other_company = Company::factory().create().await?;
-
-    support::join(&other_company, &demo.admin, app::models::Role::User).await?;
 
     assert_eq!(
         Membership::role_for(demo.admin.id, demo.company.id).await?,
         Some(app::models::Role::Admin)
     );
-    assert_eq!(
-        Membership::role_for(demo.admin.id, other_company.id).await?,
-        Some(app::models::Role::User)
-    );
-    assert!(!Membership::is_admin(demo.admin.id, other_company.id).await?);
+    assert!(Membership::is_admin(demo.admin.id, demo.company.id).await?);
+    assert!(!Membership::is_admin(demo.member.id, demo.company.id).await?);
 
     Ok(())
 }

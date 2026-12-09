@@ -35,6 +35,15 @@ impl Role {
 }
 
 impl Membership {
+    /// The user's single membership, with its company loaded.
+    pub async fn of_user(user_id: u64) -> laravel::Result<Option<Membership>> {
+        Membership::query()
+            .filter(Membership::user_id.eq(user_id))
+            .with(Membership::company)
+            .first()
+            .await
+    }
+
     pub async fn find_for(user_id: u64, company_id: u64) -> laravel::Result<Option<Membership>> {
         Membership::query()
             .filter(Membership::user_id.eq(user_id) & Membership::company_id.eq(company_id))

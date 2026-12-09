@@ -9,7 +9,7 @@ floor plan with a visual builder, and users book seats by day.
 | Layer    | Choice                                                                          |
 | -------- | ------------------------------------------------------------------------------- |
 | Backend  | [Laravel for Rust](https://laravel.com/rust/docs/installation) 0.x (Axum/Tokio) |
-| Database | SQLite (`database-sqlite` feature, `storage/app/database.sqlite`)               |
+| Database | SQLite (`database-sqlite` feature, `storage/app/database.sqlite`), WAL mode     |
 | Frontend | Inertia + React 19 + TypeScript + Tailwind v4 + Vite Plus                       |
 | UI kit   | shadcn/ui (Radix + Tailwind), lucide-react icons                                |
 | Builder  | Plain SVG + pointer events on top of the floor-plan image (no canvas library)   |
@@ -40,7 +40,7 @@ Company ─┬─ Membership (user_id, role: admin | user)
 | Table         | Key columns                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `companies`   | id, name, slug (unique), invite_code (unique), timezone, timestamps                                                                                                 |
-| `memberships` | id, company_id FK, user_id FK, role (`admin`/`user`), unique(company_id, user_id)                                                                                   |
+| `memberships` | id, company_id FK, user_id FK (unique: one company per user), role (`admin`/`user`)                                              |
 | `locations`   | id, company_id FK, name, address?, timezone, timestamps                                                                                                             |
 | `buildings`   | id, location_id FK, name, address?, timestamps                                                                                                                      |
 | `floors`      | id, building_id FK, name, level (int), plan_path?, plan_width, plan_height, timestamps                                                                              |
@@ -60,8 +60,8 @@ All foreign keys `cascade_on_delete`. Booking integrity:
 
 ## Roles & authorization
 
-Roles are set **per company** on `memberships.role`, so one person can be an admin in one company and a
-user in another.
+Every user belongs to **exactly one company** (a unique index on `memberships.user_id` enforces
+it), and their role is stored on that membership.
 
 | Action                                       | Admin | User |
 | -------------------------------------------- | :---: | :--: |
@@ -74,37 +74,38 @@ user in another.
 
 How it is enforced:
 
-- Middleware `EnsureCompanyMember`: resolves `{company}` from the route and rejects non-members (403).
-- Middleware `EnsureCompanyAdmin`: wraps the whole `/admin` route group.
+- Middleware `EnsureCompanyMember`: resolves the signed-in user's company from their membership
+  (no route parameter) and redirects users without one to `/onboarding`.
+- Middleware `EnsureCompanyAdmin`: wraps the whole `/admin` route group and returns 403 for non-admins.
 - Policies (`#[policy]`, defined in the model files): `BookingPolicy::cancel` (owner or admin) and
   `CompanyPolicy::manage`.
 - Booking rules (weekday, days ahead, no past dates, conflicts) live in `Booking`'s model file, not in a
   separate service layer.
 - Every query is scoped by `company_id` (walk up the floor → building → location chain), so no data
   leaks between tenants.
-- Shared Inertia props through `HandleInertiaRequests`: `auth.user`, `currentCompany`, `role`. The
-  frontend uses them only to hide UI. The server still enforces access.
+- Shared Inertia props through `HandleInertiaRequests`: `auth.user` and `currentCompany`
+  (`{id, name, slug, role}`). The frontend uses them only to hide UI. The server still enforces access.
 
 ## Routes (`src/routes/web.rs`)
 
 ```
 Guest:     GET/POST /login, /register        POST /logout
 Onboard:   GET /onboarding  → create company (creator becomes admin) | join via invite code
-App (auth + member), prefix /c/{company}:
-  GET  /                           dashboard: my upcoming bookings + quick book
-  GET  /book?date=                 pick location → building → floor
-  GET  /floors/{floor}?date=       interactive floor map with seat availability
-  POST /floors/{floor}/bookings    book seat {seat_id, date}
-  DELETE /bookings/{booking}       cancel (policy)
+App (auth + member), no company prefix (GET / redirects to /dashboard):
+  GET  /dashboard                 dashboard: my upcoming bookings + quick book
+  GET  /book?date=                pick location → building → floor
+  GET  /floors/{floor}?date=      interactive floor map with seat availability
+  POST /bookings                  book seat {seat_id, date}
+  DELETE /bookings/{booking}      cancel (policy)
   GET  /my-bookings
-Admin (auth + admin), prefix /c/{company}/admin:
+Admin (auth + admin), prefix /admin:
   resource!(locations)  resource!(buildings)  resource!(floors)
-  GET  /floors/{floor}/builder     seat builder
-  PUT  /floors/{floor}/seats       bulk save layout (create/update/delete, one transaction)
-  POST /floors/{floor}/plan        upload floor-plan image → storage/app/public
-  GET/PATCH/DELETE /members        roles, remove; POST /invite/regenerate
-  GET/PATCH /settings              booking rules
-  GET  /bookings                   all bookings, filter by date/floor
+  GET  /floors/{floor}/seats      seat builder
+  PUT  /floors/{floor}/seats      bulk save layout (create/update/delete, one transaction)
+  POST /floors/{floor}/plan       upload floor-plan image → storage/app/public
+  GET/PATCH/DELETE /members       roles, remove; POST /invite-code
+  GET/PATCH /settings             booking rules
+  GET  /bookings                  all bookings, filter by date/floor
 ```
 
 ## Seat interaction builder (the core feature)
@@ -132,7 +133,7 @@ resources/js/
   components/ui/          shadcn components (button, card, dialog, sheet, table, form, input,
                           select, calendar, popover, badge, dropdown-menu, sidebar, sonner, toggle-group)
   components/floor/       FloorCanvas.tsx, SeatShape.tsx, BuilderToolbar.tsx, Inspector.tsx
-  layouts/                AppLayout (sidebar + company switcher), AuthLayout
+  layouts/                AppLayout (sidebar + company header), AuthLayout
   pages/Auth/             Login, Register
   pages/Onboarding.tsx
   pages/Dashboard.tsx, Book/Index.tsx, Floors/Show.tsx, MyBookings.tsx
@@ -158,7 +159,7 @@ database/seeders/ demo company, 1 location/building/2 floors, ~30 seats, admin@d
 1. **Foundation**: set up shadcn/ui (path alias `@/`, `components.json`, Tailwind v4 CSS variables),
    build AppLayout and AuthLayout, and add login/register/logout handlers using `Auth<User>`.
 2. **Tenancy & roles**: migrations and models for companies and memberships; onboarding (create or join
-   by invite code); a company switcher; member and admin middleware; shared Inertia props.
+   by invite code); member and admin middleware; shared Inertia props.
 3. **Office hierarchy CRUD**: locations, buildings, and floors with shadcn tables and forms, validation
    (`Valid<T>`), and floor-plan upload.
 4. **Seat builder**: `FloorCanvas`, builder interactions, undo/redo, bulk save endpoint.
@@ -166,6 +167,32 @@ database/seeders/ demo company, 1 location/building/2 floors, ~30 seats, admin@d
    booking rules from settings, conflict handling plus toasts; admin bookings view.
 6. **Polish & extras**: time-slot booking, recurring bookings, favorite seats, email confirmations
    (queue), a simple utilization report, a seeder, and tests.
+
+## Realtime & queues
+
+- **Reverb** (`reverb` Cargo feature, `BROADCAST_CONNECTION=reverb`). `laravel dev` also starts
+  `reverb:start`. The browser connects with Laravel Echo.
+- Private channel `company.{company_id}`, authorized in `src/routes/channels.rs` (members only).
+- Events: `BookingCreated`, `BookingCancelled`, `SeatLayoutUpdated`, `DashboardStatsUpdated`. These
+  are dispatched after the database commit.
+- **Queue** (database driver, `jobs` table). Broadcasts are delivered through the queue. Jobs:
+  `RecalculateDailyStats` (debounced, so a burst of bookings triggers one recompute),
+  `SendBookingConfirmation`, and `SimulateBooking`.
+- `laravel simulate:bookings --company=acme --count=500` creates a load spike through the queue.
+- The dashboard listens through `useCompanyChannel()`: occupancy, today's bookings and an activity feed
+  update live. The floor map turns seats taken or free as soon as someone else books or cancels.
+- Note: SQLite allows only one writer at a time. The queue spreads out load spikes, but for real scale,
+  switch to Postgres or MySQL plus the Redis queue driver (the features are already compiled in).
+
+## Seed data
+
+`laravel migrate:fresh --seed` creates:
+
+- **Acme** (invite `ACME-DEMO`): Berlin + London, about 120 seats, about 40 members,
+  about 600 bookings from 14 days ago to 14 days ahead. Logins: `admin@demo.test`, `user@demo.test`.
+- **Globex**: a small second tenant for isolation checks. Login: `admin@globex.test`.
+- Every user belongs to exactly one company, so the two tenants have separate users.
+- All passwords are `password`.
 
 ## Testing
 
@@ -187,4 +214,6 @@ npx shadcn@latest init      # Phase 1; then: npx shadcn@latest add button card d
 
 - Login: email + password only, or add Google/Microsoft SSO later (as workplacify has)?
 - Booking granularity: is whole-day enough for the MVP, or are half-day/time slots needed now?
-- Can a user belong to several companies? (The schema supports it; the UI could hide it for the MVP.)
+
+Decided: a user belongs to exactly one company (unique index on `memberships.user_id`); there is no
+company switcher, and all app URLs are company-less (`/dashboard`, `/book`, `/admin/...`).

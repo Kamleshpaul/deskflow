@@ -1,0 +1,43 @@
+use laravel::auth::Authenticated;
+use laravel::inertia;
+use laravel::model::create;
+use laravel::prelude::*;
+use laravel::validation::invalid;
+
+use crate::models::{Company, Membership, Role, User};
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct JoinCompany {
+    #[transform(uppercase)]
+    #[validate(required, max_length(64))]
+    pub invite_code: String,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<JoinCompany>,
+) -> laravel::Result<Redirect> {
+    let Some(company) = Company::query()
+        .filter(Company::invite_code.eq(&form.invite_code))
+        .first()
+        .await?
+    else {
+        invalid!(invite_code => "This invite code is not valid.");
+    };
+
+    if Membership::of_user(user.id).await?.is_some() {
+        invalid!(invite_code => "You already belong to a company.");
+    }
+
+    create!(Membership {
+        company: &company,
+        user: &user,
+        role: Role::User,
+    })
+    .await?;
+
+    inertia::flash("success", format!("You joined {}.", company.name))?;
+
+    Ok(Redirect::to("/dashboard"))
+}

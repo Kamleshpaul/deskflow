@@ -4,7 +4,7 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::http::handlers::dashboard;
+use crate::http::handlers::companies;
 use crate::models::User;
 
 #[laravel::input]
@@ -37,9 +37,11 @@ pub async fn show_login() -> Page {
 }
 
 pub async fn login(auth: Auth<User>, Valid(form): Valid<Login>) -> laravel::Result<Redirect> {
-    auth.attempt(&form.email, &form.password).remember(form.remember).await?;
+    auth.attempt(&form.email, &form.password)
+        .remember(form.remember)
+        .await?;
 
-    Ok(Redirect::intended(dashboard::show, ()))
+    Ok(Redirect::intended(companies::show, ()))
 }
 
 pub async fn show_register() -> Page {

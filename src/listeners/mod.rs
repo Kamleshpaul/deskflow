@@ -1,6 +1,10 @@
+mod bookings;
+
 use laravel::event::{Event, listener};
 
 use crate::events::ExampleEvent;
+
+pub use bookings::*;
 
 #[listener]
 pub async fn handle_example(event: Event<ExampleEvent>) {
