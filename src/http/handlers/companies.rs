@@ -69,7 +69,7 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
     let activity = recent_activity(company_id, &office).await?;
     let rules = CompanySettings::rules_for(company_id).await?;
     let can_book_today = Booking::validate_date(today, today, &rules).is_ok();
-    let favorites = favorite_seats::summaries(company_id, user.id, today, &office).await?;
+    let favorites = favorite_seats::summaries(company_id, user.id, today, &office, &rules).await?;
 
     let floors: Vec<_> = office
         .floors

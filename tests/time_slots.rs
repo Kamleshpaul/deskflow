@@ -118,6 +118,52 @@ async fn half_day_bookings_count_as_half_a_seat_day(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn the_book_page_counts_half_booked_seats(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    enable_half_days(&demo).await?;
+    let date = week(0);
+
+    // Seat 0 is filled by two halves, seat 1 is half booked, seat 2 stays free.
+    Booking::book_slot(&demo.member, &demo.seats[0], date, BookingSlot::Morning).await?;
+    Booking::book_slot(&demo.admin, &demo.seats[0], date, BookingSlot::Afternoon).await?;
+    Booking::book_slot(&demo.member, &demo.seats[1], date, BookingSlot::Afternoon).await?;
+
+    app.get(format!("/book?date={date}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("locations.0.buildings.0.floors.0.booked", 1.5)
+        .equals("locations.0.buildings.0.floors.0.partly", 1)
+        .equals("locations.0.buildings.0.floors.0.free", 1)
+        .equals("locations.0.buildings.0.floors.0.total", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_book_page_counts_whole_seats_when_half_days_are_off(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let date = week(0);
+
+    Booking::book(&demo.member, &demo.seats[0], date).await?;
+
+    app.get(format!("/book?date={date}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("locations.0.buildings.0.floors.0.booked", 1.0)
+        .equals("locations.0.buildings.0.floors.0.partly", 0)
+        .equals("locations.0.buildings.0.floors.0.free", 2)
+        .equals("locations.0.buildings.0.floors.0.total", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn booking_events_carry_the_slot(_app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     enable_half_days(&demo).await?;

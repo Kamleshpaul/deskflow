@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Half-day time slots (morning / afternoon) behind a company setting, with slot-aware conflicts,
+  a floor-map slot picker and partly-booked seats.
+- Weekly recurring bookings that skip clashing dates, with cancel-one-day and cancel-series.
+- Favorite seats: star seats on the floor map and book them in one click from the dashboard and the
+  Book page.
+- Admin utilization reports with date and office filters, charts, breakdowns and CSV export.
 - Full documentation set: a rewritten README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, this
   changelog and GitHub issue/PR templates.
 

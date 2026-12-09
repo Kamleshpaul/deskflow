@@ -344,7 +344,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         setFloorId(ALL);
                                     }}
                                 >
-                                    <SelectTrigger>
+                                    <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -366,7 +366,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         setFloorId(ALL);
                                     }}
                                 >
-                                    <SelectTrigger>
+                                    <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -382,7 +382,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                             <div className="grid gap-1.5">
                                 <Label>Floor</Label>
                                 <Select value={floorId} onValueChange={setFloorId}>
-                                    <SelectTrigger>
+                                    <SelectTrigger className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -395,7 +395,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex items-end pb-2 sm:col-span-2 xl:col-span-2">
+                            <div className="flex items-end pb-2">
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         id="weekdays-only"
@@ -405,7 +405,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                     <Label htmlFor="weekdays-only">Weekdays only</Label>
                                 </div>
                             </div>
-                            <div className="flex items-end gap-2 pb-1 sm:col-span-2 xl:col-span-2 xl:justify-end">
+                            <div className="flex items-end gap-2 pb-1 sm:col-span-2 sm:justify-end xl:col-span-2">
                                 <Button type="button" size="sm" onClick={() => visit()}>
                                     Apply filters
                                 </Button>

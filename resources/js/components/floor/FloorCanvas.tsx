@@ -331,14 +331,17 @@ export default function FloorCanvas({
 
     const handleSeatClick = (seat: Seat) => {
         if (suppressClickRef.current) return;
-        if (mode === 'view') {
-            const status = statusFor?.(seat) ?? (seat.is_active ? 'free' : 'inactive');
-            if (status !== 'free') {
-                showPinnedTooltip(seat);
-                return;
-            }
+
+        // View pages decide what a tap means (booking, details, starring); without a
+        // handler the pinned tooltip still explains the seat on touch screens.
+        if (onSeatClick) {
+            onSeatClick(seat);
+            return;
         }
-        onSeatClick?.(seat);
+
+        if (mode === 'view') {
+            showPinnedTooltip(seat);
+        }
     };
 
     const handleSeatKeyDown = (seat: Seat, event: ReactKeyboardEvent<SVGGElement>) => {

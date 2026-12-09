@@ -71,8 +71,14 @@ the phase checklist.
 
 ### Booking
 
-- **Whole-day booking.** One person per seat per day and one seat per person per day, enforced inside
-  a transaction and by partial unique indexes (`WHERE status = 'booked'`).
+- **Full-day or half-day booking.** By default a seat and a person each get one booking per day.
+  Admins can turn on **half-day slots** (morning / afternoon): a seat or a person can then hold one
+  full day, or a morning plus an afternoon. Conflicts are re-checked inside the booking transaction
+  and backed by partial unique indexes on `(seat, date, slot)` and `(user, date, slot)`.
+- **Recurring bookings.** Repeat a booking weekly on chosen weekdays up to the booking window. Dates
+  that clash or break a rule are skipped and listed; cancel a single day or the rest of the series.
+- **Favorite seats.** Star seats on the floor map, then see them with today's availability on the
+  dashboard and the Book page and book them in one click.
 - **Company booking rules.** Admins set how many days ahead people can book, which weekdays are
   allowed, and whether past dates are allowed.
 - **Date-first flow.** Pick a day, see availability per location/building/floor, then open an
@@ -110,7 +116,11 @@ the phase checklist.
 - **Member management:** copy or regenerate the invite code, promote/demote admins, remove members,
   with last-admin protection.
 - **Company settings:** company name, timezone and booking rules.
-- **All bookings:** filter by date range, location, floor or person; paginated; cancel any booking.
+- **All bookings:** filter by date range, location, floor, person or slot; paginated; cancel any
+  booking or a whole recurring series.
+- **Utilization reports:** occupancy over time, weekday pattern, per-floor breakdown, most- and
+  least-used seats and top bookers for any date range and office, with CSV export. Half-day bookings
+  count as half a seat-day.
 
 ### Realtime & queue
 
@@ -213,10 +223,18 @@ the phase checklist.
       <sub><b>Settings</b> — company timezone and the rules that govern booking.</sub>
     </td>
     <td width="50%" align="center">
+      <a href="docs/screenshots/admin-reports.png"><img src="docs/screenshots/admin-reports.png" alt="Utilization reports with filters and summary tiles" /></a>
+      <br />
+      <sub><b>Reports</b> — occupancy, peak days, top seats and people, with CSV export.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
       <a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Login page" /></a>
       <br />
       <sub><b>Log in</b> — email and password, with a theme toggle.</sub>
     </td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -393,14 +411,16 @@ AWS/SQS). They are not required to run the app.
 4. Use **Admin → Members** to copy or regenerate the invite code, promote/demote admins or remove
    members. The last admin cannot be removed.
 5. Use **Admin → Settings** to set the company timezone and booking rules (days ahead, allowed
-   weekdays, past dates).
+   weekdays, past dates, half-day slots).
 6. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
+7. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
 
 ### As a user
 
 1. **Register** or log in, then join a company with an invite code if you are not a member yet.
 2. Open **Book a seat**, choose a date, pick a location/building/floor and tap a free seat on the map.
-   Confirm the booking. You can hold one seat per day.
+   Pick full day, morning or afternoon if your company uses half-day slots, optionally repeat it
+   weekly, and confirm. Star seats you like to find them again on the dashboard and Book page.
 3. See your reservations on the **dashboard** or **My bookings** (upcoming/past tabs) and cancel from
    any of them, or from the floor map.
 4. Watch the dashboard activity feed and the floor map update live as other people book and cancel.
@@ -501,6 +521,10 @@ erDiagram
     buildings ||--o{ floors : contains
     floors ||--o{ seats : holds
     seats ||--o{ bookings : reserved_in
+    users ||--o{ booking_series : repeats
+    booking_series ||--o{ bookings : generates
+    users ||--o{ favorite_seats : stars
+    seats ||--o{ favorite_seats : starred_in
 
     companies {
         int id PK
@@ -562,7 +586,25 @@ erDiagram
         int user_id FK
         int company_id FK
         date date
+        string slot "full_day | morning | afternoon"
         string status "booked | cancelled"
+        int series_id FK "nullable"
+    }
+    booking_series {
+        int id PK
+        int company_id FK
+        int user_id FK
+        int seat_id FK
+        string slot
+        int weekdays "bitmask, Monday = bit 0"
+        date starts_on
+        date ends_on
+        datetime cancelled_at
+    }
+    favorite_seats {
+        int id PK
+        int user_id FK
+        int seat_id FK
     }
     company_settings {
         int id PK
@@ -570,12 +612,13 @@ erDiagram
         int max_days_ahead
         int allowed_weekdays
         bool allow_past
+        bool half_day_slots
     }
 ```
 
 Booking integrity is enforced at two levels: a transaction that re-checks conflicts before
-inserting, and two partial unique indexes on `bookings` (`(seat_id, date)` and `(user_id, date)`,
-both `WHERE status = 'booked'`). All foreign keys cascade on delete.
+inserting (a full day blocks both halves), and two partial unique indexes on `bookings`
+(`(seat_id, date, slot)` and `(user_id, date, slot)`, both `WHERE status = 'booked'`). All foreign keys cascade on delete.
 
 ## Commands
 
@@ -660,7 +703,7 @@ the Redis queue driver (the `redis` feature is already enabled).
 - [x] Realtime (Reverb), queued jobs, load simulator, dummy data seed, SQLite WAL
 - [x] Admin CRUD for locations, buildings and floors, plus floor-plan upload and builder save
 - [x] Booking flow, live dashboard, live floor map, my bookings, admin bookings view
-- [ ] Time slots, recurring bookings, favorite seats, utilization reports
+- [x] Time slots, recurring bookings, favorite seats, utilization reports
 
 ## Contributing
 

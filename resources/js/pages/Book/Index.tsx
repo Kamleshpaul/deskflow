@@ -29,9 +29,18 @@ interface FloorSummary {
     id: number;
     name: string;
     level: number;
+    /** Seat-days booked: a half-day booking counts as 0.5. */
     booked: number;
     total: number;
+    /** Seats with no booking at all. */
     free: number;
+    /** Seats with one half booked and the other still free. */
+    partly: number;
+}
+
+/** Half days count as 0.5, so print "2.5" without a trailing ".0". */
+function seatDays(value: number): string {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 interface BuildingSummary {
@@ -233,7 +242,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                         ) : (
                                             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                                                 {building.floors.map((floor) => {
-                                                    const total = floor.total || floor.booked + floor.free;
+                                                    const total = floor.total;
                                                     const bookedPercent =
                                                         total === 0 ? 0 : Math.round((floor.booked / total) * 100);
                                                     const freePercent = total === 0 ? 0 : 100 - bookedPercent;
@@ -251,15 +260,24 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                                     <Layers className="size-4" /> {floor.name}
                                                                 </span>
                                                                 <Badge
-                                                                    variant={floor.free > 0 ? 'secondary' : 'outline'}
+                                                                    variant={
+                                                                        floor.free > 0 || floor.partly > 0
+                                                                            ? 'secondary'
+                                                                            : 'outline'
+                                                                    }
                                                                 >
                                                                     {floor.free} free
                                                                 </Badge>
                                                             </span>
                                                             <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                                                {floor.booked} of {total} seats booked
+                                                                <span>
+                                                                    {seatDays(floor.booked)} of {total}{' '}
+                                                                    {rules.halfDaySlots ? 'seat-days' : 'seats'} booked
+                                                                    {floor.partly > 0 &&
+                                                                        ` · ${floor.partly} partly booked`}
+                                                                </span>
                                                                 {mine && (
-                                                                    <span className="flex items-center gap-1 font-medium text-seat-mine">
+                                                                    <span className="flex shrink-0 items-center gap-1 font-medium text-seat-mine">
                                                                         <Armchair className="size-3.5" /> Your seat{' '}
                                                                         {myBooking.seatLabel}
                                                                     </span>
@@ -268,7 +286,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                             <span
                                                                 className="flex h-1.5 overflow-hidden rounded-full bg-muted"
                                                                 role="img"
-                                                                aria-label={`${floor.booked} booked, ${floor.free} free`}
+                                                                aria-label={`${seatDays(floor.booked)} seat-days booked, ${floor.free} seats free`}
                                                             >
                                                                 <span
                                                                     className="h-full bg-seat-taken transition-all"

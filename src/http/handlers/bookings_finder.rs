@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
@@ -32,12 +32,16 @@ pub async fn index(
 
     let office = CompanyOffice::load(company_id).await?;
 
-    let booked_seats: HashSet<u64> = Booking::query()
+    let bookings = Booking::query()
         .filter(Booking::company_id.eq(company_id) & Booking::date.eq(date) & Booking::status.eq(BookingStatus::Booked))
-        .pluck(Booking::seat_id)
-        .await?
-        .into_iter()
-        .collect();
+        .get()
+        .await?;
+
+    // Seat-days per seat: a half-day booking occupies half a seat, so two halves fill one.
+    let mut booked_by_seat: HashMap<u64, f64> = HashMap::new();
+    for booking in &bookings {
+        *booked_by_seat.entry(booking.seat_id).or_insert(0.0) += booking.slot.weight();
+    }
 
     let my_bookings = Booking::query()
         .filter(
@@ -72,7 +76,7 @@ pub async fn index(
         .collect();
     let my_booking = my_bookings.first().cloned();
 
-    let favorites = favorite_seats::summaries(company_id, user.id, date, &office).await?;
+    let favorites = favorite_seats::summaries(company_id, user.id, date, &office, &rules).await?;
 
     let locations: Vec<_> = office
         .locations
@@ -94,7 +98,22 @@ pub async fn index(
                                 .filter(|seat| seat.floor_id == floor.id && seat.is_active)
                                 .collect();
                             let total = seats.len() as u64;
-                            let booked = seats.iter().filter(|seat| booked_seats.contains(&seat.id)).count() as u64;
+                            let booked: f64 = seats
+                                .iter()
+                                .map(|seat| booked_by_seat.get(&seat.id).copied().unwrap_or(0.0))
+                                .sum();
+                            // Seats with one half taken: used by the "partly booked" hint.
+                            let partly = seats
+                                .iter()
+                                .filter(|seat| {
+                                    let weight = booked_by_seat.get(&seat.id).copied().unwrap_or(0.0);
+                                    weight > 0.0 && weight < 1.0
+                                })
+                                .count() as u64;
+                            let free = seats
+                                .iter()
+                                .filter(|seat| !booked_by_seat.contains_key(&seat.id))
+                                .count() as u64;
 
                             json!({
                                 "id": floor.id,
@@ -102,7 +121,8 @@ pub async fn index(
                                 "level": floor.level,
                                 "booked": booked,
                                 "total": total,
-                                "free": total - booked,
+                                "free": free,
+                                "partly": partly,
                             })
                         })
                         .collect();

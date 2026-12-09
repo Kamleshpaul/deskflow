@@ -137,6 +137,7 @@ export default function FloorShow({
     const [localBookings, setLocalBookings] = useState(bookings);
     const [favorites, setFavorites] = useState<number[]>(favoriteSeatIds);
     const [pendingSeat, setPendingSeat] = useState<Seat | null>(null);
+    const [detailsSeat, setDetailsSeat] = useState<Seat | null>(null);
     const [dialogSlot, setDialogSlot] = useState<BookingSlot>(slot);
     const [repeatWeekly, setRepeatWeekly] = useState(false);
     const [repeatMask, setRepeatMask] = useState(0);
@@ -272,6 +273,25 @@ export default function FloorShow({
         return entries.map((entry) => `${SLOT_LABELS[entry.slot]}: ${entry.userName}`).join(' · ');
     }
 
+    /** How much of the day a seat holds, independent of the slot currently selected. */
+    function usageFor(seat: Seat): 'free' | 'partial' | 'full' {
+        const entries = entriesFor(seat);
+        if (entries.length === 0) {
+            return 'free';
+        }
+
+        const hasFullDay = entries.some((entry) => entry.slot === 'full_day');
+        const hasMorning = entries.some((entry) => entry.slot === 'morning');
+        const hasAfternoon = entries.some((entry) => entry.slot === 'afternoon');
+
+        return hasFullDay || (hasMorning && hasAfternoon) ? 'full' : 'partial';
+    }
+
+    const detailsEntries = detailsSeat ? entriesFor(detailsSeat) : [];
+    const detailsFavorite = detailsSeat ? favorites.includes(Number(detailsSeat.id)) : false;
+    const detailsCanStar = detailsSeat ? detailsSeat.is_active || detailsFavorite : false;
+    const detailsUsage = detailsSeat ? usageFor(detailsSeat) : 'free';
+
     const counts: Record<Exclude<SeatStatus, 'selected'>, number> = {
         free: 0,
         taken: 0,
@@ -292,22 +312,27 @@ export default function FloorShow({
     }
 
     function handleSeatClick(seat: Seat) {
-        if (!canBook) {
-            toast.error(`Bookings are not open for ${format(parseISO(date), 'EEE d MMM')}.`);
+        // A seat you can still book opens the booking dialog; everything else (taken,
+        // yours, inactive, closed day) opens its details so it can still be starred.
+        const options = canBook && seat.is_active ? availableSlots(seat) : [];
+
+        if (options.length > 0) {
+            setDetailsSeat(null);
+            setPendingSeat(seat);
+            setDialogSlot(options.includes(slot) ? slot : options[0]);
+            setRepeatWeekly(false);
+            setRepeatMask(weekdayBit(selectedDate));
+            setRepeatEndsOn(format(min([addDays(selectedDate, 28), maxEndDate]), 'yyyy-MM-dd'));
             return;
         }
 
-        const options = availableSlots(seat);
-        if (options.length === 0) {
-            toast.info('You already have a booking that covers this day.');
-            return;
-        }
+        setPendingSeat(null);
+        setDetailsSeat(seat);
+    }
 
-        setPendingSeat(seat);
-        setDialogSlot(options.includes(slot) ? slot : options[0]);
-        setRepeatWeekly(false);
-        setRepeatMask(weekdayBit(selectedDate));
-        setRepeatEndsOn(format(min([addDays(selectedDate, 28), maxEndDate]), 'yyyy-MM-dd'));
+    /** Keeps the map, both dialogs and the server in step when a star flips. */
+    function toggleFavorite(seatId: number, next: boolean) {
+        setFavorites((current) => (next ? [...current, seatId] : current.filter((id) => id !== seatId)));
     }
 
     function confirmBooking() {
@@ -510,7 +535,7 @@ export default function FloorShow({
                     planName={`${floor.name} floor plan`}
                     planWidth={floor.planWidth}
                     planHeight={floor.planHeight}
-                    cursor={canBook ? 'pointer' : 'default'}
+                    cursor="pointer"
                 />
             </div>
 
@@ -570,13 +595,7 @@ export default function FloorShow({
                                 seatId={Number(pendingSeat.id)}
                                 seatLabel={pendingSeat.label}
                                 favorite={favorites.includes(Number(pendingSeat.id))}
-                                onToggled={(next) =>
-                                    setFavorites((current) =>
-                                        next
-                                            ? [...current, Number(pendingSeat.id)]
-                                            : current.filter((id) => id !== Number(pendingSeat.id)),
-                                    )
-                                }
+                                onToggled={(next) => toggleFavorite(Number(pendingSeat.id), next)}
                                 className="self-start"
                             />
                         </div>
@@ -681,6 +700,123 @@ export default function FloorShow({
                             )}
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={detailsSeat !== null}
+                onOpenChange={(open) => {
+                    if (!open) setDetailsSeat(null);
+                }}
+            >
+                <DialogContent>
+                    {detailsSeat && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle className="flex flex-wrap items-center gap-2">
+                                    Seat {detailsSeat.label}
+                                    <Badge variant="secondary">{KIND_LABELS[detailsSeat.kind]}</Badge>
+                                    <Badge variant="outline">
+                                        {!detailsSeat.is_active
+                                            ? 'Inactive'
+                                            : detailsUsage === 'full'
+                                              ? 'Fully booked'
+                                              : detailsUsage === 'partial'
+                                                ? 'Partly booked'
+                                                : 'Free all day'}
+                                    </Badge>
+                                </DialogTitle>
+                                <DialogDescription>
+                                    {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}.
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                                <p className="flex items-center gap-2">
+                                    <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                                    {location.name} / {building.name} / {floor.name}
+                                </p>
+                                <p className="flex items-center gap-2">
+                                    <Armchair className="size-4 shrink-0 text-muted-foreground" />
+                                    Seat {detailsSeat.label} · {KIND_LABELS[detailsSeat.kind]}
+                                </p>
+                                {detailsSeat.amenities.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="mr-1 text-muted-foreground">Amenities</span>
+                                        {detailsSeat.amenities.map((amenity) => {
+                                            const Icon = AMENITY_ICONS[amenity] ?? Check;
+                                            return (
+                                                <span
+                                                    key={amenity}
+                                                    className="flex items-center gap-1 rounded-md bg-background px-1.5 py-0.5 text-xs capitalize ring-1 ring-foreground/10"
+                                                >
+                                                    <Icon className="size-3.5" />
+                                                    {amenity}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                    {detailsEntries.length > 0
+                                        ? 'Booked slots'
+                                        : 'Nobody has booked this seat on this day.'}
+                                </p>
+                                {detailsEntries.map((entry) => (
+                                    <div
+                                        key={entry.bookingId}
+                                        className="flex items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-sm"
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            <span
+                                                aria-hidden
+                                                className="inline-block size-2 rounded-full"
+                                                style={{
+                                                    background:
+                                                        entry.userId === currentUserId
+                                                            ? SEAT_TONES.mine.fill
+                                                            : SEAT_TONES.taken.fill,
+                                                }}
+                                            />
+                                            {SLOT_LABELS[entry.slot]}
+                                        </span>
+                                        <span
+                                            className={
+                                                entry.userId === currentUserId
+                                                    ? 'font-medium text-seat-mine'
+                                                    : 'text-muted-foreground'
+                                            }
+                                        >
+                                            {entry.userId === currentUserId ? 'You' : entry.userName}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {detailsCanStar ? (
+                                <FavoriteStarButton
+                                    seatId={Number(detailsSeat.id)}
+                                    seatLabel={detailsSeat.label}
+                                    favorite={detailsFavorite}
+                                    onToggled={(next) => toggleFavorite(Number(detailsSeat.id), next)}
+                                    className="self-start"
+                                />
+                            ) : (
+                                <p className="text-xs text-muted-foreground">
+                                    Inactive seats can&apos;t be added to favorites.
+                                </p>
+                            )}
+
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button variant="outline">Close</Button>
+                                </DialogClose>
+                            </DialogFooter>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
         </AppLayout>

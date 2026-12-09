@@ -241,8 +241,8 @@ async fn seed_bookings(
     Ok(())
 }
 
-/// Fills a free seat with a morning and an afternoon booking from two free users, so the
-/// half-day view has something to show. Skips a day when the base seed left no room.
+/// Books a morning and an afternoon for two free users, sharing one seat on even days and
+/// using two seats on odd days, so the half-day view shows full and partly booked seats. Skips a day when the base seed left no room.
 async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days: i64) -> laravel::Result<()> {
     let today = company.today();
     let mut rows = Vec::new();
@@ -266,10 +266,16 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
             .into_iter()
             .collect();
 
-        let free_seat = seats.iter().find(|seat| !taken_seats.contains(&seat.id));
+        let mut free_seats = seats.iter().filter(|seat| !taken_seats.contains(&seat.id));
+        let free_seat = free_seats.next();
+        // Every other day the afternoon goes to a different seat, so both seats show as
+        // partly booked instead of the pair filling one seat.
+        let afternoon_seat = if offset % 2 == 1 { free_seats.next() } else { free_seat };
         let mut free_users = users.iter().filter(|user| !busy_users.contains(&user.id));
 
-        if let (Some(seat), Some(morning), Some(afternoon)) = (free_seat, free_users.next(), free_users.next()) {
+        if let (Some(seat), Some(afternoon_seat), Some(morning), Some(afternoon)) =
+            (free_seat, afternoon_seat, free_users.next(), free_users.next())
+        {
             rows.push(row!(Booking {
                 seat_id: seat.id,
                 user_id: morning.id,
@@ -279,7 +285,7 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
                 status: BookingStatus::Booked,
             }));
             rows.push(row!(Booking {
-                seat_id: seat.id,
+                seat_id: afternoon_seat.id,
                 user_id: afternoon.id,
                 company_id: company.id,
                 date,

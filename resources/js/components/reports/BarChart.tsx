@@ -36,7 +36,7 @@ export default function BarChart({ data, summary, heightClassName = 'h-40', clas
     const labelEvery = Math.max(1, Math.ceil(data.length / 12));
 
     return (
-        <figure className={cn('flex flex-col gap-2', className)}>
+        <figure className={cn('mt-3 flex flex-col gap-2', className)}>
             <div className="flex gap-2">
                 <div
                     className={cn(
@@ -85,7 +85,7 @@ export default function BarChart({ data, summary, heightClassName = 'h-40', clas
                                         height: datum.value > 0 ? `${Math.max((datum.value / max) * 100, 2)}%` : '2px',
                                     }}
                                 />
-                                <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 w-max max-w-48 -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-[10px] text-popover-foreground opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                                <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 w-max max-w-48 -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-[10px] text-popover-foreground hidden shadow-md group-hover:block group-focus-within:block">
                                     <p className="font-medium">{datum.title}</p>
                                     <p className="text-muted-foreground">{datum.detail}</p>
                                 </div>
@@ -104,25 +104,27 @@ export default function BarChart({ data, summary, heightClassName = 'h-40', clas
                     </span>
                 ))}
             </div>
-            <table className="sr-only">
-                <caption>{summary}</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Period</th>
-                        <th scope="col">Occupancy</th>
-                        <th scope="col">Detail</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {data.map((datum) => (
-                        <tr key={datum.key}>
-                            <th scope="row">{datum.title}</th>
-                            <td>{datum.value}%</td>
-                            <td>{datum.detail}</td>
+            <div className="sr-only">
+                <table>
+                    <caption>{summary}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Period</th>
+                            <th scope="col">Occupancy</th>
+                            <th scope="col">Detail</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {data.map((datum) => (
+                            <tr key={datum.key}>
+                                <th scope="row">{datum.title}</th>
+                                <td>{datum.value}%</td>
+                                <td>{datum.detail}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </figure>
     );
 }

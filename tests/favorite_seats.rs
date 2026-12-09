@@ -1,8 +1,9 @@
 use app::models::{
-    Booking, Building, Company, CompanySettings, FavoriteSeat, Floor, Location, Role, Seat, User, weekdays,
+    Booking, BookingSlot, Building, Company, CompanySettings, FavoriteSeat, Floor, Location, Role, Seat, User, weekdays,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 
 mod support;
@@ -12,6 +13,13 @@ async fn favorites_of(user: &User, seat: &Seat) -> laravel::Result<u64> {
         .filter(FavoriteSeat::user_id.eq(user.id) & FavoriteSeat::seat_id.eq(seat.id))
         .count()
         .await
+}
+
+/// Half-day slots are opt-in, so slot-aware tests flip the setting first.
+async fn enable_half_days(demo: &support::Demo) -> laravel::Result<()> {
+    let mut settings = CompanySettings::for_company(demo.company.id).await?.expect("settings");
+    settings.update().half_day_slots(true).await?;
+    Ok(())
 }
 
 #[laravel::test]
@@ -53,6 +61,170 @@ async fn members_can_star_and_unstar_a_seat(app: Application) -> laravel::Result
         .assert_redirect_back();
 
     assert_eq!(favorites_of(&demo.member, seat).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_taken_seat_can_still_be_starred(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let date = support::next_weekday(1);
+    Booking::book(&demo.admin, &demo.seats[0], date).await?;
+    let url = format!("/favorites/{}", demo.seats[0].id);
+    let from = format!("/floors/{}?date={date}", demo.floor.id);
+
+    app.post(url.as_str())
+        .acting_as(&demo.member)
+        .from(from.as_str())
+        .await
+        .assert_redirect_back();
+
+    assert_eq!(favorites_of(&demo.member, &demo.seats[0]).await?, 1);
+
+    // The star comes off again even though the seat stays booked.
+    app.delete(url.as_str())
+        .acting_as(&demo.member)
+        .from(from.as_str())
+        .await
+        .assert_redirect_back();
+
+    assert_eq!(favorites_of(&demo.member, &demo.seats[0]).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn inactive_seats_can_only_be_unstarred(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut seat = Seat::find_or_fail(demo.seats[0].id).await?;
+    let url = format!("/favorites/{}", seat.id);
+
+    // Star it while it is active, then deactivate it.
+    app.post(url.as_str())
+        .acting_as(&demo.member)
+        .from("/book")
+        .await
+        .assert_redirect_back();
+    seat.update().is_active(false).await?;
+
+    // The existing star can still be removed...
+    app.delete(url.as_str())
+        .acting_as(&demo.member)
+        .from("/book")
+        .await
+        .assert_redirect_back();
+    assert_eq!(favorites_of(&demo.member, &seat).await?, 0);
+
+    // ...but an inactive seat cannot be starred again.
+    app.post(url.as_str())
+        .acting_as(&demo.member)
+        .from("/book")
+        .await
+        .assert_redirect_back_with_errors(&["seat_id"]);
+    assert_eq!(favorites_of(&demo.member, &seat).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn favorites_are_slot_aware_when_half_days_are_on(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    enable_half_days(&demo).await?;
+    let first = support::next_weekday(1);
+
+    for seat in [&demo.seats[0], &demo.seats[1], &demo.seats[2]] {
+        create!(FavoriteSeat {
+            user: &demo.member,
+            seat,
+        })
+        .await?;
+    }
+
+    // A morning held by someone else leaves the afternoon free.
+    Booking::book_slot(&demo.admin, &demo.seats[0], first, BookingSlot::Morning).await?;
+
+    app.get(format!("/book?date={first}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("favoriteSeats.0.status", "partly")
+        .equals("favoriteSeats.0.slots.morning", "taken")
+        .equals("favoriteSeats.0.slots.afternoon", "free")
+        .equals("favoriteSeats.0.availableSlots", json!(["afternoon"]))
+        .equals("favoriteSeats.1.status", "free")
+        .equals(
+            "favoriteSeats.1.availableSlots",
+            json!(["full_day", "morning", "afternoon"]),
+        );
+
+    // Quick booking the free half is exactly what the server accepts.
+    let seat_id = demo.seats[0].id.to_string();
+    let date_value = first.to_string();
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([
+            ("seat_id", seat_id.as_str()),
+            ("date", date_value.as_str()),
+            ("slot", "afternoon"),
+        ])
+        .await
+        .assert_redirect();
+
+    app.assert_database_has(
+        "bookings",
+        json!({
+            "seat_id": demo.seats[0].id,
+            "user_id": demo.member.id,
+            "date": date_value,
+            "slot": "afternoon",
+        }),
+    )
+    .await;
+
+    // With both halves held (one yours) the seat is yours and nothing is left to book.
+    app.get(format!("/book?date={first}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("favoriteSeats.0.status", "yours")
+        .equals("favoriteSeats.0.slots.morning", "taken")
+        .equals("favoriteSeats.0.slots.afternoon", "yours")
+        .equals("favoriteSeats.0.availableSlots", json!([]));
+
+    // Your own half still counts as partly while the other half is free.
+    let second = first.plus(7.days());
+    Booking::book_slot(&demo.member, &demo.seats[1], second, BookingSlot::Morning).await?;
+
+    app.get(format!("/book?date={second}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("favoriteSeats.1.status", "partly")
+        .equals("favoriteSeats.1.slots.morning", "yours")
+        .equals("favoriteSeats.1.slots.afternoon", "free")
+        .equals("favoriteSeats.1.availableSlots", json!(["afternoon"]));
+
+    // A full day by someone else fills both halves.
+    let third = second.plus(7.days());
+    Booking::book_slot(&demo.admin, &demo.seats[2], third, BookingSlot::FullDay).await?;
+
+    app.get(format!("/book?date={third}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Book/Index")
+        .equals("favoriteSeats.2.status", "taken")
+        .equals("favoriteSeats.2.slots.morning", "taken")
+        .equals("favoriteSeats.2.slots.afternoon", "taken")
+        .equals("favoriteSeats.2.availableSlots", json!([]));
 
     Ok(())
 }
@@ -190,6 +362,7 @@ async fn the_book_page_lists_favorites_with_their_status(app: Application) -> la
         .has_count("favoriteSeats", 4)
         .equals("favoriteSeats.0.seatLabel", demo.seats[0].label.as_str())
         .equals("favoriteSeats.0.status", "free")
+        .equals("favoriteSeats.0.slots", json!(null))
         .equals("favoriteSeats.0.locationName", "Berlin")
         .equals("favoriteSeats.0.buildingName", "HQ")
         .equals("favoriteSeats.0.floorName", "Ground floor")
