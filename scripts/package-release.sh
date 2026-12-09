@@ -78,6 +78,18 @@ cat > "${PACKAGE}/start.sh" <<'EOF'
 # Start DeskFlow (web app, queue worker and realtime) from this directory.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# macOS: release binaries are not notarized, so Gatekeeper kills a downloaded
+# binary ("deskflow" Not Opened). Running this script is the user's go-ahead,
+# so clear the download quarantine flag from this folder before starting.
+if [[ "$(uname -s)" == "Darwin" ]] && xattr -p com.apple.quarantine ./deskflow >/dev/null 2>&1; then
+    echo "Removing the macOS download quarantine flag from $(pwd) ..."
+    xattr -dr com.apple.quarantine . || {
+        echo "Could not remove it. Run: xattr -dr com.apple.quarantine \"$(pwd)\"" >&2
+        exit 1
+    }
+fi
+
 exec ./deskflow start "$@"
 EOF
 chmod +x "${PACKAGE}/start.sh"

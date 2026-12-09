@@ -47,15 +47,14 @@ cd deskflow-<version>-<target>
 
 Then open <http://localhost:8000>.
 
-The binaries are unsigned and not notarized, so Gatekeeper quarantines the downloaded archive. If
-macOS says the binary cannot be opened because the developer cannot be verified, clear the
-quarantine attribute once:
+The binaries are unsigned and not notarized, so Gatekeeper quarantines the downloaded archive and
+kills the binary ("deskflow" Not Opened, or `killed` in the terminal). `start.sh` clears that
+quarantine flag from its own folder before it starts, so running `./start.sh` is enough. If you run
+the `deskflow` binary directly, or you see the dialog anyway, clear the flag yourself:
 
 ```bash
 xattr -dr com.apple.quarantine deskflow-<version>-<target>
 ```
-
-You can also right-click the file in Finder and choose **Open**.
 
 ## Windows
 
