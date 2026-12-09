@@ -1,3 +1,5 @@
+import type { BookingSlot } from '@/types/models';
+
 /** Payload shared by the booking events broadcast on `company.{id}`. */
 export type BookingEventPayload = {
     booking_id: number;
@@ -7,6 +9,7 @@ export type BookingEventPayload = {
     floor_name: string;
     user_name: string;
     date: string;
+    slot: BookingSlot;
     company_id: number;
 };
 

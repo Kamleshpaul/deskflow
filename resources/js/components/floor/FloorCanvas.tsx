@@ -79,6 +79,8 @@ function statusText(status: SeatStatus, bookedBy?: string): string {
             return 'Inactive';
         case 'selected':
             return 'Selected';
+        case 'partial':
+            return bookedBy ? `Partly booked (${bookedBy})` : 'Partly booked';
         default:
             return 'Free';
     }

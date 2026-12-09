@@ -9,6 +9,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
+use crate::http::handlers::favorite_seats;
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Booking, BookingStatus, Company, CompanySettings, Membership, Role, User};
 
@@ -36,8 +37,13 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
         .get()
         .await?;
 
-    let booked_by_floor = office.count_by_floor(todays_bookings.iter().map(|booking| booking.seat_id));
-    let booked = todays_bookings.len() as u64;
+    let booked_by_floor = office.weighted_count_by_floor(
+        todays_bookings
+            .iter()
+            .map(|booking| (booking.seat_id, booking.slot.weight())),
+    );
+    // Seat-days: a half-day booking occupies half a seat.
+    let booked: f64 = todays_bookings.iter().map(|booking| booking.slot.weight()).sum();
 
     let my_booking = todays_bookings
         .iter()
@@ -54,19 +60,23 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
                     .and_then(|seat| office.floor(seat.floor_id))
                     .map(|floor| floor.name.clone())
                     .unwrap_or_default(),
+                "slot": booking.slot,
             })
         });
 
     let occupancy = occupancy_history(company_id, active_seats, today).await?;
     let upcoming = upcoming_bookings(&user, company_id, &office, today).await?;
     let activity = recent_activity(company_id, &office).await?;
+    let rules = CompanySettings::rules_for(company_id).await?;
+    let can_book_today = Booking::validate_date(today, today, &rules).is_ok();
+    let favorites = favorite_seats::summaries(company_id, user.id, today, &office).await?;
 
     let floors: Vec<_> = office
         .floors
         .iter()
         .map(|floor| {
             let total = active_by_floor.get(&floor.id).copied().unwrap_or(0);
-            let booked = booked_by_floor.get(&floor.id).copied().unwrap_or(0);
+            let booked = booked_by_floor.get(&floor.id).copied().unwrap_or(0.0);
 
             json!({
                 "id": floor.id,
@@ -81,7 +91,7 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
                     .unwrap_or_default(),
                 "booked": booked,
                 "total": total,
-                "occupancy": company_scope::percent(booked, total),
+                "occupancy": company_scope::percent(booked, total as f64),
             })
         })
         .collect();
@@ -93,13 +103,15 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
                 "date": today,
                 "booked": booked,
                 "activeSeats": active_seats,
-                "occupancy": company_scope::percent(booked, active_seats),
+                "occupancy": company_scope::percent(booked, active_seats as f64),
+                "canBook": can_book_today,
                 "myBooking": my_booking,
             }),
             occupancy,
             upcoming,
             floors,
             activity,
+            favoriteSeats => favorites,
         },
     ))
 }
@@ -117,21 +129,21 @@ async fn occupancy_history(company_id: u64, active_seats: u64, today: Date) -> l
         .get()
         .await?;
 
-    let mut booked_by_date: HashMap<String, u64> = HashMap::new();
+    let mut booked_by_date: HashMap<String, f64> = HashMap::new();
     for booking in &bookings {
-        *booked_by_date.entry(booking.date.to_string()).or_insert(0) += 1;
+        *booked_by_date.entry(booking.date.to_string()).or_insert(0.0) += booking.slot.weight();
     }
 
     Ok((0..14_i64)
         .map(|offset| {
             let date = start.plus(offset.days());
-            let booked = booked_by_date.get(&date.to_string()).copied().unwrap_or(0);
+            let booked = booked_by_date.get(&date.to_string()).copied().unwrap_or(0.0);
 
             json!({
                 "date": date,
                 "booked": booked,
                 "total": active_seats,
-                "occupancy": company_scope::percent(booked, active_seats),
+                "occupancy": company_scope::percent(booked, active_seats as f64),
                 "isToday": date == today,
             })
         })
@@ -165,6 +177,7 @@ async fn upcoming_bookings(
             json!({
                 "id": booking.id,
                 "date": booking.date,
+                "slot": booking.slot,
                 "seatId": booking.seat_id,
                 "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
                 "floorId": seat.map(|seat| seat.floor_id),
@@ -215,6 +228,7 @@ async fn recent_activity(company_id: u64, office: &CompanyOffice) -> laravel::Re
                     .map(|floor| floor.name.clone())
                     .unwrap_or_default(),
                 "date": booking.date,
+                "slot": booking.slot,
                 "at": booking.updated_at,
             })
         })

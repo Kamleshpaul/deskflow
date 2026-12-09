@@ -261,7 +261,7 @@ async fn the_dashboard_shares_today_occupancy_and_activity(app: Application) -> 
         .assert_ok()
         .assert_inertia()
         .component("Dashboard")
-        .equals("today.booked", 1)
+        .equals("today.booked", 1.0)
         .equals("today.myBooking.seatLabel", "A-01")
         .has("today.occupancy")
         .has_count("occupancy", 14)

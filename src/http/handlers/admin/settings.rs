@@ -18,6 +18,8 @@ pub struct UpdateSettings {
     #[serde(default)]
     pub allow_past: bool,
     #[serde(default)]
+    pub half_day_slots: bool,
+    #[serde(default)]
     pub monday: bool,
     #[serde(default)]
     pub tuesday: bool,
@@ -65,6 +67,7 @@ pub async fn edit(current: CurrentCompany) -> laravel::Result<Page> {
                 "maxDaysAhead": rules.max_days_ahead,
                 "allowedWeekdays": rules.allowed_weekdays,
                 "allowPast": rules.allow_past,
+                "halfDaySlots": rules.half_day_slots,
             }),
         },
     ))
@@ -86,6 +89,7 @@ pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>)
                 max_days_ahead: form.max_days_ahead,
                 allowed_weekdays,
                 allow_past: form.allow_past,
+                half_day_slots: form.half_day_slots,
             })
             .await?;
         }
@@ -95,6 +99,7 @@ pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>)
                 max_days_ahead: form.max_days_ahead,
                 allowed_weekdays,
                 allow_past: form.allow_past,
+                half_day_slots: form.half_day_slots,
             })
             .await?;
         }

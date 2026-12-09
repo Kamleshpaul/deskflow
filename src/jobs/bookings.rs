@@ -27,10 +27,18 @@ impl SendBookingConfirmation {
         mail::to(&user)
             .send(
                 Message::new()
-                    .subject(format!("Your desk is booked for {}", self.booking.date))
+                    .subject(format!(
+                        "Your desk is booked for {} ({})",
+                        self.booking.date,
+                        self.booking.slot.label()
+                    ))
                     .text(format!(
-                        "Hi {},\n\nYour seat {} on {} is booked for {}.\n\nSee you there!",
-                        user.name, seat.label, floor.name, self.booking.date,
+                        "Hi {},\n\nYour seat {} on {} is booked for {} ({}).\n\nSee you there!",
+                        user.name,
+                        seat.label,
+                        floor.name,
+                        self.booking.date,
+                        self.booking.slot.label(),
                     )),
             )
             .await?;

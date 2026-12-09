@@ -3,7 +3,7 @@
  * pages. Values are CSS variables so light and dark themes both work; the
  * fallbacks keep the map readable before the design tokens are installed.
  */
-export type SeatTone = 'free' | 'taken' | 'mine' | 'inactive';
+export type SeatTone = 'free' | 'taken' | 'mine' | 'inactive' | 'partial';
 
 export interface SeatToneColors {
     /** Fill of the seat shape. */
@@ -34,6 +34,15 @@ export const SEAT_TONES: Record<SeatTone, SeatToneColors> = {
         fill: 'var(--color-seat-inactive, #e2e8f0)',
         stroke: 'var(--color-seat-inactive, #94a3b8)',
         text: 'var(--color-seat-inactive-foreground, #475569)',
+    },
+    /**
+     * A seat with only one half taken: free on one side, taken on the other. The fill is
+     * a CSS gradient for the HTML legend; SeatShape draws the two halves itself in SVG.
+     */
+    partial: {
+        fill: 'linear-gradient(90deg, var(--color-seat-free, #dcfce7) 50%, var(--color-seat-taken, #ffe4e6) 50%)',
+        stroke: 'color-mix(in oklab, var(--color-seat-free, #16a34a) 45%, var(--color-seat-taken, #e11d48))',
+        text: 'var(--color-foreground, #0f172a)',
     },
 };
 

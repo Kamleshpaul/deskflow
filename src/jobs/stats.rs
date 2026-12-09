@@ -27,21 +27,25 @@ impl RecalculateDailyStats {
     }
 
     async fn handle(self) -> laravel::Result<()> {
-        let booked = Booking::query()
+        let bookings = Booking::query()
             .filter(
                 Booking::company_id.eq(self.company_id)
                     & Booking::date.eq(self.date)
                     & Booking::status.eq(BookingStatus::Booked),
             )
-            .count()
+            .get()
             .await?;
+
+        // Occupancy is measured in seat-days: a morning or afternoon booking only
+        // occupies half of a seat for the day, so two halves fill one seat.
+        let booked: f64 = bookings.iter().map(|booking| booking.slot.weight()).sum();
 
         let total_active_seats = Seat::active_for_company(self.company_id).await?.len() as u64;
 
         let occupancy = if total_active_seats == 0 {
             0.0
         } else {
-            (booked as f64 / total_active_seats as f64 * 1000.0).round() / 10.0
+            (booked / total_active_seats as f64 * 1000.0).round() / 10.0
         };
 
         DashboardStatsUpdated {

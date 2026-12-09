@@ -42,6 +42,7 @@ const STATUS_LABELS: Record<SeatStatus, string> = {
     mine: 'Your booking',
     inactive: 'Inactive',
     selected: 'Selected',
+    partial: 'Partly booked',
 };
 
 function handlePosition(seat: Seat, handle: ResizeHandle): { x: number; y: number } {
@@ -57,8 +58,24 @@ function fitLabel(label: string, maxChars: number): string {
     return `${label.slice(0, maxChars - 1)}…`;
 }
 
+/** A five-point star in viewBox units, drawn at the top-right corner of a favorite seat. */
+function starPoints(cx: number, cy: number, outer: number): string {
+    const inner = outer * 0.45;
+    const points: string[] = [];
+
+    for (let index = 0; index < 10; index += 1) {
+        const radius = index % 2 === 0 ? outer : inner;
+        const angle = (Math.PI / 5) * index - Math.PI / 2;
+        points.push(`${(cx + Math.cos(angle) * radius).toFixed(2)},${(cy + Math.sin(angle) * radius).toFixed(2)}`);
+    }
+
+    return points.join(' ');
+}
+
 function toneFor(status: SeatStatus, mode: 'edit' | 'view', seat: Seat): SeatToneColors {
     if (status === 'selected') return SELECTED_TONE;
+    // A partly booked seat is drawn free with a taken overlay by the shape itself.
+    if (status === 'partial') return SEAT_TONES.free;
     if (mode === 'view') {
         return status === 'inactive' ? SEAT_TONES.inactive : SEAT_TONES[status];
     }
@@ -114,7 +131,9 @@ export default function SeatShape({
     const minSide = Math.min(seat.w, seat.h);
     const hitPad = clamp(((TAP_TARGET_PX / width) * 100 - minSide) / 2, 0, 2);
     const inactive = status === 'inactive' || !seat.is_active;
-    const ariaLabel = `${seat.label || 'Unlabelled seat'}, ${seat.kind}, ${STATUS_LABELS[status]}`;
+    const favorite = mode === 'view' && seat.is_favorite === true;
+    const starSize = Math.min(2.2, Math.max(0.9, Math.min(seat.w, seat.h) * 0.22));
+    const ariaLabel = `${seat.label || 'Unlabelled seat'}, ${seat.kind}, ${STATUS_LABELS[status]}${favorite ? ', favorite' : ''}`;
 
     return (
         <g
@@ -155,6 +174,31 @@ export default function SeatShape({
                 vectorEffect="non-scaling-stroke"
                 className="transition-opacity duration-150"
             />
+            {/* Partly booked: one half is taken, the other is still free. */}
+            {status === 'partial' && (
+                <g className="pointer-events-none">
+                    <rect
+                        x={seat.x + seat.w / 2}
+                        y={seat.y}
+                        width={seat.w / 2}
+                        height={seat.h}
+                        rx={1}
+                        fill={SEAT_TONES.taken.fill}
+                        opacity={0.6}
+                    />
+                    <line
+                        x1={seat.x + seat.w / 2}
+                        y1={seat.y}
+                        x2={seat.x + seat.w / 2}
+                        y2={seat.y + seat.h}
+                        stroke={SEAT_TONES.taken.stroke}
+                        strokeWidth={1}
+                        strokeDasharray="2 1.5"
+                        vectorEffect="non-scaling-stroke"
+                        opacity={0.7}
+                    />
+                </g>
+            )}
             {/* Hover / keyboard focus ring. */}
             <rect
                 x={seat.x - 0.5}
@@ -182,6 +226,15 @@ export default function SeatShape({
                     strokeWidth={1.5}
                     vectorEffect="non-scaling-stroke"
                     className="pointer-events-none animate-pulse motion-reduce:animate-none"
+                />
+            )}
+            {favorite && (
+                <polygon
+                    points={starPoints(seat.x + seat.w - starSize * 1.15, seat.y + starSize * 1.15, starSize)}
+                    fill="var(--color-warning, #f59e0b)"
+                    stroke="var(--color-background, #ffffff)"
+                    strokeWidth={0.2}
+                    className="pointer-events-none"
                 />
             )}
             {fitsLabel && (

@@ -45,7 +45,9 @@ pub async fn index(
     let today = current.today();
     let office = CompanyOffice::load(current.company.id).await?;
 
-    let query = Booking::query().filter(Booking::company_id.eq(current.company.id) & Booking::user_id.eq(user.id));
+    let query = Booking::query()
+        .filter(Booking::company_id.eq(current.company.id) & Booking::user_id.eq(user.id))
+        .with(Booking::series);
 
     let query = match tab {
         Tab::Upcoming => query
@@ -69,6 +71,9 @@ pub async fn index(
             "id": booking.id,
             "date": booking.date,
             "status": booking.status,
+            "slot": booking.slot,
+            "seriesId": booking.series_id,
+            "repeatsWeekly": booking.series.as_ref().is_some_and(|series| series.cancelled_at.is_none()),
             "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
             "floorId": seat.map(|seat| seat.floor_id),
             "floorName": seat

@@ -85,6 +85,8 @@ pub struct CompanySettings {
     pub allowed_weekdays: i64,
     #[default]
     pub allow_past: bool,
+    #[default]
+    pub half_day_slots: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -97,6 +99,7 @@ pub struct BookingRules {
     pub max_days_ahead: i64,
     pub allowed_weekdays: i64,
     pub allow_past: bool,
+    pub half_day_slots: bool,
 }
 
 impl Default for BookingRules {
@@ -105,6 +108,7 @@ impl Default for BookingRules {
             max_days_ahead: 30,
             allowed_weekdays: weekdays::WEEKDAYS,
             allow_past: false,
+            half_day_slots: false,
         }
     }
 }
@@ -115,6 +119,7 @@ impl From<&CompanySettings> for BookingRules {
             max_days_ahead: settings.max_days_ahead,
             allowed_weekdays: settings.allowed_weekdays,
             allow_past: settings.allow_past,
+            half_day_slots: settings.half_day_slots,
         }
     }
 }
@@ -185,6 +190,7 @@ impl CompanySettingsFactory {
             max_days_ahead: 30,
             allowed_weekdays: weekdays::WEEKDAYS,
             allow_past: false,
+            half_day_slots: false,
         })
     }
 }

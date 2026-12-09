@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::ModelList;
@@ -8,14 +10,17 @@ use serde_json::{Map, Value, json};
 
 use crate::http::handlers::company_scope;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingStatus, Building, CompanySettings, Floor, Location, Seat, User};
+use crate::models::{
+    Booking, BookingSlot, BookingStatus, Building, CompanySettings, FavoriteSeat, Floor, Location, Seat, User,
+};
 
 #[laravel::query]
 pub struct FloorMapFilters {
     pub date: Option<Date>,
+    pub slot: Option<BookingSlot>,
 }
 
-/// The interactive floor map for one day: seats, who holds them, and what the viewer may book.
+/// The interactive floor map for one day and slot: seats, who holds them, and what the viewer may book.
 pub async fn show(
     current: CurrentCompany,
     Authenticated(user): Authenticated<User>,
@@ -30,6 +35,11 @@ pub async fn show(
     let date = filters
         .date
         .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+    let slot = if rules.half_day_slots {
+        filters.slot.unwrap_or(BookingSlot::FullDay)
+    } else {
+        BookingSlot::FullDay
+    };
     let can_book = Booking::validate_date(date, today, &rules).is_ok();
 
     let building = Building::find_or_fail(floor.building_id).await?;
@@ -57,21 +67,43 @@ pub async fn show(
         .get()
         .await?;
 
-    let mut by_seat = Map::new();
+    // One seat may hold a morning and an afternoon booking, so group them per seat. The
+    // top-level fields mirror the first entry to keep the existing map contract, and
+    // `entries` carries every slot for the slot-aware frontend.
+    let mut grouped: HashMap<u64, Vec<&Booking>> = HashMap::new();
     for booking in &bookings {
+        grouped.entry(booking.seat_id).or_default().push(booking);
+    }
+
+    let mut by_seat = Map::new();
+    for (seat_id, mut entries) in grouped {
+        entries.sort_by_key(|booking| booking.slot.rank());
+        let first = entries[0];
+
         by_seat.insert(
-            booking.seat_id.to_string(),
+            seat_id.to_string(),
             json!({
-                "bookingId": booking.id,
-                "userId": booking.user_id,
-                "userName": booking.user.name,
+                "bookingId": first.id,
+                "userId": first.user_id,
+                "userName": first.user.name,
+                "slot": first.slot,
+                "entries": entries
+                    .iter()
+                    .map(|booking| json!({
+                        "bookingId": booking.id,
+                        "userId": booking.user_id,
+                        "userName": booking.user.name,
+                        "slot": booking.slot,
+                    }))
+                    .collect::<Vec<_>>(),
             }),
         );
     }
 
-    let my_booking = company_scope::MyBooking::find(company_id, user.id, date)
-        .await?
-        .map(|mine| mine.prop());
+    let my_bookings = company_scope::MyBooking::all(company_id, user.id, date).await?;
+    let my_booking = my_bookings.first().map(|mine| mine.prop());
+    let my_bookings: Vec<Value> = my_bookings.iter().map(|mine| mine.prop()).collect();
+    let favorite_seat_ids = FavoriteSeat::ids_for_user(user.id).await?;
 
     let seats: Vec<Value> = seats
         .iter()
@@ -105,19 +137,23 @@ pub async fn show(
                 "planHeight": floor.plan_height,
             }),
             date,
+            slot,
             today => today,
             canBook => can_book,
             rules => json!({
                 "maxDaysAhead": rules.max_days_ahead,
                 "allowedWeekdays": rules.allowed_weekdays,
                 "allowPast": rules.allow_past,
+                "halfDaySlots": rules.half_day_slots,
             }),
             prevDate => company_scope::day_before(date),
             nextDate => company_scope::day_after(date),
             currentUserId => user.id,
+            favoriteSeatIds => favorite_seat_ids,
             seats,
             bookings => by_seat,
             myBooking => my_booking,
+            myBookings => my_bookings,
         },
     ))
 }

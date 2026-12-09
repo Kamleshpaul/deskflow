@@ -14,26 +14,27 @@ pub struct MyBooking {
 }
 
 impl MyBooking {
-    pub async fn find(company_id: u64, user_id: u64, date: Date) -> laravel::Result<Option<MyBooking>> {
-        let booking = Booking::query()
+    /// Every booking the user holds that day: a full day, or a morning and an afternoon.
+    pub async fn all(company_id: u64, user_id: u64, date: Date) -> laravel::Result<Vec<MyBooking>> {
+        let bookings = Booking::query()
             .filter(
                 Booking::company_id.eq(company_id)
                     & Booking::user_id.eq(user_id)
                     & Booking::date.eq(date)
                     & Booking::status.eq(BookingStatus::Booked),
             )
-            .first()
+            .order_by(Booking::slot)
+            .get()
             .await?;
 
-        match booking {
-            Some(booking) => {
-                let seat = Seat::find_or_fail(booking.seat_id).await?;
-                let floor = Floor::find_or_fail(seat.floor_id).await?;
-
-                Ok(Some(MyBooking { booking, seat, floor }))
-            }
-            None => Ok(None),
+        let mut mine = Vec::with_capacity(bookings.len());
+        for booking in bookings {
+            let seat = Seat::find_or_fail(booking.seat_id).await?;
+            let floor = Floor::find_or_fail(seat.floor_id).await?;
+            mine.push(MyBooking { booking, seat, floor });
         }
+
+        Ok(mine)
     }
 
     pub fn prop(&self) -> serde_json::Value {
@@ -43,6 +44,7 @@ impl MyBooking {
             "seatLabel": self.seat.label,
             "floorId": self.floor.id,
             "floorName": self.floor.name,
+            "slot": self.booking.slot,
         })
     }
 }
@@ -124,13 +126,14 @@ impl CompanyOffice {
         counts
     }
 
-    /// How many of the given seats fall on each floor.
-    pub fn count_by_floor(&self, seat_ids: impl IntoIterator<Item = u64>) -> HashMap<u64, u64> {
+    /// How many seat-days the given bookings occupy on each floor. A half-day booking
+    /// counts as half a seat, so two halves on one seat add up to one.
+    pub fn weighted_count_by_floor(&self, bookings: impl IntoIterator<Item = (u64, f64)>) -> HashMap<u64, f64> {
         let mut counts = HashMap::new();
 
-        for seat_id in seat_ids {
+        for (seat_id, weight) in bookings {
             if let Some(seat) = self.seat(seat_id) {
-                *counts.entry(seat.floor_id).or_insert(0) += 1;
+                *counts.entry(seat.floor_id).or_insert(0.0) += weight;
             }
         }
 
@@ -189,10 +192,10 @@ pub fn day_after(date: Date) -> Date {
     date.checked_add(1.days()).unwrap_or(date)
 }
 
-pub fn percent(part: u64, total: u64) -> f64 {
-    if total == 0 {
+pub fn percent(part: f64, total: f64) -> f64 {
+    if total == 0.0 {
         0.0
     } else {
-        (part as f64 / total as f64 * 1000.0).round() / 10.0
+        (part / total * 1000.0).round() / 10.0
     }
 }

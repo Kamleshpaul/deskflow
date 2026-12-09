@@ -1,20 +1,26 @@
 import { Head, Link } from '@inertiajs/react';
 import { format, parseISO, startOfWeek } from 'date-fns';
-import { CalendarDays, CalendarPlus, CalendarX2, History } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CalendarX2, History, Repeat } from 'lucide-react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import CancelSeriesButton from '@/components/bookings/CancelSeriesButton';
 import PageHeader from '@/components/page-header';
 import Pagination from '@/components/Pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout';
+import { SLOT_LABELS } from '@/lib/booking';
+import type { BookingSlot } from '@/types/models';
 import type { Paginator } from '@/types/pagination';
 
 interface BookingRow {
     id: number;
     date: string;
     status: 'booked' | 'cancelled';
+    slot: BookingSlot;
+    seriesId: number | null;
+    repeatsWeekly: boolean;
     seatLabel: string;
     floorId: number | null;
     floorName: string;
@@ -146,6 +152,12 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                     <div className="min-w-0 flex-1">
                                                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                                                             {booking.seatLabel}
+                                                            <Badge variant="outline">{SLOT_LABELS[booking.slot]}</Badge>
+                                                            {booking.repeatsWeekly && (
+                                                                <Badge variant="secondary" className="gap-1">
+                                                                    <Repeat className="size-3" /> Repeats weekly
+                                                                </Badge>
+                                                            )}
                                                             <Badge
                                                                 variant={
                                                                     booking.status === 'booked'
@@ -171,11 +183,24 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                             </Button>
                                                         )}
                                                         {booking.canCancel ? (
-                                                            <CancelBookingButton
-                                                                bookingId={booking.id}
-                                                                seatLabel={booking.seatLabel}
-                                                                date={format(date, 'EEE d MMM')}
-                                                            />
+                                                            <>
+                                                                <CancelBookingButton
+                                                                    bookingId={booking.id}
+                                                                    seatLabel={booking.seatLabel}
+                                                                    date={format(date, 'EEE d MMM')}
+                                                                    label={
+                                                                        booking.repeatsWeekly
+                                                                            ? 'Cancel this day'
+                                                                            : undefined
+                                                                    }
+                                                                />
+                                                                {booking.repeatsWeekly && booking.seriesId !== null && (
+                                                                    <CancelSeriesButton
+                                                                        seriesId={booking.seriesId}
+                                                                        seatLabel={booking.seatLabel}
+                                                                    />
+                                                                )}
+                                                            </>
                                                         ) : (
                                                             <span className="text-xs text-muted-foreground">—</span>
                                                         )}

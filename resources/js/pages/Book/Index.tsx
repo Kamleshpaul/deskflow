@@ -4,6 +4,7 @@ import { Armchair, Building2, CalendarCheck, CalendarDays, Layers, MapPin } from
 import { useState } from 'react';
 
 import PageHeader from '@/components/page-header';
+import FavoriteSeatsLive from '@/components/favorites/FavoriteSeatsLive';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -20,8 +21,9 @@ import {
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import AppLayout from '@/layouts/AppLayout';
-import { isBookableDay } from '@/lib/booking';
-import type { BookingRules } from '@/types/models';
+import { isBookableDay, SLOT_LABELS } from '@/lib/booking';
+import type { BookingRules, BookingSlot } from '@/types/models';
+import type { FavoriteSeatSummary } from '@/types/favorites';
 
 interface FloorSummary {
     id: number;
@@ -55,6 +57,7 @@ interface MyBooking {
     floorName: string;
     buildingName: string;
     locationName: string;
+    slot: BookingSlot;
 }
 
 interface Props {
@@ -64,9 +67,10 @@ interface Props {
     rules: BookingRules;
     locations: LocationSummary[];
     myBooking: MyBooking | null;
+    favoriteSeats: FavoriteSeatSummary[];
 }
 
-export default function BookIndex({ date, today, canBook, rules, locations, myBooking }: Props) {
+export default function BookIndex({ date, today, canBook, rules, locations, myBooking, favoriteSeats }: Props) {
     const selected = parseISO(date);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
@@ -123,6 +127,13 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                     }
                 />
 
+                <FavoriteSeatsLive
+                    favorites={favoriteSeats}
+                    date={date}
+                    canBook={canBook}
+                    hasBooking={myBooking !== null}
+                />
+
                 {myBooking && (
                     <Card className="border-seat-mine/40 bg-seat-mine/5">
                         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
@@ -136,6 +147,9 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                             ? "You're booked today"
                                             : `You're booked on ${format(selected, 'EEE d MMM')}`}
                                         : seat <span className="font-semibold">{myBooking.seatLabel}</span>
+                                        <span className="ml-1.5 rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                                            {SLOT_LABELS[myBooking.slot]}
+                                        </span>
                                     </p>
                                     <p className="text-sm text-muted-foreground">
                                         {myBooking.locationName} · {myBooking.buildingName} · {myBooking.floorName}
@@ -156,7 +170,8 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                         <DialogHeader>
                                             <DialogTitle>Cancel your booking?</DialogTitle>
                                             <DialogDescription>
-                                                Seat {myBooking.seatLabel} on {myBooking.floorName} will be freed for{' '}
+                                                Seat {myBooking.seatLabel} on {myBooking.floorName} (
+                                                {SLOT_LABELS[myBooking.slot].toLowerCase()}) will be freed for{' '}
                                                 {format(selected, 'EEEE d MMMM')}.
                                             </DialogDescription>
                                         </DialogHeader>

@@ -4,7 +4,7 @@ use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Booking, Membership};
+use crate::models::{Booking, FavoriteSeat, Membership};
 
 #[model]
 #[derive(Authenticatable)]
@@ -24,6 +24,8 @@ pub struct User {
     pub memberships: HasMany<Membership>,
     #[has_many]
     pub bookings: HasMany<Booking>,
+    #[has_many]
+    pub favorite_seats: HasMany<FavoriteSeat>,
 }
 
 impl From<&User> for Address {

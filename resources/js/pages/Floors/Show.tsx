@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus } from '@laravel/echo-react';
-import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, min, parseISO } from 'date-fns';
 import {
     AppWindow,
     Armchair,
@@ -14,14 +14,17 @@ import {
     Monitor,
     PersonStanding,
     Plug,
+    Repeat,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import FloorCanvas from '@/components/floor/FloorCanvas';
+import FavoriteStarButton from '@/components/favorites/FavoriteStarButton';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -31,17 +34,25 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useCompanyChannel } from '@/hooks/use-company-channel';
 import AppLayout from '@/layouts/AppLayout';
+import { BOOKING_SLOTS, SLOT_LABELS, repeatDates, slotConflicts, weekdayBit } from '@/lib/booking';
 import { SEAT_TONES } from '@/lib/seat-colors';
 import type { SharedProps } from '@/types/auth';
 import type { Seat, SeatKind, SeatStatus } from '@/types/floor';
-import type { BookingRules } from '@/types/models';
+import type { BookingRules, BookingSlot } from '@/types/models';
 
-interface BookingInfo {
+interface BookingEntry {
     bookingId: number;
     userId: number;
     userName: string;
+    slot: BookingSlot;
+}
+
+interface BookingInfo extends BookingEntry {
+    entries: BookingEntry[];
 }
 
 interface MyBooking {
@@ -50,6 +61,7 @@ interface MyBooking {
     seatLabel: string;
     floorId: number;
     floorName: string;
+    slot: BookingSlot;
 }
 
 interface Props {
@@ -64,20 +76,23 @@ interface Props {
         planHeight: number;
     };
     date: string;
+    slot: BookingSlot;
     today: string;
     canBook: boolean;
     rules: BookingRules;
     prevDate: string;
     nextDate: string;
     currentUserId: number;
+    favoriteSeatIds: number[];
     seats: Seat[];
     bookings: Record<string, BookingInfo>;
-    myBooking: MyBooking | null;
+    myBookings: MyBooking[];
 }
 
 const LEGEND: Array<{ status: Exclude<SeatStatus, 'selected'>; label: string }> = [
     { status: 'free', label: 'Free' },
     { status: 'taken', label: 'Taken' },
+    { status: 'partial', label: 'Partly booked' },
     { status: 'mine', label: 'Mine' },
     { status: 'inactive', label: 'Inactive' },
 ];
@@ -95,26 +110,37 @@ const AMENITY_ICONS: Record<string, typeof Monitor> = {
     window: AppWindow,
 };
 
+/** Monday-first bit for each checkbox, matching the company's weekday mask. */
+const WEEKDAY_BITS = [1, 2, 4, 8, 16, 32, 64] as const;
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
 export default function FloorShow({
     location,
     building,
     floor,
     date,
+    slot,
     today,
     canBook,
     rules,
     prevDate,
     nextDate,
     currentUserId,
+    favoriteSeatIds,
     seats,
     bookings,
-    myBooking,
+    myBookings,
 }: Props) {
     const { currentCompany, auth } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
 
     const [localBookings, setLocalBookings] = useState(bookings);
+    const [favorites, setFavorites] = useState<number[]>(favoriteSeatIds);
     const [pendingSeat, setPendingSeat] = useState<Seat | null>(null);
+    const [dialogSlot, setDialogSlot] = useState<BookingSlot>(slot);
+    const [repeatWeekly, setRepeatWeekly] = useState(false);
+    const [repeatMask, setRepeatMask] = useState(0);
+    const [repeatEndsOn, setRepeatEndsOn] = useState('');
     const [processing, setProcessing] = useState(false);
     const reloadTimer = useRef<number | null>(null);
     const connection = useConnectionStatus();
@@ -122,6 +148,10 @@ export default function FloorShow({
     useEffect(() => {
         setLocalBookings(bookings);
     }, [bookings]);
+
+    useEffect(() => {
+        setFavorites(favoriteSeatIds);
+    }, [favoriteSeatIds]);
 
     useEffect(() => {
         return () => {
@@ -137,7 +167,7 @@ export default function FloorShow({
         }
 
         reloadTimer.current = window.setTimeout(() => {
-            router.reload({ only: ['seats', 'bookings', 'myBooking'] });
+            router.reload({ only: ['seats', 'bookings', 'myBooking', 'myBookings', 'favoriteSeatIds'] });
         }, 1000);
     }, []);
 
@@ -147,14 +177,21 @@ export default function FloorShow({
                 return;
             }
 
-            setLocalBookings((current) => ({
-                ...current,
-                [String(event.seat_id)]: {
+            setLocalBookings((current) => {
+                const key = String(event.seat_id);
+                const entry: BookingEntry = {
                     bookingId: event.booking_id,
                     userId: event.user_name === auth.user?.name ? currentUserId : -1,
                     userName: event.user_name,
-                },
-            }));
+                    slot: event.slot,
+                };
+                const entries = [
+                    ...(current[key]?.entries ?? []).filter((item) => item.bookingId !== entry.bookingId),
+                    entry,
+                ].sort((a, b) => BOOKING_SLOTS.indexOf(a.slot) - BOOKING_SLOTS.indexOf(b.slot));
+
+                return { ...current, [key]: { ...entry, entries } };
+            });
             scheduleReload();
         },
         BookingCancelled: (event) => {
@@ -164,10 +201,17 @@ export default function FloorShow({
 
             setLocalBookings((current) => {
                 const next = { ...current };
-                const existing = next[String(event.seat_id)];
+                const key = String(event.seat_id);
+                const existing = next[key];
 
-                if (!existing || existing.bookingId === event.booking_id) {
-                    delete next[String(event.seat_id)];
+                if (existing) {
+                    const entries = existing.entries.filter((item) => item.bookingId !== event.booking_id);
+
+                    if (entries.length === 0) {
+                        delete next[key];
+                    } else {
+                        next[key] = { ...entries[0], entries };
+                    }
                 }
 
                 return next;
@@ -181,26 +225,70 @@ export default function FloorShow({
         },
     });
 
+    function entriesFor(seat: Seat): BookingEntry[] {
+        return localBookings[String(seat.id)]?.entries ?? [];
+    }
+
     function statusFor(seat: Seat): SeatStatus {
         if (!seat.is_active) {
             return 'inactive';
         }
 
-        const booking = localBookings[String(seat.id)];
-        if (!booking) {
+        const entries = entriesFor(seat);
+        if (entries.length === 0) {
             return 'free';
         }
 
-        return booking.userId === currentUserId ? 'mine' : 'taken';
+        const mine = (entry: BookingEntry) => entry.userId === currentUserId;
+
+        // A full-day booking owns the seat whichever slot is selected.
+        const fullDay = entries.filter((entry) => entry.slot === 'full_day');
+        if (fullDay.length > 0) {
+            return fullDay.some(mine) ? 'mine' : 'taken';
+        }
+
+        const hasMorning = entries.some((entry) => entry.slot === 'morning');
+        const hasAfternoon = entries.some((entry) => entry.slot === 'afternoon');
+
+        if (slot === 'full_day') {
+            // Both halves taken fills the day; one half leaves the seat partly booked.
+            return hasMorning && hasAfternoon ? (entries.some(mine) ? 'mine' : 'taken') : 'partial';
+        }
+
+        const sameHalf = entries.filter((entry) => entry.slot === slot);
+        if (sameHalf.length > 0) {
+            return sameHalf.some(mine) ? 'mine' : 'taken';
+        }
+
+        return 'partial';
     }
 
     function bookedByFor(seat: Seat): string | undefined {
-        return localBookings[String(seat.id)]?.userName;
+        const entries = entriesFor(seat);
+        if (entries.length === 0) {
+            return undefined;
+        }
+
+        return entries.map((entry) => `${SLOT_LABELS[entry.slot]}: ${entry.userName}`).join(' · ');
     }
 
-    const counts: Record<Exclude<SeatStatus, 'selected'>, number> = { free: 0, taken: 0, mine: 0, inactive: 0 };
+    const counts: Record<Exclude<SeatStatus, 'selected'>, number> = {
+        free: 0,
+        taken: 0,
+        mine: 0,
+        inactive: 0,
+        partial: 0,
+    };
     for (const seat of seats) {
         counts[statusFor(seat) as Exclude<SeatStatus, 'selected'>] += 1;
+    }
+
+    /** Slots this seat and this viewer can still take on the date. */
+    function availableSlots(seat: Seat): BookingSlot[] {
+        const seatSlots = entriesFor(seat).map((entry) => entry.slot);
+        const mySlots = myBookings.map((booking) => booking.slot);
+
+        return BOOKING_SLOTS.filter((option) => !slotConflicts(seatSlots, option) && !slotConflicts(mySlots, option));
     }
 
     function handleSeatClick(seat: Seat) {
@@ -209,12 +297,17 @@ export default function FloorShow({
             return;
         }
 
-        if (myBooking) {
-            toast.info(`${myBooking.seatLabel} on ${myBooking.floorName} is already yours for this day.`);
+        const options = availableSlots(seat);
+        if (options.length === 0) {
+            toast.info('You already have a booking that covers this day.');
             return;
         }
 
         setPendingSeat(seat);
+        setDialogSlot(options.includes(slot) ? slot : options[0]);
+        setRepeatWeekly(false);
+        setRepeatMask(weekdayBit(selectedDate));
+        setRepeatEndsOn(format(min([addDays(selectedDate, 28), maxEndDate]), 'yyyy-MM-dd'));
     }
 
     function confirmBooking() {
@@ -223,16 +316,26 @@ export default function FloorShow({
         }
 
         const seat = pendingSeat;
+        const repeating = repeatWeekly;
         setProcessing(true);
         router.post(
             '/bookings',
-            { seat_id: Number(seat.id), date },
+            {
+                seat_id: Number(seat.id),
+                date,
+                slot: dialogSlot,
+                repeat_weekly: repeating,
+                weekdays_mask: repeating ? repeatMask : 0,
+                ends_on: repeating ? repeatEndsOn : null,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    toast.success(`Seat ${seat.label} booked for ${format(selectedDate, 'EEE d MMM')}.`, {
-                        description: `${floor.name} · ${building.name}`,
-                    });
+                    if (!repeating) {
+                        toast.success(`Seat ${seat.label} booked for ${format(selectedDate, 'EEE d MMM')}.`, {
+                            description: `${floor.name} · ${building.name}`,
+                        });
+                    }
                     setPendingSeat(null);
                 },
                 onError: () => toast.error('That seat could not be booked. Pick another one.'),
@@ -243,6 +346,7 @@ export default function FloorShow({
 
     const selectedDate = parseISO(date);
     const todayDate = parseISO(today);
+    const maxEndDate = addDays(todayDate, rules.maxDaysAhead);
     const prevDisabled = !rules.allowPast && differenceInCalendarDays(selectedDate, todayDate) <= 0;
     const nextDisabled = differenceInCalendarDays(selectedDate, todayDate) >= rules.maxDaysAhead;
 
@@ -292,7 +396,7 @@ export default function FloorShow({
                                 onClick={() =>
                                     router.get(
                                         `/floors/${floor.id}`,
-                                        { date: prevDate },
+                                        { date: prevDate, slot },
                                         { preserveState: true, preserveScroll: true },
                                     )
                                 }
@@ -311,7 +415,7 @@ export default function FloorShow({
                                 onClick={() =>
                                     router.get(
                                         `/floors/${floor.id}`,
-                                        { date: nextDate },
+                                        { date: nextDate, slot },
                                         { preserveState: true, preserveScroll: true },
                                     )
                                 }
@@ -319,22 +423,48 @@ export default function FloorShow({
                                 <ChevronRight />
                             </Button>
                         </div>
+                        {rules.halfDaySlots && (
+                            <div className="flex items-center gap-1 rounded-lg border p-1">
+                                {BOOKING_SLOTS.map((option) => (
+                                    <Button
+                                        key={option}
+                                        variant={option === slot ? 'default' : 'ghost'}
+                                        size="sm"
+                                        onClick={() =>
+                                            router.get(
+                                                `/floors/${floor.id}`,
+                                                { date, slot: option },
+                                                { preserveState: true, preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        {SLOT_LABELS[option]}
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                {myBooking && (
+                {myBookings.length > 0 && (
                     <Alert variant="info">
                         <Info />
                         <AlertTitle>
-                            You already have {myBooking.seatLabel} on {myBooking.floorName}
+                            You already have{' '}
+                            {myBookings
+                                .map(
+                                    (booking) =>
+                                        `${SLOT_LABELS[booking.slot]} on ${booking.seatLabel} (${booking.floorName})`,
+                                )
+                                .join(' and ')}
                         </AlertTitle>
                         <AlertDescription>
-                            Booked for {format(selectedDate, 'EEEE d MMMM')}. One seat per person per day.
+                            {format(selectedDate, 'EEEE d MMMM')}. A morning and an afternoon booking can share the day.
                         </AlertDescription>
-                        {myBooking.floorId !== floor.id && (
+                        {myBookings[0].floorId !== floor.id && (
                             <AlertAction>
                                 <Button asChild variant="outline" size="sm">
-                                    <Link href={`/floors/${myBooking.floorId}?date=${date}`}>Open that floor</Link>
+                                    <Link href={`/floors/${myBookings[0].floorId}?date=${date}`}>Open that floor</Link>
                                 </Button>
                             </AlertAction>
                         )}
@@ -357,7 +487,7 @@ export default function FloorShow({
                             <span
                                 className="inline-block size-3 rounded border"
                                 style={{
-                                    backgroundColor: SEAT_TONES[item.status].fill,
+                                    background: SEAT_TONES[item.status].fill,
                                     borderColor: SEAT_TONES[item.status].stroke,
                                 }}
                             />
@@ -372,7 +502,7 @@ export default function FloorShow({
 
                 <FloorCanvas
                     mode="view"
-                    seats={seats}
+                    seats={seats.map((seat) => ({ ...seat, is_favorite: favorites.includes(Number(seat.id)) }))}
                     statusFor={statusFor}
                     bookedByFor={bookedByFor}
                     onSeatClick={handleSeatClick}
@@ -397,8 +527,11 @@ export default function FloorShow({
                             {pendingSeat && <Badge variant="secondary">{KIND_LABELS[pendingSeat.kind]}</Badge>}
                         </DialogTitle>
                         <DialogDescription>
-                            {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}. The seat is yours for the whole
-                            day.
+                            {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}. The seat is yours for{' '}
+                            {dialogSlot === 'full_day'
+                                ? 'the whole day'
+                                : `the ${SLOT_LABELS[dialogSlot].toLowerCase()}`}
+                            .
                         </DialogDescription>
                     </DialogHeader>
 
@@ -433,6 +566,99 @@ export default function FloorShow({
                                     })}
                                 </div>
                             )}
+                            <FavoriteStarButton
+                                seatId={Number(pendingSeat.id)}
+                                seatLabel={pendingSeat.label}
+                                favorite={favorites.includes(Number(pendingSeat.id))}
+                                onToggled={(next) =>
+                                    setFavorites((current) =>
+                                        next
+                                            ? [...current, Number(pendingSeat.id)]
+                                            : current.filter((id) => id !== Number(pendingSeat.id)),
+                                    )
+                                }
+                                className="self-start"
+                            />
+                        </div>
+                    )}
+
+                    {pendingSeat && rules.halfDaySlots && (
+                        <div className="flex flex-col gap-2">
+                            <Label>Slot</Label>
+                            <div className="flex items-center gap-1 rounded-lg border p-1">
+                                {BOOKING_SLOTS.map((option) => (
+                                    <Button
+                                        key={option}
+                                        type="button"
+                                        size="sm"
+                                        variant={dialogSlot === option ? 'default' : 'ghost'}
+                                        disabled={!availableSlots(pendingSeat).includes(option)}
+                                        onClick={() => setDialogSlot(option)}
+                                    >
+                                        {SLOT_LABELS[option]}
+                                    </Button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {pendingSeat && (
+                        <div className="flex flex-col gap-3 rounded-lg border p-3">
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="repeat_weekly"
+                                    checked={repeatWeekly}
+                                    onCheckedChange={(checked) => setRepeatWeekly(checked === true)}
+                                />
+                                <Label htmlFor="repeat_weekly" className="flex items-center gap-1.5 font-normal">
+                                    <Repeat className="size-3.5" /> Repeat weekly
+                                </Label>
+                            </div>
+                            {repeatWeekly && (
+                                <>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {WEEKDAY_BITS.map((bit, index) => {
+                                            const allowed = (rules.allowedWeekdays & bit) !== 0;
+                                            const active = (repeatMask & bit) !== 0;
+
+                                            return (
+                                                <Button
+                                                    key={bit}
+                                                    type="button"
+                                                    size="sm"
+                                                    variant={active ? 'default' : 'outline'}
+                                                    disabled={!allowed}
+                                                    title={allowed ? undefined : 'Not open for bookings'}
+                                                    onClick={() => setRepeatMask((mask) => mask ^ bit)}
+                                                >
+                                                    {WEEKDAY_LABELS[index]}
+                                                </Button>
+                                            );
+                                        })}
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="repeat_ends_on">Repeat until</Label>
+                                        <Input
+                                            id="repeat_ends_on"
+                                            type="date"
+                                            min={date}
+                                            max={format(maxEndDate, 'yyyy-MM-dd')}
+                                            value={repeatEndsOn}
+                                            onChange={(event) => setRepeatEndsOn(event.target.value)}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            {
+                                                repeatDates(
+                                                    selectedDate,
+                                                    repeatEndsOn ? parseISO(repeatEndsOn) : selectedDate,
+                                                    repeatMask,
+                                                ).length
+                                            }{' '}
+                                            days will be booked. Days that are already taken are skipped.
+                                        </p>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     )}
 
@@ -442,7 +668,10 @@ export default function FloorShow({
                                 Not now
                             </Button>
                         </DialogClose>
-                        <Button onClick={confirmBooking} disabled={processing}>
+                        <Button
+                            onClick={confirmBooking}
+                            disabled={processing || (repeatWeekly && (repeatMask === 0 || !repeatEndsOn))}
+                        >
                             {processing ? (
                                 <>
                                     <Loader2 className="animate-spin" /> Booking…

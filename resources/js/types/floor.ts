@@ -15,9 +15,11 @@ export interface Seat {
     rotation: number;
     amenities: string[];
     is_active: boolean;
+    /** Marked when the viewer starred this seat (view mode only). */
+    is_favorite?: boolean;
 }
 
-export type SeatStatus = 'free' | 'taken' | 'mine' | 'inactive' | 'selected';
+export type SeatStatus = 'free' | 'taken' | 'mine' | 'inactive' | 'selected' | 'partial';
 
 /** A rectangle in plan percentages. */
 export interface Rect {

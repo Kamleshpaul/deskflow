@@ -7,6 +7,7 @@ use laravel::time::civil::Date;
 use serde_json::json;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
+use crate::http::handlers::favorite_seats;
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Booking, BookingStatus, CompanySettings, User};
 
@@ -38,16 +39,20 @@ pub async fn index(
         .into_iter()
         .collect();
 
-    let my_booking = Booking::query()
+    let my_bookings = Booking::query()
         .filter(
             Booking::company_id.eq(company_id)
                 & Booking::user_id.eq(user.id)
                 & Booking::date.eq(date)
                 & Booking::status.eq(BookingStatus::Booked),
         )
-        .first()
-        .await?
-        .and_then(|booking| {
+        .order_by(Booking::slot)
+        .get()
+        .await?;
+
+    let my_bookings: Vec<_> = my_bookings
+        .into_iter()
+        .filter_map(|booking| {
             let seat = office.seat(booking.seat_id)?;
             let floor = office.floor(seat.floor_id)?;
             let building = office.building(floor.building_id)?;
@@ -61,8 +66,13 @@ pub async fn index(
                 "floorName": floor.name,
                 "buildingName": building.name,
                 "locationName": location.name,
+                "slot": booking.slot,
             }))
-        });
+        })
+        .collect();
+    let my_booking = my_bookings.first().cloned();
+
+    let favorites = favorite_seats::summaries(company_id, user.id, date, &office).await?;
 
     let locations: Vec<_> = office
         .locations
@@ -126,9 +136,12 @@ pub async fn index(
                 "maxDaysAhead": rules.max_days_ahead,
                 "allowedWeekdays": rules.allowed_weekdays,
                 "allowPast": rules.allow_past,
+                "halfDaySlots": rules.half_day_slots,
             }),
             locations,
             myBooking => my_booking,
+            myBookings => my_bookings,
+            favoriteSeats => favorites,
         },
     ))
 }

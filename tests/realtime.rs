@@ -92,6 +92,7 @@ async fn booking_events_queue_a_stats_recalculation(app: Application) -> laravel
             floor_name: demo.floor.name.clone(),
             user_name: demo.member.name.clone(),
             date,
+            slot: app::models::BookingSlot::FullDay,
             company_id: demo.company.id,
         },
     )
@@ -123,7 +124,7 @@ async fn recalculating_daily_stats_broadcasts_the_occupancy(_app: Application) -
 
     broadcasts.assert_broadcasted_where::<DashboardStatsUpdated>(|broadcast| {
         broadcast.channels == [format!("private-company.{}", demo.company.id)]
-            && broadcast.payload["booked"] == 2
+            && broadcast.payload["booked"] == 2.0
             && broadcast.payload["total_active_seats"] == 3
             && broadcast.payload["occupancy"] == 66.7
     });

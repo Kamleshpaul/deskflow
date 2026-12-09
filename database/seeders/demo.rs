@@ -3,7 +3,8 @@ use laravel::time::{Dates, ToSpan};
 
 use super::floor_layouts::{self, Layout};
 use crate::models::{
-    Booking, BookingStatus, Building, Company, CompanySettings, Floor, Location, Membership, Role, Seat, User, weekdays,
+    Booking, BookingSlot, BookingStatus, Building, Company, CompanySettings, FavoriteSeat, Floor, Location, Membership,
+    Role, Seat, User, weekdays,
 };
 
 /// Adds the data the realtime demo needs on top of the base Acme company: extra members, a
@@ -67,7 +68,45 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel
     let seats = Seat::active_for_company(acme.id).await?;
 
     seed_bookings(acme, &users, &seats, 14, 22, 4).await?;
+    seed_favorites(admin, member, &seats).await?;
     seed_globex().await?;
+
+    Ok(())
+}
+
+/// Three starred seats each for the demo logins, so the favorites sections have content.
+async fn seed_favorites(admin: &User, member: &User, seats: &[Seat]) -> laravel::Result<()> {
+    if seats.len() < 6 {
+        return Ok(());
+    }
+
+    create!([
+        FavoriteSeat {
+            user: admin,
+            seat: &seats[0],
+        },
+        FavoriteSeat {
+            user: admin,
+            seat: &seats[1],
+        },
+        FavoriteSeat {
+            user: admin,
+            seat: &seats[2],
+        },
+        FavoriteSeat {
+            user: member,
+            seat: &seats[3],
+        },
+        FavoriteSeat {
+            user: member,
+            seat: &seats[4],
+        },
+        FavoriteSeat {
+            user: member,
+            seat: &seats[5],
+        },
+    ])
+    .await?;
 
     Ok(())
 }
@@ -94,6 +133,7 @@ async fn seed_globex() -> laravel::Result<()> {
         max_days_ahead: 30,
         allowed_weekdays: weekdays::WEEKDAYS,
         allow_past: false,
+        half_day_slots: true,
     })
     .await?;
 
@@ -152,13 +192,17 @@ async fn seed_globex() -> laravel::Result<()> {
     let users: Vec<User> = std::iter::once(admin).chain(members).collect();
     let seats = Seat::active_for_company(company.id).await?;
 
-    seed_bookings(&company, &users, &seats, 10, 2, 1).await?;
+    // Keep the full-day seed light: the half-day pairs below need two free members and a
+    // free seat on each weekday.
+    seed_bookings(&company, &users[..1], &seats, 10, 2, 1).await?;
+    // Globex has half-day booking on, so show shared seats with a morning and an afternoon.
+    seed_half_days(&company, &users, &seats, 7).await?;
 
     Ok(())
 }
 
 /// Weekday-heavy bookings spread around today. Rotating unique users and seats per day keeps
-/// the one-booking-per-seat-per-day and one-booking-per-user-per-day indexes satisfied.
+/// the per-slot unique indexes satisfied.
 async fn seed_bookings(
     company: &Company,
     users: &[User],
@@ -187,6 +231,59 @@ async fn seed_bookings(
                 user_id: users[(user_offset + index) % users.len()].id,
                 company_id: company.id,
                 date,
+                status: BookingStatus::Booked,
+            }));
+        }
+    }
+
+    Booking::insert(rows).await?;
+
+    Ok(())
+}
+
+/// Fills a free seat with a morning and an afternoon booking from two free users, so the
+/// half-day view has something to show. Skips a day when the base seed left no room.
+async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days: i64) -> laravel::Result<()> {
+    let today = company.today();
+    let mut rows = Vec::new();
+
+    for offset in 0..=days {
+        let date = today.plus(offset.days());
+        if !date.is_weekday() {
+            continue;
+        }
+
+        let taken_seats: std::collections::HashSet<u64> = Booking::query()
+            .filter(Booking::company_id.eq(company.id) & Booking::date.eq(date))
+            .pluck(Booking::seat_id)
+            .await?
+            .into_iter()
+            .collect();
+        let busy_users: std::collections::HashSet<u64> = Booking::query()
+            .filter(Booking::company_id.eq(company.id) & Booking::date.eq(date))
+            .pluck(Booking::user_id)
+            .await?
+            .into_iter()
+            .collect();
+
+        let free_seat = seats.iter().find(|seat| !taken_seats.contains(&seat.id));
+        let mut free_users = users.iter().filter(|user| !busy_users.contains(&user.id));
+
+        if let (Some(seat), Some(morning), Some(afternoon)) = (free_seat, free_users.next(), free_users.next()) {
+            rows.push(row!(Booking {
+                seat_id: seat.id,
+                user_id: morning.id,
+                company_id: company.id,
+                date,
+                slot: BookingSlot::Morning,
+                status: BookingStatus::Booked,
+            }));
+            rows.push(row!(Booking {
+                seat_id: seat.id,
+                user_id: afternoon.id,
+                company_id: company.id,
+                date,
+                slot: BookingSlot::Afternoon,
                 status: BookingStatus::Booked,
             }));
         }

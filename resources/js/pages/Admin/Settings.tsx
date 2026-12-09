@@ -20,6 +20,7 @@ interface Props {
         maxDaysAhead: number;
         allowedWeekdays: number;
         allowPast: boolean;
+        halfDaySlots: boolean;
     };
 }
 
@@ -39,6 +40,7 @@ export default function Settings({ company, settings }: Props) {
         timezone: company.timezone,
         max_days_ahead: settings.maxDaysAhead,
         allow_past: settings.allowPast,
+        half_day_slots: settings.halfDaySlots,
         monday: (settings.allowedWeekdays & 1) !== 0,
         tuesday: (settings.allowedWeekdays & 2) !== 0,
         wednesday: (settings.allowedWeekdays & 4) !== 0,
@@ -146,6 +148,23 @@ export default function Settings({ company, settings }: Props) {
                                 <Label htmlFor="allow_past" className="font-normal">
                                     Allow booking past dates
                                 </Label>
+                            </div>
+                            <div className="flex items-start gap-2">
+                                <Checkbox
+                                    id="half_day_slots"
+                                    className="mt-0.5"
+                                    checked={form.data.half_day_slots}
+                                    onCheckedChange={(checked) => form.setData('half_day_slots', checked === true)}
+                                />
+                                <div className="grid gap-1">
+                                    <Label htmlFor="half_day_slots" className="font-normal">
+                                        Allow half-day bookings
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        People can book a morning or an afternoon instead of the whole day. A seat can
+                                        host one morning and one afternoon booking on the same date.
+                                    </p>
+                                </div>
                             </div>
                         </CardContent>
                         <CardFooter>

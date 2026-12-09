@@ -1,6 +1,8 @@
 use laravel::event::Event;
 use laravel::time::civil::Date;
 
+use crate::models::BookingSlot;
+
 /// A booking was created. Broadcast to everyone in the company so dashboards and floor maps update.
 #[derive(Event)]
 #[event(broadcast(private = "company.{company_id}"))]
@@ -12,6 +14,7 @@ pub struct BookingCreated {
     pub floor_name: String,
     pub user_name: String,
     pub date: Date,
+    pub slot: BookingSlot,
     pub company_id: u64,
 }
 
@@ -26,6 +29,7 @@ pub struct BookingCancelled {
     pub floor_name: String,
     pub user_name: String,
     pub date: Date,
+    pub slot: BookingSlot,
     pub company_id: u64,
 }
 
@@ -43,7 +47,8 @@ pub struct SeatLayoutUpdated {
 pub struct DashboardStatsUpdated {
     pub company_id: u64,
     pub date: Date,
-    pub booked: u64,
+    /// Seat-days booked: a half-day booking counts as 0.5.
+    pub booked: f64,
     pub total_active_seats: u64,
     pub occupancy: f64,
 }

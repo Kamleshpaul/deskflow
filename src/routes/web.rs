@@ -6,7 +6,8 @@ use laravel::routing::resource;
 use crate::http::handlers::admin;
 use crate::http::handlers::admin::locations;
 use crate::http::handlers::{
-    auth, bookings, bookings_finder, companies, company_memberships, floor_maps, my_bookings, onboarding,
+    auth, booking_series, bookings, bookings_finder, companies, company_memberships, favorite_seats, floor_maps,
+    my_bookings, onboarding,
 };
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
@@ -38,6 +39,9 @@ pub fn routes(route: &mut Router) {
             route.get("/floors/{floor}", floor_maps::show);
             route.post("/bookings", bookings::store);
             route.delete("/bookings/{booking}", bookings::destroy);
+            route.delete("/booking-series/{booking_series}", booking_series::destroy);
+            route.post("/favorites/{seat}", favorite_seats::store);
+            route.delete("/favorites/{seat}", favorite_seats::destroy);
             route.get("/my-bookings", my_bookings::index);
 
             route.prefix("/admin").middleware(ensure_company_admin).group(|route| {
@@ -51,6 +55,8 @@ pub fn routes(route: &mut Router) {
                 route.post("/floors/{floor}/plan", admin::floor_plans::update);
 
                 route.get("/bookings", admin::bookings::index);
+                route.get("/reports", admin::reports::index);
+                route.get("/reports/export", admin::reports::export);
 
                 route.get("/members", admin::members::index);
                 route.patch("/members/{membership}", admin::members::update);

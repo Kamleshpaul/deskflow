@@ -1,9 +1,13 @@
 export type CompanyRole = 'admin' | 'user';
 
+/** Half-day slots. `full_day` is the only option when a company turns half days off. */
+export type BookingSlot = 'full_day' | 'morning' | 'afternoon';
+
 export interface BookingRules {
     maxDaysAhead: number;
     allowedWeekdays: number;
     allowPast: boolean;
+    halfDaySlots: boolean;
 }
 
 export interface CompanySummary {

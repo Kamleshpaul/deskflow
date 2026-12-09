@@ -19,10 +19,12 @@ interface Props {
     seatLabel: string;
     date: string;
     disabled?: boolean;
+    /** Button text; defaults to "Cancel". */
+    label?: string;
 }
 
 /** Cancel a booking after a confirmation dialog. The backend enforces the policy. */
-export default function CancelBookingButton({ bookingId, seatLabel, date, disabled }: Props) {
+export default function CancelBookingButton({ bookingId, seatLabel, date, disabled, label }: Props) {
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
 
@@ -41,7 +43,7 @@ export default function CancelBookingButton({ bookingId, seatLabel, date, disabl
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button variant="ghost" size="sm" className="text-destructive" disabled={disabled}>
-                    <XCircle /> Cancel
+                    <XCircle /> {label ?? 'Cancel'}
                 </Button>
             </DialogTrigger>
             <DialogContent>

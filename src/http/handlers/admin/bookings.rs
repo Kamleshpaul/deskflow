@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::http::handlers::company_scope::CompanyOffice;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, User};
+use crate::models::{Booking, BookingSlot, User};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -15,6 +15,7 @@ pub struct BookingFilters {
     pub to: Option<Date>,
     pub location_id: Option<u64>,
     pub floor_id: Option<u64>,
+    pub slot: Option<BookingSlot>,
     #[validate(max_length(100))]
     pub user: Option<String>,
 }
@@ -31,15 +32,20 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
         laravel::abort_unless(office.floor(floor_id).is_some(), 404)?;
     }
 
-    let mut query = Booking::query()
-        .filter(Booking::company_id.eq(company_id))
-        .with((Booking::seat, Booking::user));
+    let mut query = Booking::query().filter(Booking::company_id.eq(company_id)).with((
+        Booking::seat,
+        Booking::user,
+        Booking::series,
+    ));
 
     if let Some(from) = filters.from {
         query = query.filter(Booking::date.ge(from));
     }
     if let Some(to) = filters.to {
         query = query.filter(Booking::date.le(to));
+    }
+    if let Some(slot) = filters.slot {
+        query = query.filter(Booking::slot.eq(slot));
     }
 
     let floor_ids: Option<Vec<u64>> = match (filters.location_id, filters.floor_id) {
@@ -82,6 +88,9 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
                 "id": booking.id,
                 "date": booking.date,
                 "status": booking.status,
+                "slot": booking.slot,
+                "seriesId": booking.series_id,
+                "repeatsWeekly": booking.series.as_ref().is_some_and(|series| series.cancelled_at.is_none()),
                 "createdAt": booking.created_at,
                 "user": {
                     "id": booking.user.id,
@@ -128,6 +137,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
                 "to": filters.to,
                 "locationId": filters.location_id,
                 "floorId": filters.floor_id,
+                "slot": filters.slot,
                 "user": filters.user,
             }),
         },

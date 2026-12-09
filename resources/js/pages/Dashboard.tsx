@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
 import OccupancyChart from '@/components/dashboard/OccupancyChart';
 import type { OccupancyDay } from '@/components/dashboard/OccupancyChart';
+import FavoritesTodayCard from '@/components/favorites/FavoritesTodayCard';
 import PageHeader from '@/components/page-header';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCompanyChannel } from '@/hooks/use-company-channel';
 import AppLayout from '@/layouts/AppLayout';
+import { SLOT_LABELS } from '@/lib/booking';
 import type { SharedProps } from '@/types/auth';
+import type { FavoriteSeatSummary } from '@/types/favorites';
+import type { BookingSlot } from '@/types/models';
 
 interface MyBookingToday {
     id: number;
@@ -32,6 +36,7 @@ interface MyBookingToday {
     seatLabel: string;
     floorId: number | null;
     floorName: string;
+    slot: BookingSlot;
 }
 
 interface TodayStats {
@@ -39,6 +44,7 @@ interface TodayStats {
     booked: number;
     activeSeats: number;
     occupancy: number;
+    canBook: boolean;
     myBooking: MyBookingToday | null;
 }
 
@@ -50,6 +56,7 @@ interface UpcomingBooking {
     floorId: number | null;
     floorName: string;
     locationName: string;
+    slot: BookingSlot;
 }
 
 interface FloorOccupancy {
@@ -69,6 +76,7 @@ interface ActivityItem {
     seatLabel: string;
     floorName: string;
     date?: string;
+    slot?: BookingSlot;
     at: string;
 }
 
@@ -78,6 +86,7 @@ interface Props {
     upcoming: UpcomingBooking[];
     floors: FloorOccupancy[];
     activity: ActivityItem[];
+    favoriteSeats: FavoriteSeatSummary[];
 }
 
 function shortDate(date: string): string {
@@ -93,7 +102,19 @@ function initials(name: string): string {
         .toUpperCase();
 }
 
-export default function Dashboard({ today: todayProp, occupancy, upcoming, floors, activity: initialActivity }: Props) {
+/** Half days count as 0.5, so print "2.5" without a trailing ".0". */
+function seatDays(value: number): string {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+export default function Dashboard({
+    today: todayProp,
+    occupancy,
+    upcoming,
+    floors,
+    activity: initialActivity,
+    favoriteSeats,
+}: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
 
@@ -127,7 +148,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
         }
 
         reloadTimer.current = window.setTimeout(() => {
-            router.reload({ only: ['today', 'occupancy', 'floors'] });
+            router.reload({ only: ['today', 'occupancy', 'floors', 'favoriteSeats'] });
         }, 1000);
     }, []);
 
@@ -163,6 +184,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                 userName: event.user_name,
                 seatLabel: event.seat_label,
                 floorName: event.floor_name,
+                slot: event.slot,
             });
             scheduleReload();
         },
@@ -172,6 +194,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                 userName: event.user_name,
                 seatLabel: event.seat_label,
                 floorName: event.floor_name,
+                slot: event.slot,
             });
             scheduleReload();
         },
@@ -216,7 +239,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                                 <CardDescription>Booked today</CardDescription>
                             </div>
                             <div className="mt-auto">
-                                <p className="text-3xl font-semibold tabular-nums">{today.booked}</p>
+                                <p className="text-3xl font-semibold tabular-nums">{seatDays(today.booked)}</p>
                                 <p className="text-xs text-muted-foreground">of {today.activeSeats} active seats</p>
                             </div>
                         </CardContent>
@@ -257,7 +280,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                             </div>
                             <div className="mt-auto">
                                 <p className="text-3xl font-semibold tabular-nums">
-                                    {Math.max(today.activeSeats - today.booked, 0)}
+                                    {seatDays(Math.max(today.activeSeats - today.booked, 0))}
                                 </p>
                                 <p className="text-xs text-muted-foreground">still available today</p>
                             </div>
@@ -274,7 +297,9 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                             {today.myBooking ? (
                                 <div className="mt-auto flex flex-col items-start gap-1">
                                     <p className="text-2xl font-semibold">{today.myBooking.seatLabel}</p>
-                                    <p className="text-xs text-muted-foreground">{today.myBooking.floorName}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {SLOT_LABELS[today.myBooking.slot]} · {today.myBooking.floorName}
+                                    </p>
                                     {today.myBooking.floorId !== null && (
                                         <Button asChild variant="outline" size="sm" className="mt-1">
                                             <Link href={`/floors/${today.myBooking.floorId}?date=${today.date}`}>
@@ -296,6 +321,13 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                         </CardContent>
                     </Card>
                 </div>
+
+                <FavoritesTodayCard
+                    favorites={favoriteSeats}
+                    date={today.date}
+                    canBook={today.canBook}
+                    hasBooking={today.myBooking !== null}
+                />
 
                 <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
                     <Card>
@@ -331,7 +363,7 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                                             </span>
                                         </span>
                                         <span className="shrink-0 text-xs text-muted-foreground">
-                                            {floor.booked}/{floor.total} · {floor.occupancy}%
+                                            {seatDays(floor.booked)}/{floor.total} · {floor.occupancy}%
                                         </span>
                                     </div>
                                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -377,7 +409,8 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                                             </span>
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            {shortDate(booking.date)} · {booking.locationName}
+                                            {shortDate(booking.date)} · {SLOT_LABELS[booking.slot]} ·{' '}
+                                            {booking.locationName}
                                         </p>
                                     </div>
                                     <CancelBookingButton
@@ -432,6 +465,11 @@ export default function Dashboard({ today: todayProp, occupancy, upcoming, floor
                                                         <span className="font-medium">{item.userName}</span>{' '}
                                                         {item.type === 'created' ? 'booked' : 'cancelled'}{' '}
                                                         <span className="font-medium">{item.seatLabel}</span>{' '}
+                                                        {item.slot && (
+                                                            <span className="text-muted-foreground">
+                                                                ({SLOT_LABELS[item.slot]}){' '}
+                                                            </span>
+                                                        )}
                                                         <span className="text-muted-foreground">
                                                             on {item.floorName}
                                                         </span>

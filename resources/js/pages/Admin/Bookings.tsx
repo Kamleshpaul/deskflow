@@ -5,6 +5,7 @@ import { Filter, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import CancelSeriesButton from '@/components/bookings/CancelSeriesButton';
 import PageHeader from '@/components/page-header';
 import Pagination from '@/components/Pagination';
 import { Badge } from '@/components/ui/badge';
@@ -16,13 +17,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useCompanyChannel } from '@/hooks/use-company-channel';
 import AppLayout from '@/layouts/AppLayout';
+import { SLOT_LABELS } from '@/lib/booking';
 import type { SharedProps } from '@/types/auth';
+import type { BookingSlot } from '@/types/models';
 import type { Paginator } from '@/types/pagination';
 
 interface AdminBookingRow {
     id: number;
     date: string;
     status: 'booked' | 'cancelled';
+    slot: BookingSlot;
+    seriesId: number | null;
+    repeatsWeekly: boolean;
     createdAt: string;
     user: { id: number; name: string; email: string };
     seat: { id: number; label: string };
@@ -44,6 +50,7 @@ interface Filters {
     to: string | null;
     locationId: number | null;
     floorId: number | null;
+    slot: BookingSlot | null;
     user: string | null;
 }
 
@@ -64,6 +71,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
     const [to, setTo] = useState(filters.to ?? '');
     const [locationId, setLocationId] = useState(filters.locationId ? String(filters.locationId) : ALL);
     const [floorId, setFloorId] = useState(filters.floorId ? String(filters.floorId) : ALL);
+    const [slot, setSlot] = useState(filters.slot ?? ALL);
     const [user, setUser] = useState(filters.user ?? '');
 
     const reloadTimer = useRef<number | null>(null);
@@ -74,6 +82,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         setTo(filters.to ?? '');
         setLocationId(filters.locationId ? String(filters.locationId) : ALL);
         setFloorId(filters.floorId ? String(filters.floorId) : ALL);
+        setSlot(filters.slot ?? ALL);
         setUser(filters.user ?? '');
     }, [filters]);
 
@@ -110,6 +119,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         if (to) params.to = to;
         if (locationId !== ALL) params.location_id = locationId;
         if (floorId !== ALL) params.floor_id = floorId;
+        if (slot !== ALL) params.slot = slot;
         if (user.trim()) params.user = user.trim();
 
         router.get('/admin/bookings', params, { preserveState: true, preserveScroll: true });
@@ -120,6 +130,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         setTo('');
         setLocationId(ALL);
         setFloorId(ALL);
+        setSlot(ALL);
         setUser('');
         router.get('/admin/bookings', {}, { preserveState: true, preserveScroll: true });
     }
@@ -157,7 +168,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                         <CardDescription>Narrow by date range, office, floor or person.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="from">From</Label>
                                 <Input
@@ -217,6 +228,20 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
+                                <Label>Slot</Label>
+                                <Select value={slot} onValueChange={setSlot}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={ALL}>All slots</SelectItem>
+                                        <SelectItem value="full_day">Full day</SelectItem>
+                                        <SelectItem value="morning">Morning</SelectItem>
+                                        <SelectItem value="afternoon">Afternoon</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-1.5">
                                 <Label htmlFor="user">Person</Label>
                                 <Input
                                     id="user"
@@ -250,6 +275,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                     <TableHead>Date</TableHead>
                                     <TableHead>Person</TableHead>
                                     <TableHead>Seat</TableHead>
+                                    <TableHead>Slot</TableHead>
                                     <TableHead>Floor</TableHead>
                                     <TableHead>Location</TableHead>
                                     <TableHead>Status</TableHead>
@@ -260,7 +286,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                             <TableBody>
                                 {bookings.data.length === 0 && (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                                        <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
                                             No bookings match these filters.
                                         </TableCell>
                                     </TableRow>
@@ -279,6 +305,14 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                             </div>
                                         </TableCell>
                                         <TableCell>{booking.seat.label}</TableCell>
+                                        <TableCell>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <Badge variant="outline">{SLOT_LABELS[booking.slot]}</Badge>
+                                                {booking.repeatsWeekly && (
+                                                    <Badge variant="secondary">Repeats weekly</Badge>
+                                                )}
+                                            </div>
+                                        </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {booking.floor?.name ?? '—'}
                                         </TableCell>
@@ -302,11 +336,19 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                         </TableCell>
                                         <TableCell className="text-right">
                                             {booking.status === 'booked' ? (
-                                                <CancelBookingButton
-                                                    bookingId={booking.id}
-                                                    seatLabel={booking.seat.label}
-                                                    date={format(parseISO(booking.date), 'EEE d MMM')}
-                                                />
+                                                <div className="flex flex-wrap items-center justify-end gap-1">
+                                                    <CancelBookingButton
+                                                        bookingId={booking.id}
+                                                        seatLabel={booking.seat.label}
+                                                        date={format(parseISO(booking.date), 'EEE d MMM')}
+                                                    />
+                                                    {booking.repeatsWeekly && booking.seriesId !== null && (
+                                                        <CancelSeriesButton
+                                                            seriesId={booking.seriesId}
+                                                            seatLabel={booking.seat.label}
+                                                        />
+                                                    )}
+                                                </div>
                                             ) : (
                                                 <span className="text-xs text-muted-foreground">—</span>
                                             )}

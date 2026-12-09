@@ -1,11 +1,15 @@
 use laravel::auth::Authenticated;
 use laravel::inertia;
 use laravel::prelude::*;
-use laravel::time::civil::Date;
+use laravel::time::{ToSpan, civil::Date};
+use laravel::validation::invalid;
 
 use crate::http::handlers::company_scope;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingError, BookingPolicy, Seat, User};
+use crate::models::{
+    Booking, BookingError, BookingPolicy, BookingRules, BookingSeries, BookingSlot, CompanySettings, Seat, User,
+    weekdays,
+};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -14,6 +18,14 @@ pub struct NewBooking {
     pub seat_id: u64,
     #[validate(required)]
     pub date: Date,
+    #[serde(default)]
+    pub slot: Option<BookingSlot>,
+    #[serde(default)]
+    pub repeat_weekly: bool,
+    #[serde(default)]
+    pub weekdays_mask: i64,
+    #[serde(default)]
+    pub ends_on: Option<Date>,
 }
 
 pub async fn store(
@@ -24,9 +36,25 @@ pub async fn store(
     let seat = Seat::find_or_fail(form.seat_id).await?;
     company_scope::ensure_seat(&current, &seat).await?;
 
-    match Booking::book(&user, &seat, form.date).await {
+    let slot = form.slot.unwrap_or(BookingSlot::FullDay);
+    let rules = CompanySettings::rules_for(current.company.id).await?;
+    let today = current.today();
+
+    if form.repeat_weekly {
+        return store_series(&current, &user, &seat, slot, &rules, today, form).await;
+    }
+
+    match Booking::book_slot(&user, &seat, form.date, slot).await {
         Ok(booking) => {
-            inertia::flash("success", format!("Seat {} booked for {}.", seat.label, booking.date))?;
+            inertia::flash(
+                "success",
+                format!(
+                    "Seat {} booked for {} ({}).",
+                    seat.label,
+                    booking.date,
+                    booking.slot.label()
+                ),
+            )?;
         }
         Err(error) => match error.downcast_ref::<BookingError>() {
             Some(_) => {
@@ -35,6 +63,60 @@ pub async fn store(
             None => return Err(error),
         },
     }
+
+    Ok(Redirect::back())
+}
+
+/// Books a weekly repeat. The series row records the intent; each date books on its own so a
+/// taken seat or a closed day is skipped and reported instead of failing the whole request.
+async fn store_series(
+    current: &CurrentCompany,
+    user: &User,
+    seat: &Seat,
+    slot: BookingSlot,
+    rules: &BookingRules,
+    today: Date,
+    form: NewBooking,
+) -> laravel::Result<Redirect> {
+    if let Err(error) = Booking::validate_date(form.date, today, rules) {
+        inertia::flash("error", error.to_string())?;
+        return Ok(Redirect::back());
+    }
+
+    if let Err(error) = Booking::validate_slot(slot, rules) {
+        inertia::flash("error", error.to_string())?;
+        return Ok(Redirect::back());
+    }
+
+    if form.weekdays_mask == 0 {
+        invalid!(weekdays_mask => "Pick at least one weekday.");
+    }
+
+    if form.weekdays_mask & !weekdays::ALL != 0 {
+        invalid!(weekdays_mask => "Pick valid weekdays.");
+    }
+
+    if form.weekdays_mask & rules.allowed_weekdays != form.weekdays_mask {
+        invalid!(weekdays_mask => "One of the chosen weekdays is not open for bookings.");
+    }
+
+    let mask = form.weekdays_mask;
+
+    let Some(ends_on) = form.ends_on else {
+        invalid!(ends_on => "Pick an end date for the repeat.");
+    };
+
+    if ends_on < form.date {
+        invalid!(ends_on => "The repeat must end on or after the first day.");
+    }
+
+    if ends_on > today.plus(rules.max_days_ahead.days()) {
+        invalid!(ends_on => "The repeat can't run beyond the booking window.");
+    }
+
+    let outcome = BookingSeries::create_weekly(current.company.id, user, seat, form.date, ends_on, slot, mask).await?;
+
+    inertia::flash(if outcome.booked == 0 { "error" } else { "success" }, outcome.summary())?;
 
     Ok(Redirect::back())
 }

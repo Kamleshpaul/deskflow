@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
     BookmarkCheck,
     Building,
     CalendarPlus,
@@ -62,6 +63,7 @@ const sectionLabels: Record<string, string> = {
     members: 'Members',
     settings: 'Settings',
     bookings: 'Bookings',
+    reports: 'Reports',
     dashboard: 'Dashboard',
     book: 'Book a seat',
     'my-bookings': 'My bookings',
@@ -128,6 +130,7 @@ export default function AppLayout({ children }: Props) {
               { title: 'Members', href: '/admin/members', icon: Users },
               { title: 'Settings', href: '/admin/settings', icon: Settings },
               { title: 'Bookings', href: '/admin/bookings', icon: ClipboardList },
+              { title: 'Reports', href: '/admin/reports', icon: BarChart3 },
           ]
         : [];
 

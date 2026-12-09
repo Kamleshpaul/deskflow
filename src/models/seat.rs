@@ -4,7 +4,7 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Booking, Building, Floor, Location};
+use crate::models::{Booking, Building, FavoriteSeat, Floor, Location};
 
 #[model]
 pub struct Seat {
@@ -30,6 +30,8 @@ pub struct Seat {
     pub floor: BelongsTo<Floor>,
     #[has_many]
     pub bookings: HasMany<Booking>,
+    #[has_many]
+    pub favorite_seats: HasMany<FavoriteSeat>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
