@@ -1,0 +1,93 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly.
+title: '[Bug]: '
+labels: ['bug']
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for taking the time to report a bug. Please search the existing issues first.
+    - type: checkboxes
+      id: preflight
+      attributes:
+          label: Before you submit
+          options:
+              - label: I searched the existing issues and this is not a duplicate.
+                required: true
+              - label: I am running the latest code from the default branch (or the latest release).
+                required: false
+    - type: textarea
+      id: what-happened
+      attributes:
+          label: What happened?
+          description: A clear description of the bug, including the page, route or command involved.
+          placeholder: When I open /admin/bookings and filter by floor, ...
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: What did you expect to happen?
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          placeholder: |
+              1. Run `npm run dev`
+              2. Log in as `admin@demo.test`
+              3. Open ...
+              4. See ...
+      validations:
+          required: true
+    - type: textarea
+      id: screenshots
+      attributes:
+          label: Screenshots or recordings
+          description: Drag images in here if they help explain the problem.
+      validations:
+          required: false
+    - type: dropdown
+      id: area
+      attributes:
+          label: Area
+          multiple: true
+          options:
+              - Booking
+              - Seat builder / floor plans
+              - Admin
+              - Realtime / queue
+              - Auth / onboarding
+              - UI / accessibility
+              - Documentation
+              - Other
+      validations:
+          required: true
+    - type: input
+      id: version
+      attributes:
+          label: Version or commit
+          placeholder: 0.1.0 or 57ddf60
+      validations:
+          required: true
+    - type: textarea
+      id: environment
+      attributes:
+          label: Environment
+          value: |
+              - OS:
+              - Rust:
+              - Node:
+              - Browser:
+              - Database: SQLite
+      validations:
+          required: true
+    - type: textarea
+      id: logs
+      attributes:
+          label: Relevant logs
+          description: Server, queue, Reverb or browser console output. Remove secrets and personal data first.
+          render: shell
+      validations:
+          required: false
