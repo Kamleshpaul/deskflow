@@ -726,9 +726,8 @@ the Redis queue driver (the `redis` feature is already enabled).
 ### Project website
 
 `site/` is the static project website (plain HTML and CSS, no build step). Preview it with
-`python3 -m http.server -d site 5300`. `.github/workflows/pages.yml` publishes it to GitHub Pages on
-every push to `main` that touches `site/`; turn it on once under **Settings → Pages → Source: GitHub
-Actions**.
+`python3 -m http.server -d site 5300`. It is not deployed automatically; host the folder anywhere
+that serves static files.
 
 ## Roadmap
 
