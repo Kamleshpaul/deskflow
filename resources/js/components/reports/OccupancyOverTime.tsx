@@ -1,7 +1,7 @@
 import { format, parseISO } from 'date-fns';
 
-import BarChart from '@/components/reports/BarChart';
-import type { BarDatum } from '@/components/reports/BarChart';
+import AreaTrend from '@/components/charts/AreaTrend';
+import type { TrendPoint } from '@/components/charts/AreaTrend';
 
 export interface DailyPoint {
     date: string;
@@ -45,7 +45,7 @@ function weekly(daily: DailyPoint[]): DailyPoint[] {
 export default function OccupancyOverTime({ daily, bucket }: Props) {
     const points = bucket === 'week' ? weekly(daily) : daily;
 
-    const data: BarDatum[] = points.map((point, index) => {
+    const data: TrendPoint[] = points.map((point, index) => {
         const start = parseISO(point.date);
         const title =
             bucket === 'week'
@@ -54,19 +54,26 @@ export default function OccupancyOverTime({ daily, bucket }: Props) {
 
         return {
             key: point.date,
-            label: format(start, bucket === 'week' ? 'd MMM' : 'EEEEE'),
+            axisLabel: format(start, points.length > 14 || bucket === 'week' ? 'd MMM' : 'EEEEE'),
             title,
-            detail: `${point.seatDays} seat-days of ${point.total} · ${point.occupancy}%`,
+            detail: `${point.seatDays} seat-days of ${point.total}`,
             value: point.occupancy,
         };
     });
 
     const average = points.length ? round1(points.reduce((sum, point) => sum + point.occupancy, 0) / points.length) : 0;
+    const peak = points.reduce<DailyPoint | null>(
+        (best, point) => (best === null || point.occupancy > best.occupancy ? point : best),
+        null,
+    );
 
     return (
-        <BarChart
-            data={data}
-            summary={`Occupancy for ${points.length} ${bucket === 'week' ? 'weeks' : 'days'}: average ${average}%.`}
+        <AreaTrend
+            points={data}
+            highlightKey={peak && peak.occupancy > 0 ? peak.date : undefined}
+            axisLabelWidth={points.length > 14 || bucket === 'week' ? 34 : 18}
+            height={200}
+            summary={`Occupancy for ${points.length} ${bucket === 'week' ? 'weeks' : 'days'}: average ${average}%, peak ${peak?.occupancy ?? 0}%.`}
         />
     );
 }

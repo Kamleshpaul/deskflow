@@ -16,6 +16,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
 import FloorBooker, { type FloorMapData } from '@/components/floor/FloorBooker';
+import MeterList from '@/components/charts/MeterList';
+import Sparkline from '@/components/charts/Sparkline';
+import StatTile from '@/components/charts/StatTile';
 import OccupancyChart from '@/components/dashboard/OccupancyChart';
 import type { OccupancyDay } from '@/components/dashboard/OccupancyChart';
 import FavoritesTodayCard from '@/components/favorites/FavoritesTodayCard';
@@ -119,6 +122,13 @@ function seatDays(value: number): string {
 
 const MAP_RELOAD = ['floorMap'];
 
+/** "+4", "−2.5" or "0", for a change against last week. */
+function signed(value: number): string {
+    const rounded = Math.round(value * 10) / 10;
+    if (rounded === 0) return '0';
+    return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded)}`;
+}
+
 export default function Dashboard({
     location,
     floorMap,
@@ -134,6 +144,12 @@ export default function Dashboard({
     const companyId = currentCompany?.id ?? 0;
     // Admins run the office; only members book, so admins get the overview without the booking parts.
     const isAdmin = currentCompany?.role === 'admin';
+
+    // The history runs from the same weekday last week to six days ahead.
+    const todayIndex = occupancy.findIndex((day) => day.isToday);
+    const lastWeek = todayIndex >= 7 ? occupancy[todayIndex - 7] : null;
+    const pastWeek = todayIndex >= 0 ? occupancy.slice(Math.max(0, todayIndex - 7), todayIndex + 1) : [];
+    const weekAhead = todayIndex >= 0 ? occupancy.slice(todayIndex) : [];
 
     const [today, setToday] = useState(todayProp);
     const [activity, setActivity] = useState(initialActivity);
@@ -333,74 +349,77 @@ export default function Dashboard({
                 )}
 
                 <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-3' : 'xl:grid-cols-4'}`}>
-                    <Card className="h-full">
-                        <CardContent className="flex h-full flex-col gap-3">
-                            <div className="flex items-center gap-2">
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                    <CheckCircle2 className="size-4" />
-                                </span>
-                                <CardDescription>Booked today</CardDescription>
+                    <StatTile
+                        label="Booked today"
+                        icon={CheckCircle2}
+                        value={seatDays(today.booked)}
+                        hint={`of ${today.activeSeats} active seats`}
+                        delta={
+                            lastWeek && {
+                                value: today.booked - lastWeek.booked,
+                                text: signed(today.booked - lastWeek.booked),
+                                against: `vs last ${format(parseISO(lastWeek.date), 'EEE')}`,
+                            }
+                        }
+                    >
+                        <Sparkline values={pastWeek.map((day) => day.booked)} />
+                    </StatTile>
+                    <StatTile
+                        label="Occupancy"
+                        icon={TrendingUp}
+                        value={`${today.occupancy}%`}
+                        hint="of active seats booked today"
+                        delta={
+                            lastWeek && {
+                                value: today.occupancy - lastWeek.occupancy,
+                                text: `${signed(today.occupancy - lastWeek.occupancy)} pts`,
+                                against: `vs last ${format(parseISO(lastWeek.date), 'EEE')}`,
+                            }
+                        }
+                    >
+                        <div
+                            className="h-2 overflow-hidden rounded-full bg-primary/12"
+                            role="meter"
+                            aria-valuenow={today.occupancy}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label="Today's occupancy"
+                        >
+                            <div
+                                className="h-full rounded-full bg-primary transition-[width] duration-500"
+                                style={{ width: `${Math.min(today.occupancy, 100)}%` }}
+                            />
+                        </div>
+                    </StatTile>
+                    <StatTile
+                        label="Seats free"
+                        icon={Armchair}
+                        value={seatDays(Math.max(today.activeSeats - today.booked, 0))}
+                        hint="still available today"
+                    >
+                        {weekAhead.length > 1 && (
+                            <div className="flex flex-col gap-1">
+                                <Sparkline
+                                    values={weekAhead.map((day) => Math.max(day.total - day.booked, 0))}
+                                    markIndex={0}
+                                    max={today.activeSeats}
+                                />
+                                <p className="text-[11px] text-muted-foreground">Free seats over the next week</p>
                             </div>
-                            <div className="mt-auto">
-                                <p className="text-3xl font-semibold tabular-nums">{seatDays(today.booked)}</p>
-                                <p className="text-xs text-muted-foreground">of {today.activeSeats} active seats</p>
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card className="h-full">
-                        <CardContent className="flex h-full flex-col gap-3">
-                            <div className="flex items-center gap-2">
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-info/10 text-info">
-                                    <TrendingUp className="size-4" />
-                                </span>
-                                <CardDescription>Occupancy</CardDescription>
-                            </div>
-                            <div className="mt-auto flex flex-col gap-2">
-                                <p className="text-3xl font-semibold tabular-nums">{today.occupancy}%</p>
-                                <div
-                                    className="h-2 overflow-hidden rounded-full bg-muted"
-                                    role="progressbar"
-                                    aria-valuenow={today.occupancy}
-                                    aria-valuemin={0}
-                                    aria-valuemax={100}
-                                    aria-label="Today's occupancy"
-                                >
-                                    <div
-                                        className="h-full rounded-full bg-primary transition-all duration-500"
-                                        style={{ width: `${Math.min(today.occupancy, 100)}%` }}
-                                    />
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card className="h-full">
-                        <CardContent className="flex h-full flex-col gap-3">
-                            <div className="flex items-center gap-2">
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
-                                    <Armchair className="size-4" />
-                                </span>
-                                <CardDescription>Seats free</CardDescription>
-                            </div>
-                            <div className="mt-auto">
-                                <p className="text-3xl font-semibold tabular-nums">
-                                    {seatDays(Math.max(today.activeSeats - today.booked, 0))}
-                                </p>
-                                <p className="text-xs text-muted-foreground">still available today</p>
-                            </div>
-                        </CardContent>
-                    </Card>
+                        )}
+                    </StatTile>
                     {!isAdmin && (
                         <Card className="h-full">
                             <CardContent className="flex h-full flex-col gap-3">
-                                <div className="flex items-center gap-2">
-                                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-seat-mine/15 text-seat-mine">
-                                        <CalendarDays className="size-4" />
-                                    </span>
-                                    <CardDescription>My seat today</CardDescription>
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-sm text-muted-foreground">My seat today</p>
+                                    <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
                                 </div>
                                 {today.myBooking ? (
                                     <div className="mt-auto flex flex-col items-start gap-1">
-                                        <p className="text-2xl font-semibold">{today.myBooking.seatLabel}</p>
+                                        <p className="text-3xl font-semibold tracking-tight">
+                                            {today.myBooking.seatLabel}
+                                        </p>
                                         <p className="text-xs text-muted-foreground">
                                             {SLOT_LABELS[today.myBooking.slot]} · {today.myBooking.floorName}
                                         </p>
@@ -448,7 +467,9 @@ export default function Dashboard({
                             <CardTitle className="flex items-center gap-2">
                                 <TrendingUp className="size-4" /> Occupancy around today
                             </CardTitle>
-                            <CardDescription>Booked seats out of all active seats, 14 days.</CardDescription>
+                            <CardDescription>
+                                Last week and the week ahead. Days ahead show the bookings made so far.
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             <OccupancyChart days={occupancy} />
@@ -462,31 +483,21 @@ export default function Dashboard({
                             </CardTitle>
                             <CardDescription>Today, per floor.</CardDescription>
                         </CardHeader>
-                        <CardContent className="flex flex-col gap-3">
-                            {floors.length === 0 && (
+                        <CardContent>
+                            {floors.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">No floors have been set up yet.</p>
+                            ) : (
+                                <MeterList
+                                    label="Occupancy by floor today"
+                                    rows={floors.map((floor) => ({
+                                        key: floor.id,
+                                        name: floor.name,
+                                        sub: floor.buildingName,
+                                        value: floor.occupancy,
+                                        figure: `${seatDays(floor.booked)}/${floor.total} · ${floor.occupancy}%`,
+                                    }))}
+                                />
                             )}
-                            {floors.map((floor) => (
-                                <div key={floor.id} className="flex flex-col gap-1">
-                                    <div className="flex items-baseline justify-between gap-2 text-sm">
-                                        <span className="truncate font-medium">
-                                            {floor.name}
-                                            <span className="ml-1 font-normal text-muted-foreground">
-                                                · {floor.buildingName}
-                                            </span>
-                                        </span>
-                                        <span className="shrink-0 text-xs text-muted-foreground">
-                                            {seatDays(floor.booked)}/{floor.total} · {floor.occupancy}%
-                                        </span>
-                                    </div>
-                                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className="h-full rounded-full bg-primary transition-all duration-500"
-                                            style={{ width: `${Math.min(floor.occupancy, 100)}%` }}
-                                        />
-                                    </div>
-                                </div>
-                            ))}
                         </CardContent>
                     </Card>
                 </div>

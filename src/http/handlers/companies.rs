@@ -211,8 +211,9 @@ async fn occupancy_history(
     active_seats: u64,
     today: Date,
 ) -> laravel::Result<Vec<serde_json::Value>> {
-    let start = today.minus(6.days());
-    let end = today.plus(7.days());
+    // A week back (so the first day is the same weekday last week) and six days ahead.
+    let start = today.minus(7.days());
+    let end = today.plus(6.days());
 
     let bookings = Booking::query()
         .filter(

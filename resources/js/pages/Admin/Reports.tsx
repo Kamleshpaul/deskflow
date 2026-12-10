@@ -21,6 +21,8 @@ import WeekdayPattern from '@/components/reports/WeekdayPattern';
 import type { WeekdayPoint } from '@/components/reports/WeekdayPattern';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import Sparkline from '@/components/charts/Sparkline';
+import StatTile from '@/components/charts/StatTile';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -233,42 +235,36 @@ export default function Reports({ today, filters, options, report }: Props) {
             value: `${summary.averageOccupancy}%`,
             hint: `${summary.seatDays} seat-days over ${summary.activeSeats} seats × ${summary.includedDays} days`,
             icon: TrendingUp,
-            tone: 'bg-primary/10 text-primary',
         },
         {
             label: 'Peak day',
             value: summary.peak ? `${summary.peak.occupancy}%` : '–',
             hint: summary.peak ? format(parseISO(summary.peak.date), 'EEE d MMM yyyy') : 'No days in range',
             icon: CalendarRange,
-            tone: 'bg-info/10 text-info',
         },
         {
             label: 'Seat-days booked',
             value: number(summary.seatDays),
             hint: `${number(summary.bookings)} bookings`,
             icon: Armchair,
-            tone: 'bg-success/10 text-success',
         },
         {
             label: 'Unique people',
             value: number(summary.uniquePeople),
             hint: 'Distinct bookers in range',
             icon: Users,
-            tone: 'bg-seat-mine/15 text-seat-mine',
         },
         {
             label: 'Cancellation rate',
             value: `${summary.cancellationRate}%`,
             hint: `${number(summary.cancellations)} cancelled`,
             icon: XCircle,
-            tone: 'bg-destructive/10 text-destructive',
         },
         {
             label: 'Avg bookings / person',
             value: summary.averageBookingsPerPerson,
             hint: `${number(summary.bookings)} booked by ${number(summary.uniquePeople)}`,
             icon: UserRound,
-            tone: 'bg-warning/15 text-warning-foreground dark:text-warning',
         },
     ];
 
@@ -419,22 +415,24 @@ export default function Reports({ today, filters, options, report }: Props) {
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {tiles.map((tile) => (
-                        <Card key={tile.label} className="h-full">
-                            <CardContent className="flex h-full flex-col gap-3">
-                                <div className="flex items-center gap-2">
-                                    <span
-                                        className={`flex size-8 shrink-0 items-center justify-center rounded-full ${tile.tone}`}
-                                    >
-                                        <tile.icon className="size-4" />
-                                    </span>
-                                    <CardDescription>{tile.label}</CardDescription>
-                                </div>
-                                <div className="mt-auto">
-                                    <p className="text-3xl font-semibold tabular-nums">{tile.value}</p>
-                                    <p className="text-xs text-muted-foreground">{tile.hint}</p>
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <StatTile
+                            key={tile.label}
+                            label={tile.label}
+                            icon={tile.icon}
+                            value={tile.value}
+                            hint={tile.hint}
+                        >
+                            {tile.label === 'Average occupancy' && report.daily.length > 1 && (
+                                <Sparkline
+                                    values={report.daily.map((day) => day.occupancy)}
+                                    markIndex={
+                                        summary.peak
+                                            ? report.daily.findIndex((day) => day.date === summary.peak?.date)
+                                            : undefined
+                                    }
+                                />
+                            )}
+                        </StatTile>
                     ))}
                 </div>
 
@@ -519,7 +517,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                                         {floor.occupancy}%
                                                     </span>
                                                     <div
-                                                        className="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
+                                                        className="h-2 w-24 overflow-hidden rounded-full bg-primary/12"
                                                         aria-hidden
                                                     >
                                                         <div
