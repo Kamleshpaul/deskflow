@@ -120,8 +120,13 @@ export default function AppLayout({ children }: Props) {
     const mainNav = currentCompany
         ? [
               { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-              { title: 'Book a seat', href: '/book', icon: CalendarPlus },
-              { title: 'My bookings', href: '/my-bookings', icon: BookmarkCheck },
+              // Admins run the office; booking is for members.
+              ...(isAdmin
+                  ? []
+                  : [
+                        { title: 'Book a seat', href: '/book', icon: CalendarPlus },
+                        { title: 'My bookings', href: '/my-bookings', icon: BookmarkCheck },
+                    ]),
           ]
         : [{ title: 'Get started', href: '/onboarding', icon: Building }];
 

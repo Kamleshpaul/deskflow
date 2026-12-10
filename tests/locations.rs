@@ -148,3 +148,20 @@ async fn the_dashboard_ignores_a_floor_outside_your_location(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn admins_get_the_overview_without_a_booking_map(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+
+    app.get("/dashboard")
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Dashboard")
+        .equals("floorMap", serde_json::Value::Null)
+        .has_count("mapFloors", 1)
+        .equals("location.name", "Berlin");
+
+    Ok(())
+}

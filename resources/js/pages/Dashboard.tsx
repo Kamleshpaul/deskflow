@@ -132,6 +132,8 @@ export default function Dashboard({
 }: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
+    // Admins run the office; only members book, so admins get the overview without the booking parts.
+    const isAdmin = currentCompany?.role === 'admin';
 
     const [today, setToday] = useState(todayProp);
     const [activity, setActivity] = useState(initialActivity);
@@ -234,91 +236,103 @@ export default function Dashboard({
                     }
                 />
 
-                <Card id="book">
-                    <CardContent className="flex flex-col gap-4">
-                        {floorMap ? (
-                            <FloorBooker
-                                map={floorMap}
-                                reloadOnly={MAP_RELOAD}
-                                onNavigate={(params) =>
-                                    router.get(
-                                        '/dashboard',
-                                        { ...params, floor: floorMap.floor.id },
-                                        { preserveState: true, preserveScroll: true, only: MAP_RELOAD },
-                                    )
-                                }
-                                title={
-                                    <div className="flex min-w-0 flex-col gap-2">
-                                        <h2 className="text-lg font-medium">
-                                            Book a seat for {format(parseISO(floorMap.date), 'EEEE d MMMM')}
-                                        </h2>
-                                        {mapFloors.length > 1 ? (
-                                            <div
-                                                className="flex flex-wrap items-center gap-1"
-                                                role="group"
-                                                aria-label="Floor"
-                                            >
-                                                {mapFloors.map((floor) => (
-                                                    <Button
-                                                        key={floor.id}
-                                                        size="sm"
-                                                        variant={
-                                                            floor.id === floorMap.floor.id ? 'default' : 'secondary'
-                                                        }
-                                                        aria-pressed={floor.id === floorMap.floor.id}
-                                                        onClick={() =>
-                                                            router.get(
-                                                                '/dashboard',
-                                                                {
-                                                                    date: floorMap.date,
-                                                                    slot: floorMap.slot,
-                                                                    floor: floor.id,
-                                                                },
-                                                                {
-                                                                    preserveState: true,
-                                                                    preserveScroll: true,
-                                                                    only: MAP_RELOAD,
-                                                                },
-                                                            )
-                                                        }
-                                                    >
-                                                        {floor.name}
-                                                        <span className="font-normal opacity-70">
-                                                            · {floor.buildingName}
-                                                        </span>
-                                                    </Button>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <p className="text-sm text-muted-foreground">
-                                                {floorMap.floor.name} · {floorMap.building.name}
-                                            </p>
-                                        )}
-                                    </div>
-                                }
-                            />
-                        ) : (
-                            <div className="flex flex-col items-start gap-2 py-6">
+                {isAdmin ? (
+                    mapFloors.length === 0 && (
+                        <Card>
+                            <CardContent className="flex flex-col items-start gap-2 py-6">
                                 <h2 className="text-lg font-medium">No floors here yet</h2>
                                 <p className="text-sm text-muted-foreground">
                                     {location
                                         ? `${location.name} has no floors with seats yet.`
                                         : 'Your company has no locations yet.'}{' '}
-                                    {currentCompany?.role === 'admin'
-                                        ? 'Add a building and a floor to start taking bookings.'
-                                        : 'Ask an admin to add one, or pick another location at the top.'}
+                                    Add a building and a floor so members can start booking.
                                 </p>
-                                {currentCompany?.role === 'admin' && (
-                                    <Button asChild size="sm">
-                                        <Link href="/admin/locations">Set up locations</Link>
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
+                                <Button asChild size="sm">
+                                    <Link href="/admin/locations">Set up locations</Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    )
+                ) : (
+                    <Card id="book">
+                        <CardContent className="flex flex-col gap-4">
+                            {floorMap ? (
+                                <FloorBooker
+                                    map={floorMap}
+                                    reloadOnly={MAP_RELOAD}
+                                    onNavigate={(params) =>
+                                        router.get(
+                                            '/dashboard',
+                                            { ...params, floor: floorMap.floor.id },
+                                            { preserveState: true, preserveScroll: true, only: MAP_RELOAD },
+                                        )
+                                    }
+                                    title={
+                                        <div className="flex min-w-0 flex-col gap-2">
+                                            <h2 className="text-lg font-medium">
+                                                Book a seat for {format(parseISO(floorMap.date), 'EEEE d MMMM')}
+                                            </h2>
+                                            {mapFloors.length > 1 ? (
+                                                <div
+                                                    className="flex flex-wrap items-center gap-1"
+                                                    role="group"
+                                                    aria-label="Floor"
+                                                >
+                                                    {mapFloors.map((floor) => (
+                                                        <Button
+                                                            key={floor.id}
+                                                            size="sm"
+                                                            variant={
+                                                                floor.id === floorMap.floor.id ? 'default' : 'secondary'
+                                                            }
+                                                            aria-pressed={floor.id === floorMap.floor.id}
+                                                            onClick={() =>
+                                                                router.get(
+                                                                    '/dashboard',
+                                                                    {
+                                                                        date: floorMap.date,
+                                                                        slot: floorMap.slot,
+                                                                        floor: floor.id,
+                                                                    },
+                                                                    {
+                                                                        preserveState: true,
+                                                                        preserveScroll: true,
+                                                                        only: MAP_RELOAD,
+                                                                    },
+                                                                )
+                                                            }
+                                                        >
+                                                            {floor.name}
+                                                            <span className="font-normal opacity-70">
+                                                                · {floor.buildingName}
+                                                            </span>
+                                                        </Button>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p className="text-sm text-muted-foreground">
+                                                    {floorMap.floor.name} · {floorMap.building.name}
+                                                </p>
+                                            )}
+                                        </div>
+                                    }
+                                />
+                            ) : (
+                                <div className="flex flex-col items-start gap-2 py-6">
+                                    <h2 className="text-lg font-medium">No floors here yet</h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {location
+                                            ? `${location.name} has no floors with seats yet.`
+                                            : 'Your company has no locations yet.'}{' '}
+                                        Ask an admin to add one, or pick another location at the top.
+                                    </p>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
 
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-3' : 'xl:grid-cols-4'}`}>
                     <Card className="h-full">
                         <CardContent className="flex h-full flex-col gap-3">
                             <div className="flex items-center gap-2">
@@ -375,54 +389,58 @@ export default function Dashboard({
                             </div>
                         </CardContent>
                     </Card>
-                    <Card className="h-full">
-                        <CardContent className="flex h-full flex-col gap-3">
-                            <div className="flex items-center gap-2">
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-seat-mine/15 text-seat-mine">
-                                    <CalendarDays className="size-4" />
-                                </span>
-                                <CardDescription>My seat today</CardDescription>
-                            </div>
-                            {today.myBooking ? (
-                                <div className="mt-auto flex flex-col items-start gap-1">
-                                    <p className="text-2xl font-semibold">{today.myBooking.seatLabel}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {SLOT_LABELS[today.myBooking.slot]} · {today.myBooking.floorName}
-                                    </p>
-                                    {today.myBooking.floorId !== null && (
-                                        <Button asChild variant="outline" size="sm" className="mt-1">
-                                            <Link
-                                                href={
-                                                    floorIds.has(today.myBooking.floorId)
-                                                        ? `/dashboard?date=${today.date}&floor=${today.myBooking.floorId}#book`
-                                                        : `/floors/${today.myBooking.floorId}?date=${today.date}`
-                                                }
-                                            >
-                                                View on map
-                                            </Link>
+                    {!isAdmin && (
+                        <Card className="h-full">
+                            <CardContent className="flex h-full flex-col gap-3">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-seat-mine/15 text-seat-mine">
+                                        <CalendarDays className="size-4" />
+                                    </span>
+                                    <CardDescription>My seat today</CardDescription>
+                                </div>
+                                {today.myBooking ? (
+                                    <div className="mt-auto flex flex-col items-start gap-1">
+                                        <p className="text-2xl font-semibold">{today.myBooking.seatLabel}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {SLOT_LABELS[today.myBooking.slot]} · {today.myBooking.floorName}
+                                        </p>
+                                        {today.myBooking.floorId !== null && (
+                                            <Button asChild variant="outline" size="sm" className="mt-1">
+                                                <Link
+                                                    href={
+                                                        floorIds.has(today.myBooking.floorId)
+                                                            ? `/dashboard?date=${today.date}&floor=${today.myBooking.floorId}#book`
+                                                            : `/floors/${today.myBooking.floorId}?date=${today.date}`
+                                                    }
+                                                >
+                                                    View on map
+                                                </Link>
+                                            </Button>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="mt-auto flex flex-col items-start gap-2">
+                                        <p className="text-sm font-medium">No seat booked yet</p>
+                                        <Button asChild size="sm">
+                                            <a href="#book">
+                                                <CalendarPlus /> Book a seat
+                                            </a>
                                         </Button>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="mt-auto flex flex-col items-start gap-2">
-                                    <p className="text-sm font-medium">No seat booked yet</p>
-                                    <Button asChild size="sm">
-                                        <a href="#book">
-                                            <CalendarPlus /> Book a seat
-                                        </a>
-                                    </Button>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    )}
                 </div>
 
-                <FavoritesTodayCard
-                    favorites={favoriteSeats}
-                    date={today.date}
-                    canBook={today.canBook}
-                    hasBooking={today.myBooking !== null}
-                />
+                {!isAdmin && (
+                    <FavoritesTodayCard
+                        favorites={favoriteSeats}
+                        date={today.date}
+                        canBook={today.canBook}
+                        hasBooking={today.myBooking !== null}
+                    />
+                )}
 
                 <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
                     <Card>
@@ -473,53 +491,55 @@ export default function Dashboard({
                     </Card>
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <CalendarDays className="size-4" /> My upcoming bookings
-                            </CardTitle>
-                            <CardDescription>Your next reservations.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-2">
-                            {upcoming.length === 0 && (
-                                <p className="text-sm text-muted-foreground">
-                                    Nothing booked yet.{' '}
-                                    <Link href="/book" className="underline">
-                                        Find a seat
-                                    </Link>
-                                    .
-                                </p>
-                            )}
-                            {upcoming.map((booking) => (
-                                <div
-                                    key={booking.id}
-                                    className="flex items-center justify-between gap-2 rounded-lg border p-3"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-medium">
-                                            {booking.seatLabel}
-                                            <span className="ml-1 font-normal text-muted-foreground">
-                                                · {booking.floorName}
-                                            </span>
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {shortDate(booking.date)} · {SLOT_LABELS[booking.slot]} ·{' '}
-                                            {booking.locationName}
-                                        </p>
+                <div className={`grid gap-4 ${isAdmin ? '' : 'lg:grid-cols-2'}`}>
+                    {!isAdmin && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <CalendarDays className="size-4" /> My upcoming bookings
+                                </CardTitle>
+                                <CardDescription>Your next reservations.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-2">
+                                {upcoming.length === 0 && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Nothing booked yet.{' '}
+                                        <Link href="/book" className="underline">
+                                            Find a seat
+                                        </Link>
+                                        .
+                                    </p>
+                                )}
+                                {upcoming.map((booking) => (
+                                    <div
+                                        key={booking.id}
+                                        className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-medium">
+                                                {booking.seatLabel}
+                                                <span className="ml-1 font-normal text-muted-foreground">
+                                                    · {booking.floorName}
+                                                </span>
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {shortDate(booking.date)} · {SLOT_LABELS[booking.slot]} ·{' '}
+                                                {booking.locationName}
+                                            </p>
+                                        </div>
+                                        <CancelBookingButton
+                                            bookingId={booking.id}
+                                            seatLabel={booking.seatLabel}
+                                            date={shortDate(booking.date)}
+                                        />
                                     </div>
-                                    <CancelBookingButton
-                                        bookingId={booking.id}
-                                        seatLabel={booking.seatLabel}
-                                        date={shortDate(booking.date)}
-                                    />
-                                </div>
-                            ))}
-                            <Button asChild variant="ghost" size="sm" className="self-start">
-                                <Link href="/my-bookings">All my bookings</Link>
-                            </Button>
-                        </CardContent>
-                    </Card>
+                                ))}
+                                <Button asChild variant="ghost" size="sm" className="self-start">
+                                    <Link href="/my-bookings">All my bookings</Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <Card>
                         <CardHeader>

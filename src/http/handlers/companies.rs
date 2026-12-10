@@ -39,7 +39,19 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let company_id = current.company.id;
     let today = current.today();
-    let office = CompanyOffice::load(company_id).await?;
+    // Independent reads run side by side.
+    let (office, todays_bookings, rules) = tokio::try_join!(
+        CompanyOffice::load(company_id),
+        Booking::query()
+            .filter(
+                Booking::company_id.eq(company_id)
+                    & Booking::date.eq(today)
+                    & Booking::status.eq(BookingStatus::Booked)
+            )
+            .order_by(Booking::id.desc())
+            .get(),
+        CompanySettings::rules_for(company_id),
+    )?;
 
     let location = office.current_location(&current.membership);
     let location_id = location.map(|location| location.id);
@@ -58,15 +70,6 @@ pub async fn show(
         .map(|(_, count)| count)
         .sum();
 
-    let todays_bookings: Vec<Booking> = Booking::query()
-        .filter(
-            Booking::company_id.eq(company_id) & Booking::date.eq(today) & Booking::status.eq(BookingStatus::Booked),
-        )
-        .order_by(Booking::id.desc())
-        .get()
-        .await?
-        .into_iter()
-        .collect();
     let todays_here: Vec<&Booking> = todays_bookings
         .iter()
         .filter(|booking| location_seat_ids.contains(&booking.seat_id))
@@ -100,12 +103,7 @@ pub async fn show(
             })
         });
 
-    let occupancy = occupancy_history(company_id, &location_seat_ids, active_seats, today).await?;
-    let upcoming = upcoming_bookings(&user, company_id, &office, today).await?;
-    let activity = recent_activity(company_id, &office, &location_seat_ids).await?;
-    let rules = CompanySettings::rules_for(company_id).await?;
     let can_book_today = Booking::validate_date(today, today, &rules).is_ok();
-    let favorites = favorite_seats::summaries(company_id, user.id, today, &office, &rules).await?;
 
     let floors: Vec<_> = location_floors
         .iter()
@@ -128,33 +126,48 @@ pub async fn show(
         })
         .collect();
 
-    // The booking map: the floor asked for, else the floor of your booking that day here,
-    // else the location's first floor.
-    let map_date = filters
-        .date
-        .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
-    let my_floor_that_day = Booking::query()
-        .filter(
-            Booking::company_id.eq(company_id)
-                & Booking::user_id.eq(user.id)
-                & Booking::date.eq(map_date)
-                & Booking::status.eq(BookingStatus::Booked),
-        )
-        .get()
-        .await?
-        .iter()
-        .filter_map(|booking| office.seat(booking.seat_id).map(|seat| seat.floor_id))
-        .find(|floor_id| location_floor_ids.contains(floor_id));
-    let map_floor = filters
-        .floor
-        .filter(|id| location_floor_ids.contains(id))
-        .or(my_floor_that_day)
-        .and_then(|id| location_floors.iter().find(|floor| floor.id == id).copied())
-        .or_else(|| location_floors.first().copied());
-    let floor_map = match map_floor {
-        Some(floor) => Some(floor_maps::floor_map(&current, &user, floor, Some(map_date), filters.slot).await?),
-        None => None,
+    // The booking map, for members only: admins run the office and don't book. It opens on the
+    // floor asked for, else the floor of your booking that day here, else the location's first floor.
+    let floor_map = async {
+        if current.is_admin() {
+            return Ok(None);
+        }
+
+        let map_date = filters
+            .date
+            .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+        let my_floor_that_day = Booking::query()
+            .filter(
+                Booking::company_id.eq(company_id)
+                    & Booking::user_id.eq(user.id)
+                    & Booking::date.eq(map_date)
+                    & Booking::status.eq(BookingStatus::Booked),
+            )
+            .get()
+            .await?
+            .iter()
+            .filter_map(|booking| office.seat(booking.seat_id).map(|seat| seat.floor_id))
+            .find(|floor_id| location_floor_ids.contains(floor_id));
+        let map_floor = filters
+            .floor
+            .filter(|id| location_floor_ids.contains(id))
+            .or(my_floor_that_day)
+            .and_then(|id| location_floors.iter().find(|floor| floor.id == id).copied())
+            .or_else(|| location_floors.first().copied());
+        match map_floor {
+            Some(floor) => Ok(Some(
+                floor_maps::floor_map(&current, &user, floor, Some(map_date), filters.slot).await?,
+            )),
+            None => Ok::<_, laravel::Error>(None),
+        }
     };
+    let (occupancy, upcoming, activity, favorites, floor_map) = tokio::try_join!(
+        occupancy_history(company_id, &location_seat_ids, active_seats, today),
+        upcoming_bookings(&user, company_id, &office, today),
+        recent_activity(company_id, &office, &location_seat_ids),
+        favorite_seats::summaries(company_id, user.id, today, &office, &rules),
+        floor_map,
+    )?;
     let map_floors: Vec<_> = location_floors
         .iter()
         .map(|floor| {
