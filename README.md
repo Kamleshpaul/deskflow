@@ -723,12 +723,6 @@ the Redis queue driver (the `redis` feature is already enabled).
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
    GitHub Releases. A manual `workflow_dispatch` run builds the same artifacts without publishing.
 
-### Project website
-
-`site/` is the static project website (plain HTML and CSS, no build step). Preview it with
-`python3 -m http.server -d site 5300`. It is not deployed automatically; host the folder anywhere
-that serves static files.
-
 ## Roadmap
 
 - [x] Scaffold, SQLite, shadcn/ui, email + password auth
