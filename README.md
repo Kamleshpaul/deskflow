@@ -164,7 +164,7 @@ the phase checklist.
       <sub><b>Dashboard</b> — today's occupancy, your seat, upcoming bookings and live activity.</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="The same dashboard in dark mode" /></a>
+      <a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Admin dashboard in dark mode with occupancy charts" /></a>
       <br />
       <sub><b>Dashboard, dark mode</b> — light, dark or system, remembered per browser.</sub>
     </td>

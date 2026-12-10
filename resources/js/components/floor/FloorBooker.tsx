@@ -401,7 +401,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
             <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     {title}
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span
                             className={`inline-block size-2 rounded-full ${connectionClass}`}
                             title={`Realtime: ${connection}`}
@@ -416,7 +416,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                             >
                                 <ChevronLeft />
                             </Button>
-                            <span className="flex items-center gap-1.5 px-2 text-sm font-medium">
+                            <span className="flex items-center gap-1.5 px-2 text-sm font-medium whitespace-nowrap">
                                 <CalendarDays className="size-3.5" />
                                 {format(selectedDate, 'EEE d MMM')}
                             </span>
