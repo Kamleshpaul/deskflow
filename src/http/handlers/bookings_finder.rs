@@ -24,35 +24,35 @@ pub async fn index(
 ) -> laravel::Result<Page> {
     let company_id = current.company.id;
     let today = current.today();
-    let rules = CompanySettings::rules_for(company_id).await?;
+    let (rules, office) = tokio::try_join!(CompanySettings::rules_for(company_id), CompanyOffice::load(company_id))?;
     let date = filters
         .date
         .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
     let can_book = Booking::validate_date(date, today, &rules).is_ok();
 
-    let office = CompanyOffice::load(company_id).await?;
-
-    let bookings = Booking::query()
-        .filter(Booking::company_id.eq(company_id) & Booking::date.eq(date) & Booking::status.eq(BookingStatus::Booked))
-        .get()
-        .await?;
+    let (bookings, my_bookings, favorites) = tokio::try_join!(
+        Booking::query()
+            .filter(
+                Booking::company_id.eq(company_id) & Booking::date.eq(date) & Booking::status.eq(BookingStatus::Booked)
+            )
+            .get(),
+        Booking::query()
+            .filter(
+                Booking::company_id.eq(company_id)
+                    & Booking::user_id.eq(user.id)
+                    & Booking::date.eq(date)
+                    & Booking::status.eq(BookingStatus::Booked),
+            )
+            .order_by(Booking::slot)
+            .get(),
+        favorite_seats::summaries(company_id, user.id, date, &office, &rules),
+    )?;
 
     // Seat-days per seat: a half-day booking occupies half a seat, so two halves fill one.
     let mut booked_by_seat: HashMap<u64, f64> = HashMap::new();
     for booking in &bookings {
         *booked_by_seat.entry(booking.seat_id).or_insert(0.0) += booking.slot.weight();
     }
-
-    let my_bookings = Booking::query()
-        .filter(
-            Booking::company_id.eq(company_id)
-                & Booking::user_id.eq(user.id)
-                & Booking::date.eq(date)
-                & Booking::status.eq(BookingStatus::Booked),
-        )
-        .order_by(Booking::slot)
-        .get()
-        .await?;
 
     let my_bookings: Vec<_> = my_bookings
         .into_iter()
@@ -75,8 +75,6 @@ pub async fn index(
         })
         .collect();
     let my_booking = my_bookings.first().cloned();
-
-    let favorites = favorite_seats::summaries(company_id, user.id, date, &office, &rules).await?;
 
     // Only the location the member books in; the top bar's picker switches it.
     let current_location = office.current_location(&current.membership).map(|location| location.id);

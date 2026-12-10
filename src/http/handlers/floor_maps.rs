@@ -45,7 +45,26 @@ pub async fn floor_map(
 ) -> laravel::Result<Value> {
     let company_id = current.company.id;
     let today = current.today();
-    let rules = CompanySettings::rules_for(company_id).await?;
+    // Independent reads run side by side; only the bookings below wait on the date and seats.
+    let (rules, (building, location), plan_url, seats, favorite_seat_ids) = tokio::try_join!(
+        CompanySettings::rules_for(company_id),
+        async {
+            let building = Building::find_or_fail(floor.building_id).await?;
+            let location = Location::find_or_fail(building.location_id).await?;
+            Ok::<_, laravel::Error>((building, location))
+        },
+        async {
+            match &floor.plan_path {
+                Some(path) => Ok::<_, laravel::Error>(Some(storage::disk("public")?.url(path).await?)),
+                None => Ok(None),
+            }
+        },
+        Seat::query()
+            .filter(Seat::floor_id.eq(floor.id))
+            .order_by(Seat::label)
+            .get(),
+        FavoriteSeat::ids_for_user(user.id),
+    )?;
     let date = date.unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
     let slot = if rules.half_day_slots {
         slot.unwrap_or(BookingSlot::FullDay)
@@ -54,30 +73,18 @@ pub async fn floor_map(
     };
     let can_book = Booking::validate_date(date, today, &rules).is_ok();
 
-    let building = Building::find_or_fail(floor.building_id).await?;
-    let location = Location::find_or_fail(building.location_id).await?;
-
-    let plan_url = match &floor.plan_path {
-        Some(path) => Some(storage::disk("public")?.url(path).await?),
-        None => None,
-    };
-
-    let seats = Seat::query()
-        .filter(Seat::floor_id.eq(floor.id))
-        .order_by(Seat::label)
-        .get()
-        .await?;
-
-    let bookings = Booking::query()
-        .filter(
-            Booking::company_id.eq(company_id)
-                & Booking::date.eq(date)
-                & Booking::status.eq(BookingStatus::Booked)
-                & Booking::seat_id.is_in(seats.keys()),
-        )
-        .with(Booking::user)
-        .get()
-        .await?;
+    let (bookings, my_bookings) = tokio::try_join!(
+        Booking::query()
+            .filter(
+                Booking::company_id.eq(company_id)
+                    & Booking::date.eq(date)
+                    & Booking::status.eq(BookingStatus::Booked)
+                    & Booking::seat_id.is_in(seats.keys()),
+            )
+            .with(Booking::user)
+            .get(),
+        company_scope::MyBooking::all(company_id, user.id, date),
+    )?;
 
     // One seat may hold a morning and an afternoon booking, so group them per seat. The
     // top-level fields mirror the first entry to keep the existing map contract, and
@@ -112,10 +119,8 @@ pub async fn floor_map(
         );
     }
 
-    let my_bookings = company_scope::MyBooking::all(company_id, user.id, date).await?;
     let my_booking = my_bookings.first().map(|mine| mine.prop());
     let my_bookings: Vec<Value> = my_bookings.iter().map(|mine| mine.prop()).collect();
-    let favorite_seat_ids = FavoriteSeat::ids_for_user(user.id).await?;
 
     let seats: Vec<Value> = seats
         .iter()

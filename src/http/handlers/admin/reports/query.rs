@@ -299,9 +299,15 @@ impl Report {
         office: &CompanyOffice,
         people_limit: Option<u64>,
     ) -> laravel::Result<Report> {
-        let daily = daily(company_id, range, scope).await?;
-        let unique_people = unique_people(company_id, range, scope).await?;
-        let cancellations = cancellations(company_id, range, scope).await?;
+        // Each section is its own query, so they all run at once.
+        let (daily, unique_people, cancellations, floors, seats, people) = tokio::try_join!(
+            daily(company_id, range, scope),
+            unique_people(company_id, range, scope),
+            cancellations(company_id, range, scope),
+            floors(company_id, range, scope, office),
+            seats(company_id, range, scope, office),
+            people(company_id, range, scope, people_limit),
+        )?;
 
         let bookings: u64 = daily.iter().map(|day| day.bookings).sum();
         let seat_days: f64 = daily.iter().map(|day| day.seat_days).sum();
@@ -338,9 +344,9 @@ impl Report {
         Ok(Report {
             summary,
             weekday_pattern: weekday_pattern(&daily, range, scope),
-            floors: floors(company_id, range, scope, office).await?,
-            seats: seats(company_id, range, scope, office).await?,
-            people: people(company_id, range, scope, people_limit).await?,
+            floors,
+            seats,
+            people,
             daily,
         })
     }

@@ -43,8 +43,6 @@ pub async fn index(
 ) -> laravel::Result<Page> {
     let tab = Tab::from_query(filters.tab.as_deref());
     let today = current.today();
-    let office = CompanyOffice::load(current.company.id).await?;
-
     let query = Booking::query()
         .filter(Booking::company_id.eq(current.company.id) & Booking::user_id.eq(user.id))
         .with(Booking::series);
@@ -64,7 +62,8 @@ pub async fn index(
         tab: Some(tab.as_str().to_owned()),
     };
 
-    let bookings = query.paginate(10).await?.appends(&filters).map(|booking| {
+    let (office, page) = tokio::try_join!(CompanyOffice::load(current.company.id), query.paginate(10))?;
+    let bookings = page.appends(&filters).map(|booking| {
         let seat = office.seat(booking.seat_id);
 
         json!({
