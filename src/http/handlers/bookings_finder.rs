@@ -78,9 +78,12 @@ pub async fn index(
 
     let favorites = favorite_seats::summaries(company_id, user.id, date, &office, &rules).await?;
 
+    // Only the location the member books in; the top bar's picker switches it.
+    let current_location = office.current_location(&current.membership).map(|location| location.id);
     let locations: Vec<_> = office
         .locations
         .iter()
+        .filter(|location| Some(location.id) == current_location)
         .map(|location| {
             let buildings: Vec<_> = office
                 .buildings

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use laravel::auth::Authenticated;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::model::ModelList;
 use laravel::prelude::*;
 use laravel::storage;
@@ -29,14 +29,26 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     company_scope::ensure_floor(&current, &floor).await?;
 
+    let map = floor_map(&current, &user, &floor, filters.date, filters.slot).await?;
+
+    Ok(inertia::render("Floors/Show", map))
+}
+
+/// Everything the booking map needs for one floor on one day and slot. The floor page renders
+/// it as its props, and the dashboard embeds it as `floorMap` so people book without leaving it.
+pub async fn floor_map(
+    current: &CurrentCompany,
+    user: &User,
+    floor: &Floor,
+    date: Option<Date>,
+    slot: Option<BookingSlot>,
+) -> laravel::Result<Value> {
     let company_id = current.company.id;
     let today = current.today();
     let rules = CompanySettings::rules_for(company_id).await?;
-    let date = filters
-        .date
-        .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+    let date = date.unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
     let slot = if rules.half_day_slots {
-        filters.slot.unwrap_or(BookingSlot::FullDay)
+        slot.unwrap_or(BookingSlot::FullDay)
     } else {
         BookingSlot::FullDay
     };
@@ -123,37 +135,34 @@ pub async fn show(
         })
         .collect();
 
-    Ok(inertia::render(
-        "Floors/Show",
-        props! {
-            location => json!({ "id": location.id, "name": location.name }),
-            building => json!({ "id": building.id, "name": building.name }),
-            floor => json!({
-                "id": floor.id,
-                "name": floor.name,
-                "level": floor.level,
-                "planUrl": plan_url,
-                "planWidth": floor.plan_width,
-                "planHeight": floor.plan_height,
-            }),
-            date,
-            slot,
-            today => today,
-            canBook => can_book,
-            rules => json!({
-                "maxDaysAhead": rules.max_days_ahead,
-                "allowedWeekdays": rules.allowed_weekdays,
-                "allowPast": rules.allow_past,
-                "halfDaySlots": rules.half_day_slots,
-            }),
-            prevDate => company_scope::day_before(date),
-            nextDate => company_scope::day_after(date),
-            currentUserId => user.id,
-            favoriteSeatIds => favorite_seat_ids,
-            seats,
-            bookings => by_seat,
-            myBooking => my_booking,
-            myBookings => my_bookings,
+    Ok(json!({
+        "location": { "id": location.id, "name": location.name },
+        "building": { "id": building.id, "name": building.name },
+        "floor": {
+            "id": floor.id,
+            "name": floor.name,
+            "level": floor.level,
+            "planUrl": plan_url,
+            "planWidth": floor.plan_width,
+            "planHeight": floor.plan_height,
         },
-    ))
+        "date": date,
+        "slot": slot,
+        "today": today,
+        "canBook": can_book,
+        "rules": {
+            "maxDaysAhead": rules.max_days_ahead,
+            "allowedWeekdays": rules.allowed_weekdays,
+            "allowPast": rules.allow_past,
+            "halfDaySlots": rules.half_day_slots,
+        },
+        "prevDate": company_scope::day_before(date),
+        "nextDate": company_scope::day_after(date),
+        "currentUserId": user.id,
+        "favoriteSeatIds": favorite_seat_ids,
+        "seats": seats,
+        "bookings": by_seat,
+        "myBooking": my_booking,
+        "myBookings": my_bookings,
+    }))
 }

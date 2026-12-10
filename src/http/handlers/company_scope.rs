@@ -4,7 +4,7 @@ use laravel::model::ModelList;
 use laravel::time::{Dates, ToSpan, civil::Date};
 
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingRules, BookingStatus, Building, Floor, Location, Seat};
+use crate::models::{Booking, BookingRules, BookingStatus, Building, Floor, Location, Membership, Seat};
 
 /// The signed-in user's booking for one day, wherever it is in the company.
 pub struct MyBooking {
@@ -138,6 +138,38 @@ impl CompanyOffice {
         }
 
         counts
+    }
+
+    /// The location a member books in: the one they picked, or the company's first location
+    /// (by name) when they never picked one or it was deleted.
+    pub fn current_location(&self, membership: &Membership) -> Option<&Location> {
+        membership
+            .location_id
+            .and_then(|id| self.location(id))
+            .or_else(|| self.locations.first())
+    }
+
+    /// Floors of one location, ordered by building name and then level.
+    pub fn floors_in_location(&self, location_id: u64) -> Vec<&Floor> {
+        let ids = self.floor_ids_in_location(location_id);
+        let mut floors: Vec<&Floor> = self.floors.iter().filter(|floor| ids.contains(&floor.id)).collect();
+        floors.sort_by(|a, b| {
+            let building = |floor: &Floor| self.building(floor.building_id).map(|building| building.name.clone());
+            building(a).cmp(&building(b)).then(a.level.cmp(&b.level))
+        });
+
+        floors
+    }
+
+    /// Every seat (active or not) on the floors of one location.
+    pub fn seat_ids_in_location(&self, location_id: u64) -> Vec<u64> {
+        let floor_ids = self.floor_ids_in_location(location_id);
+
+        self.seats
+            .iter()
+            .filter(|seat| floor_ids.contains(&seat.floor_id))
+            .map(|seat| seat.id)
+            .collect()
     }
 
     pub fn floor_ids_in_location(&self, location_id: u64) -> Vec<u64> {

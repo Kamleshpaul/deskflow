@@ -12,6 +12,8 @@ pub struct Membership {
     pub user_id: u64,
     #[default]
     pub role: Role,
+    /// The location this member books in; see `CompanyOffice::current_location`.
+    pub location_id: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

@@ -6,6 +6,7 @@ pub mod bookings_finder;
 pub mod companies;
 pub mod company_memberships;
 mod company_scope;
+pub mod current_location;
 pub mod favorite_seats;
 pub mod floor_maps;
 pub mod my_bookings;

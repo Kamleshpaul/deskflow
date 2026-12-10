@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
+import FloorBooker, { type FloorMapData } from '@/components/floor/FloorBooker';
 import OccupancyChart from '@/components/dashboard/OccupancyChart';
 import type { OccupancyDay } from '@/components/dashboard/OccupancyChart';
 import FavoritesTodayCard from '@/components/favorites/FavoritesTodayCard';
@@ -80,7 +81,16 @@ interface ActivityItem {
     at: string;
 }
 
+interface MapFloor {
+    id: number;
+    name: string;
+    buildingName: string;
+}
+
 interface Props {
+    location: { id: number; name: string } | null;
+    floorMap: FloorMapData | null;
+    mapFloors: MapFloor[];
     today: TodayStats;
     occupancy: OccupancyDay[];
     upcoming: UpcomingBooking[];
@@ -107,7 +117,12 @@ function seatDays(value: number): string {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
+const MAP_RELOAD = ['floorMap'];
+
 export default function Dashboard({
+    location,
+    floorMap,
+    mapFloors,
     today: todayProp,
     occupancy,
     upcoming,
@@ -165,20 +180,14 @@ export default function Dashboard({
         );
     }, []);
 
+    // The numbers and the feed cover your location only, so changes on other floors are skipped.
+    const floorIds = new Set(mapFloors.map((floor) => floor.id));
+
     useCompanyChannel(companyId, {
-        DashboardStatsUpdated: (event) => {
-            setToday((current) =>
-                event.date === current.date
-                    ? {
-                          ...current,
-                          booked: event.booked,
-                          activeSeats: event.total_active_seats,
-                          occupancy: event.occupancy,
-                      }
-                    : current,
-            );
-        },
         BookingCreated: (event) => {
+            if (!floorIds.has(event.floor_id)) {
+                return;
+            }
             pushActivity({
                 type: 'created',
                 userName: event.user_name,
@@ -189,6 +198,9 @@ export default function Dashboard({
             scheduleReload();
         },
         BookingCancelled: (event) => {
+            if (!floorIds.has(event.floor_id)) {
+                return;
+            }
             pushActivity({
                 type: 'cancelled',
                 userName: event.user_name,
@@ -213,21 +225,98 @@ export default function Dashboard({
             <div className="flex flex-col gap-6">
                 <PageHeader
                     title="Dashboard"
-                    description={`Live overview for ${format(parseISO(today.date), 'EEEE d MMMM')}`}
+                    description={`${location ? `${location.name} · ` : ''}${format(parseISO(today.date), 'EEEE d MMMM')}`}
                     actions={
-                        <>
-                            <Badge variant="outline" className="gap-1.5 font-normal capitalize">
-                                <span className={`inline-block size-2 rounded-full ${connectionClass}`} />
-                                {connection}
-                            </Badge>
-                            <Button asChild>
-                                <Link href="/book">
-                                    <CalendarPlus /> Book a seat
-                                </Link>
-                            </Button>
-                        </>
+                        <Badge variant="outline" className="gap-1.5 font-normal capitalize">
+                            <span className={`inline-block size-2 rounded-full ${connectionClass}`} />
+                            {connection}
+                        </Badge>
                     }
                 />
+
+                <Card id="book">
+                    <CardContent className="flex flex-col gap-4">
+                        {floorMap ? (
+                            <FloorBooker
+                                map={floorMap}
+                                reloadOnly={MAP_RELOAD}
+                                onNavigate={(params) =>
+                                    router.get(
+                                        '/dashboard',
+                                        { ...params, floor: floorMap.floor.id },
+                                        { preserveState: true, preserveScroll: true, only: MAP_RELOAD },
+                                    )
+                                }
+                                title={
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        <h2 className="text-lg font-medium">
+                                            Book a seat for {format(parseISO(floorMap.date), 'EEEE d MMMM')}
+                                        </h2>
+                                        {mapFloors.length > 1 ? (
+                                            <div
+                                                className="flex flex-wrap items-center gap-1"
+                                                role="group"
+                                                aria-label="Floor"
+                                            >
+                                                {mapFloors.map((floor) => (
+                                                    <Button
+                                                        key={floor.id}
+                                                        size="sm"
+                                                        variant={
+                                                            floor.id === floorMap.floor.id ? 'default' : 'secondary'
+                                                        }
+                                                        aria-pressed={floor.id === floorMap.floor.id}
+                                                        onClick={() =>
+                                                            router.get(
+                                                                '/dashboard',
+                                                                {
+                                                                    date: floorMap.date,
+                                                                    slot: floorMap.slot,
+                                                                    floor: floor.id,
+                                                                },
+                                                                {
+                                                                    preserveState: true,
+                                                                    preserveScroll: true,
+                                                                    only: MAP_RELOAD,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {floor.name}
+                                                        <span className="font-normal opacity-70">
+                                                            · {floor.buildingName}
+                                                        </span>
+                                                    </Button>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">
+                                                {floorMap.floor.name} · {floorMap.building.name}
+                                            </p>
+                                        )}
+                                    </div>
+                                }
+                            />
+                        ) : (
+                            <div className="flex flex-col items-start gap-2 py-6">
+                                <h2 className="text-lg font-medium">No floors here yet</h2>
+                                <p className="text-sm text-muted-foreground">
+                                    {location
+                                        ? `${location.name} has no floors with seats yet.`
+                                        : 'Your company has no locations yet.'}{' '}
+                                    {currentCompany?.role === 'admin'
+                                        ? 'Add a building and a floor to start taking bookings.'
+                                        : 'Ask an admin to add one, or pick another location at the top.'}
+                                </p>
+                                {currentCompany?.role === 'admin' && (
+                                    <Button asChild size="sm">
+                                        <Link href="/admin/locations">Set up locations</Link>
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <Card className="h-full">
@@ -302,7 +391,13 @@ export default function Dashboard({
                                     </p>
                                     {today.myBooking.floorId !== null && (
                                         <Button asChild variant="outline" size="sm" className="mt-1">
-                                            <Link href={`/floors/${today.myBooking.floorId}?date=${today.date}`}>
+                                            <Link
+                                                href={
+                                                    floorIds.has(today.myBooking.floorId)
+                                                        ? `/dashboard?date=${today.date}&floor=${today.myBooking.floorId}#book`
+                                                        : `/floors/${today.myBooking.floorId}?date=${today.date}`
+                                                }
+                                            >
                                                 View on map
                                             </Link>
                                         </Button>
@@ -312,9 +407,9 @@ export default function Dashboard({
                                 <div className="mt-auto flex flex-col items-start gap-2">
                                     <p className="text-sm font-medium">No seat booked yet</p>
                                     <Button asChild size="sm">
-                                        <Link href="/book">
+                                        <a href="#book">
                                             <CalendarPlus /> Book a seat
-                                        </Link>
+                                        </a>
                                     </Button>
                                 </div>
                             )}

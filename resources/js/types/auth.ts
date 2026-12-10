@@ -23,5 +23,9 @@ export interface SharedProps {
         user: AuthUser | null;
     };
     currentCompany: CompanySummary | null;
+    /** Every location of the member's company, for the top bar's picker. Empty outside a company. */
+    locations: Array<{ id: number; name: string }>;
+    /** The location the member books in (their pick, else the first one). */
+    currentLocationId: number | null;
     reverb: ReverbConfig;
 }

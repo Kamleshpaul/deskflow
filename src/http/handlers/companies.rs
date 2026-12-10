@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
@@ -9,9 +9,9 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
-use crate::http::handlers::favorite_seats;
+use crate::http::handlers::{favorite_seats, floor_maps};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingStatus, Company, CompanySettings, Membership, Role, User};
+use crate::models::{Booking, BookingSlot, BookingStatus, Company, CompanySettings, Membership, Role, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -20,31 +20,67 @@ pub struct NewCompany {
     pub name: String,
 }
 
+#[laravel::query]
+pub struct DashboardFilters {
+    /// The day and slot shown on the dashboard's booking map.
+    pub date: Option<Date>,
+    pub slot: Option<BookingSlot>,
+    /// The floor shown on the map, when the location has more than one.
+    pub floor: Option<u64>,
+}
+
+/// The home page: book a seat on the member's location straight from its floor map, with that
+/// location's numbers for today below it.
 #[laravel::auth::page(home)]
-pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn show(
+    current: CurrentCompany,
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<DashboardFilters>,
+) -> laravel::Result<Page> {
     let company_id = current.company.id;
     let today = current.today();
     let office = CompanyOffice::load(company_id).await?;
 
-    let active_by_floor = office.active_count_by_floor();
-    let active_seats: u64 = active_by_floor.values().sum();
+    let location = office.current_location(&current.membership);
+    let location_id = location.map(|location| location.id);
+    let location_floors = location_id.map(|id| office.floors_in_location(id)).unwrap_or_default();
+    let location_floor_ids: HashSet<u64> = location_floors.iter().map(|floor| floor.id).collect();
+    let location_seat_ids: HashSet<u64> = location_id
+        .map(|id| office.seat_ids_in_location(id))
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
 
-    let todays_bookings = Booking::query()
+    let active_by_floor = office.active_count_by_floor();
+    let active_seats: u64 = active_by_floor
+        .iter()
+        .filter(|(floor_id, _)| location_floor_ids.contains(floor_id))
+        .map(|(_, count)| count)
+        .sum();
+
+    let todays_bookings: Vec<Booking> = Booking::query()
         .filter(
             Booking::company_id.eq(company_id) & Booking::date.eq(today) & Booking::status.eq(BookingStatus::Booked),
         )
         .order_by(Booking::id.desc())
         .get()
-        .await?;
+        .await?
+        .into_iter()
+        .collect();
+    let todays_here: Vec<&Booking> = todays_bookings
+        .iter()
+        .filter(|booking| location_seat_ids.contains(&booking.seat_id))
+        .collect();
 
     let booked_by_floor = office.weighted_count_by_floor(
-        todays_bookings
+        todays_here
             .iter()
             .map(|booking| (booking.seat_id, booking.slot.weight())),
     );
     // Seat-days: a half-day booking occupies half a seat.
-    let booked: f64 = todays_bookings.iter().map(|booking| booking.slot.weight()).sum();
+    let booked: f64 = todays_here.iter().map(|booking| booking.slot.weight()).sum();
 
+    // Your seat today, wherever it is: a booking in another location still counts.
     let my_booking = todays_bookings
         .iter()
         .find(|booking| booking.user_id == user.id)
@@ -64,15 +100,14 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
             })
         });
 
-    let occupancy = occupancy_history(company_id, active_seats, today).await?;
+    let occupancy = occupancy_history(company_id, &location_seat_ids, active_seats, today).await?;
     let upcoming = upcoming_bookings(&user, company_id, &office, today).await?;
-    let activity = recent_activity(company_id, &office).await?;
+    let activity = recent_activity(company_id, &office, &location_seat_ids).await?;
     let rules = CompanySettings::rules_for(company_id).await?;
     let can_book_today = Booking::validate_date(today, today, &rules).is_ok();
     let favorites = favorite_seats::summaries(company_id, user.id, today, &office, &rules).await?;
 
-    let floors: Vec<_> = office
-        .floors
+    let floors: Vec<_> = location_floors
         .iter()
         .map(|floor| {
             let total = active_by_floor.get(&floor.id).copied().unwrap_or(0);
@@ -85,10 +120,7 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
                     .building(floor.building_id)
                     .map(|building| building.name.clone())
                     .unwrap_or_default(),
-                "locationName": office
-                    .location_of_floor(floor.id)
-                    .map(|location| location.name.clone())
-                    .unwrap_or_default(),
+                "locationName": location.map(|location| location.name.clone()).unwrap_or_default(),
                 "booked": booked,
                 "total": total,
                 "occupancy": company_scope::percent(booked, total as f64),
@@ -96,9 +128,51 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
         })
         .collect();
 
+    // The booking map: the floor asked for, else the floor of your booking that day here,
+    // else the location's first floor.
+    let map_date = filters
+        .date
+        .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
+    let my_floor_that_day = Booking::query()
+        .filter(
+            Booking::company_id.eq(company_id)
+                & Booking::user_id.eq(user.id)
+                & Booking::date.eq(map_date)
+                & Booking::status.eq(BookingStatus::Booked),
+        )
+        .get()
+        .await?
+        .iter()
+        .filter_map(|booking| office.seat(booking.seat_id).map(|seat| seat.floor_id))
+        .find(|floor_id| location_floor_ids.contains(floor_id));
+    let map_floor = filters
+        .floor
+        .filter(|id| location_floor_ids.contains(id))
+        .or(my_floor_that_day)
+        .and_then(|id| location_floors.iter().find(|floor| floor.id == id).copied())
+        .or_else(|| location_floors.first().copied());
+    let floor_map = match map_floor {
+        Some(floor) => Some(floor_maps::floor_map(&current, &user, floor, Some(map_date), filters.slot).await?),
+        None => None,
+    };
+    let map_floors: Vec<_> = location_floors
+        .iter()
+        .map(|floor| {
+            json!({
+                "id": floor.id,
+                "name": floor.name,
+                "buildingName": office
+                    .building(floor.building_id)
+                    .map(|building| building.name.clone())
+                    .unwrap_or_default(),
+            })
+        })
+        .collect();
+
     Ok(inertia::render(
         "Dashboard",
         props! {
+            location => location.map(|location| json!({ "id": location.id, "name": location.name })),
             today => json!({
                 "date": today,
                 "booked": booked,
@@ -112,11 +186,18 @@ pub async fn show(current: CurrentCompany, Authenticated(user): Authenticated<Us
             floors,
             activity,
             favoriteSeats => favorites,
+            floorMap => floor_map,
+            mapFloors => map_floors,
         },
     ))
 }
 
-async fn occupancy_history(company_id: u64, active_seats: u64, today: Date) -> laravel::Result<Vec<serde_json::Value>> {
+async fn occupancy_history(
+    company_id: u64,
+    seat_ids: &HashSet<u64>,
+    active_seats: u64,
+    today: Date,
+) -> laravel::Result<Vec<serde_json::Value>> {
     let start = today.minus(6.days());
     let end = today.plus(7.days());
 
@@ -130,7 +211,7 @@ async fn occupancy_history(company_id: u64, active_seats: u64, today: Date) -> l
         .await?;
 
     let mut booked_by_date: HashMap<String, f64> = HashMap::new();
-    for booking in &bookings {
+    for booking in bookings.iter().filter(|booking| seat_ids.contains(&booking.seat_id)) {
         *booked_by_date.entry(booking.date.to_string()).or_insert(0.0) += booking.slot.weight();
     }
 
@@ -194,9 +275,14 @@ async fn upcoming_bookings(
         .collect())
 }
 
-async fn recent_activity(company_id: u64, office: &CompanyOffice) -> laravel::Result<Vec<serde_json::Value>> {
+async fn recent_activity(
+    company_id: u64,
+    office: &CompanyOffice,
+    seat_ids: &HashSet<u64>,
+) -> laravel::Result<Vec<serde_json::Value>> {
+    let seat_ids: Vec<u64> = seat_ids.iter().copied().collect();
     let recent = Booking::query()
-        .filter(Booking::company_id.eq(company_id))
+        .filter(Booking::company_id.eq(company_id) & Booking::seat_id.is_in(&seat_ids))
         .order_by(Booking::updated_at.desc())
         .order_by(Booking::id.desc())
         .limit(15)

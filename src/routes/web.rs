@@ -6,8 +6,8 @@ use laravel::routing::resource;
 use crate::http::handlers::admin;
 use crate::http::handlers::admin::locations;
 use crate::http::handlers::{
-    auth, booking_series, bookings, bookings_finder, companies, company_memberships, favorite_seats, floor_maps,
-    my_bookings, onboarding,
+    auth, booking_series, bookings, bookings_finder, companies, company_memberships, current_location, favorite_seats,
+    floor_maps, my_bookings, onboarding,
 };
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
@@ -34,6 +34,7 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(ensure_company_member).group(|route| {
             route.get("/dashboard", companies::show);
+            route.put("/location", current_location::update);
 
             route.get("/book", bookings_finder::index);
             route.get("/floors/{floor}", floor_maps::show);

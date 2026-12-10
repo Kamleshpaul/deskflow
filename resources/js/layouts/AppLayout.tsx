@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { LogoMark } from '@/components/logo';
+import LocationPicker from '@/components/location-picker';
 import { PageTitleContext } from '@/components/page-header';
 import { AppearanceMenuItems } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -299,9 +300,10 @@ export default function AppLayout({ children }: Props) {
                         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                             <SidebarTrigger className="-ml-1" />
                             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-                            <span className="truncate text-sm font-medium text-foreground">
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                                 {pageTitle ?? routeLabel(path)}
                             </span>
+                            <LocationPicker />
                         </header>
                         <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">{children}</div>
                     </PageTitleContext.Provider>
