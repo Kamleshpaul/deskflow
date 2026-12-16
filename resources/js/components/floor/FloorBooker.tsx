@@ -9,12 +9,15 @@ import {
     ChevronLeft,
     ChevronRight,
     Info,
+    List,
     Loader2,
+    Map as MapIcon,
     MapPin,
     Monitor,
     PersonStanding,
     Plug,
     Repeat,
+    Star,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -107,6 +110,19 @@ const LEGEND: Array<{ status: Exclude<SeatStatus, 'selected'>; label: string }> 
     { status: 'inactive', label: 'Inactive' },
 ];
 
+const STATUS_LABELS: Record<Exclude<SeatStatus, 'selected'>, string> = {
+    free: 'Free',
+    partial: 'Partly booked',
+    mine: 'Your seat',
+    taken: 'Taken',
+    inactive: 'Inactive',
+};
+
+/** List order: what you can book first, then yours, then the rest. */
+const STATUS_ORDER: Array<Exclude<SeatStatus, 'selected'>> = ['free', 'partial', 'mine', 'taken', 'inactive'];
+
+const VIEW_KEY = 'deskflow.seatView';
+
 const KIND_LABELS: Record<SeatKind, string> = {
     desk: 'Desk',
     standing: 'Standing desk',
@@ -160,6 +176,22 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
     const [repeatMask, setRepeatMask] = useState(0);
     const [repeatEndsOn, setRepeatEndsOn] = useState('');
     const [processing, setProcessing] = useState(false);
+    // Desks on a phone-sized map are a few pixels wide, so small screens start on the list.
+    const [view, setView] = useState<'map' | 'list'>('map');
+
+    useEffect(() => {
+        const saved = window.localStorage.getItem(VIEW_KEY);
+        if (saved === 'map' || saved === 'list') {
+            setView(saved);
+        } else if (window.matchMedia('(max-width: 639px)').matches) {
+            setView('list');
+        }
+    }, []);
+
+    function chooseView(next: 'map' | 'list') {
+        setView(next);
+        window.localStorage.setItem(VIEW_KEY, next);
+    }
     const reloadTimer = useRef<number | null>(null);
     const connection = useConnectionStatus();
 
@@ -536,25 +568,117 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                             <span className="font-medium tabular-nums text-foreground">{counts[item.status]}</span>
                         </span>
                     ))}
-                    {canBook && (
-                        <Badge variant="outline" className="ml-auto hidden sm:inline-flex">
-                            {myBookings.length > 0 ? 'Tap a free seat to move there' : 'Tap a free seat to book it'}
-                        </Badge>
-                    )}
+                    <div className="ml-auto flex items-center gap-2">
+                        {canBook && (
+                            <Badge variant="outline" className="hidden lg:inline-flex">
+                                {myBookings.length > 0 ? 'Tap a free seat to move there' : 'Tap a free seat to book it'}
+                            </Badge>
+                        )}
+                        <div
+                            className="flex items-center gap-0.5 rounded-lg border p-0.5"
+                            role="group"
+                            aria-label="Seat view"
+                        >
+                            <Button
+                                variant={view === 'map' ? 'secondary' : 'ghost'}
+                                size="sm"
+                                aria-pressed={view === 'map'}
+                                onClick={() => chooseView('map')}
+                            >
+                                <MapIcon /> Map
+                            </Button>
+                            <Button
+                                variant={view === 'list' ? 'secondary' : 'ghost'}
+                                size="sm"
+                                aria-pressed={view === 'list'}
+                                onClick={() => chooseView('list')}
+                            >
+                                <List /> List
+                            </Button>
+                        </div>
+                    </div>
                 </div>
 
-                <FloorCanvas
-                    mode="view"
-                    seats={seats.map((seat) => ({ ...seat, is_favorite: favorites.includes(Number(seat.id)) }))}
-                    statusFor={statusFor}
-                    bookedByFor={bookedByFor}
-                    onSeatClick={handleSeatClick}
-                    planUrl={floor.planUrl ?? undefined}
-                    planName={`${floor.name} floor plan`}
-                    planWidth={floor.planWidth}
-                    planHeight={floor.planHeight}
-                    cursor="pointer"
-                />
+                {view === 'map' ? (
+                    <FloorCanvas
+                        mode="view"
+                        seats={seats.map((seat) => ({ ...seat, is_favorite: favorites.includes(Number(seat.id)) }))}
+                        statusFor={statusFor}
+                        bookedByFor={bookedByFor}
+                        onSeatClick={handleSeatClick}
+                        planUrl={floor.planUrl ?? undefined}
+                        planName={`${floor.name} floor plan`}
+                        planWidth={floor.planWidth}
+                        planHeight={floor.planHeight}
+                        cursor="pointer"
+                    />
+                ) : (
+                    <ul className="flex flex-col gap-1.5" aria-label={`Seats on ${floor.name}`}>
+                        {[...seats]
+                            .sort(
+                                (a, b) =>
+                                    STATUS_ORDER.indexOf(statusFor(a) as Exclude<SeatStatus, 'selected'>) -
+                                        STATUS_ORDER.indexOf(statusFor(b) as Exclude<SeatStatus, 'selected'>) ||
+                                    a.label.localeCompare(b.label, undefined, { numeric: true }),
+                            )
+                            .map((seat) => {
+                                const status = statusFor(seat) as Exclude<SeatStatus, 'selected'>;
+                                const who = bookedByFor(seat);
+                                const starred = favorites.includes(Number(seat.id));
+                                return (
+                                    <li key={seat.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSeatClick(seat)}
+                                            className="flex min-h-12 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >
+                                            <span
+                                                aria-hidden
+                                                className="inline-block size-3.5 shrink-0 rounded border"
+                                                style={{
+                                                    background: SEAT_TONES[status].fill,
+                                                    borderColor: SEAT_TONES[status].stroke,
+                                                }}
+                                            />
+                                            <span className="flex min-w-0 flex-1 flex-col">
+                                                <span className="flex items-center gap-1.5 text-sm font-medium">
+                                                    {seat.label}
+                                                    {starred && (
+                                                        <Star
+                                                            className="size-3.5 fill-amber-400 text-amber-400"
+                                                            aria-label="Favorite"
+                                                        />
+                                                    )}
+                                                    <span className="font-normal text-muted-foreground">
+                                                        · {KIND_LABELS[seat.kind]}
+                                                    </span>
+                                                </span>
+                                                {(who || seat.amenities.length > 0) && (
+                                                    <span className="truncate text-xs text-muted-foreground">
+                                                        {status === 'taken' || status === 'partial'
+                                                            ? who
+                                                            : seat.amenities
+                                                                  .map((a) => a.charAt(0).toUpperCase() + a.slice(1))
+                                                                  .join(' · ')}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <Badge
+                                                variant={status === 'free' ? 'default' : 'outline'}
+                                                className="shrink-0"
+                                            >
+                                                {status === 'free' && canBook
+                                                    ? myBookings.length > 0
+                                                        ? 'Move here'
+                                                        : 'Book'
+                                                    : STATUS_LABELS[status]}
+                                            </Badge>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                    </ul>
+                )}
             </div>
 
             <Dialog

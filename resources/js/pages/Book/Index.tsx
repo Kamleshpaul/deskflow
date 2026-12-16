@@ -1,6 +1,15 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { format, parseISO } from 'date-fns';
-import { Armchair, Building2, CalendarCheck, CalendarDays, Layers, MapPin } from 'lucide-react';
+import { addDays, format, parseISO } from 'date-fns';
+import {
+    Armchair,
+    Building2,
+    CalendarCheck,
+    CalendarDays,
+    ChevronLeft,
+    ChevronRight,
+    Layers,
+    MapPin,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import PageHeader from '@/components/page-header';
@@ -106,6 +115,22 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
         router.get('/book', { date: format(next, 'yyyy-MM-dd') }, { preserveState: true, preserveScroll: true });
     }
 
+    /** The nearest bookable day before or after the selected one, skipping closed days. */
+    function stepDay(direction: -1 | 1): Date | null {
+        const todayDate = parseISO(today);
+        let day = selected;
+        for (let i = 0; i < 14; i++) {
+            day = addDays(day, direction);
+            if (isBookableDay(day, rules, todayDate)) {
+                return day;
+            }
+        }
+        return null;
+    }
+
+    const prevDay = stepDay(-1);
+    const nextDay = stepDay(1);
+
     const hasFloors = locations.some((location) => location.buildings.some((building) => building.floors.length > 0));
 
     return (
@@ -116,23 +141,43 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                     title="Book a seat"
                     description="Pick a day, then a floor to see which seats are free."
                     actions={
-                        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-                            <PopoverTrigger asChild>
-                                <Button variant="outline" className="justify-start gap-2">
-                                    <CalendarDays />
-                                    {format(selected, 'EEE d MMM yyyy')}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" className="w-auto p-0">
-                                <Calendar
-                                    mode="single"
-                                    selected={selected}
-                                    defaultMonth={selected}
-                                    onSelect={chooseDate}
-                                    disabled={(day) => !isBookableDay(day, rules, parseISO(today))}
-                                />
-                            </PopoverContent>
-                        </Popover>
+                        <div className="flex items-center gap-1">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                aria-label="Previous day"
+                                disabled={!prevDay}
+                                onClick={() => chooseDate(prevDay ?? undefined)}
+                            >
+                                <ChevronLeft />
+                            </Button>
+                            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className="justify-start gap-2">
+                                        <CalendarDays />
+                                        {format(selected, 'EEE d MMM yyyy')}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" className="w-auto p-0">
+                                    <Calendar
+                                        mode="single"
+                                        selected={selected}
+                                        defaultMonth={selected}
+                                        onSelect={chooseDate}
+                                        disabled={(day) => !isBookableDay(day, rules, parseISO(today))}
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                aria-label="Next day"
+                                disabled={!nextDay}
+                                onClick={() => chooseDate(nextDay ?? undefined)}
+                            >
+                                <ChevronRight />
+                            </Button>
+                        </div>
                     }
                 />
 
@@ -145,7 +190,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
 
                 {myBooking && (
                     <Card className="border-seat-mine/40 bg-seat-mine/5">
-                        <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+                        <CardContent className="flex flex-wrap items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <span className="flex size-10 items-center justify-center rounded-full bg-seat-mine text-seat-mine-foreground">
                                     <CalendarCheck className="size-5" />

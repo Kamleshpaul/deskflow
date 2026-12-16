@@ -160,12 +160,16 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                             )}
                                                             <Badge
                                                                 variant={
-                                                                    booking.status === 'booked'
+                                                                    booking.status === 'booked' && tab === 'upcoming'
                                                                         ? 'secondary'
                                                                         : 'outline'
                                                                 }
                                                             >
-                                                                {booking.status === 'booked' ? 'Booked' : 'Cancelled'}
+                                                                {booking.status === 'cancelled'
+                                                                    ? 'Cancelled'
+                                                                    : tab === 'past'
+                                                                      ? 'Done'
+                                                                      : 'Booked'}
                                                             </Badge>
                                                         </p>
                                                         <p className="truncate text-xs text-muted-foreground">
@@ -182,7 +186,7 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                                 </Link>
                                                             </Button>
                                                         )}
-                                                        {booking.canCancel ? (
+                                                        {booking.canCancel && (
                                                             <>
                                                                 <CancelBookingButton
                                                                     bookingId={booking.id}
@@ -201,8 +205,6 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                                     />
                                                                 )}
                                                             </>
-                                                        ) : (
-                                                            <span className="text-xs text-muted-foreground">—</span>
                                                         )}
                                                     </div>
                                                 </li>
