@@ -21,10 +21,12 @@ interface Props {
     disabled?: boolean;
     /** Button text; defaults to "Cancel". */
     label?: string;
+    /** Runs once the booking is cancelled, e.g. to close a surrounding dialog. */
+    onCancelled?: () => void;
 }
 
 /** Cancel a booking after a confirmation dialog. The backend enforces the policy. */
-export default function CancelBookingButton({ bookingId, seatLabel, date, disabled, label }: Props) {
+export default function CancelBookingButton({ bookingId, seatLabel, date, disabled, label, onCancelled }: Props) {
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
 
@@ -32,6 +34,7 @@ export default function CancelBookingButton({ bookingId, seatLabel, date, disabl
         router.delete(`/bookings/${bookingId}`, {
             preserveScroll: true,
             onStart: () => setProcessing(true),
+            onSuccess: () => onCancelled?.(),
             onFinish: () => {
                 setProcessing(false);
                 setOpen(false);

@@ -126,8 +126,19 @@ pub async fn show(
         })
         .collect();
 
+    // Today's free seats per floor, so the map can open where there is room.
+    let free_today: HashMap<u64, f64> = location_floors
+        .iter()
+        .map(|floor| {
+            let total = active_by_floor.get(&floor.id).copied().unwrap_or(0) as f64;
+            let booked = booked_by_floor.get(&floor.id).copied().unwrap_or(0.0);
+            (floor.id, total - booked)
+        })
+        .collect();
+
     // The booking map, for members only: admins run the office and don't book. It opens on the
-    // floor asked for, else the floor of your booking that day here, else the location's first floor.
+    // floor asked for, else the floor of your booking that day here, else (for today) the floor
+    // with the most free seats, else the location's first floor.
     let floor_map = async {
         if current.is_admin() {
             return Ok(None);
@@ -153,6 +164,17 @@ pub async fn show(
             .filter(|id| location_floor_ids.contains(id))
             .or(my_floor_that_day)
             .and_then(|id| location_floors.iter().find(|floor| floor.id == id).copied())
+            .or_else(|| {
+                // Ties keep the location's own floor order.
+                (map_date == today)
+                    .then(|| {
+                        location_floors.iter().copied().reduce(|best, floor| {
+                            let free = |id| free_today.get(&id).copied().unwrap_or(0.0);
+                            if free(floor.id) > free(best.id) { floor } else { best }
+                        })
+                    })
+                    .flatten()
+            })
             .or_else(|| location_floors.first().copied());
         match map_floor {
             Some(floor) => Ok(Some(
@@ -260,7 +282,8 @@ async fn upcoming_bookings(
         )
         .order_by(Booking::date)
         .order_by(Booking::id)
-        .limit(5)
+        // Enough for "your week" on the dashboard: up to two half days on each of seven days.
+        .limit(14)
         .get()
         .await?;
 

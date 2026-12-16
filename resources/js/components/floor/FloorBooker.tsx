@@ -19,6 +19,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import CancelBookingButton from '@/components/bookings/CancelBookingButton';
 import FloorCanvas from '@/components/floor/FloorCanvas';
 import FavoriteStarButton from '@/components/favorites/FavoriteStarButton';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -151,6 +152,8 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
     const [localBookings, setLocalBookings] = useState(bookings);
     const [favorites, setFavorites] = useState<number[]>(favoriteSeatIds);
     const [pendingSeat, setPendingSeat] = useState<Seat | null>(null);
+    /** Set when the pending seat replaces your booking that day instead of adding one. */
+    const [replacing, setReplacing] = useState<MyBooking | null>(null);
     const [detailsSeat, setDetailsSeat] = useState<Seat | null>(null);
     const [dialogSlot, setDialogSlot] = useState<BookingSlot>(slot);
     const [repeatWeekly, setRepeatWeekly] = useState(false);
@@ -305,6 +308,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
     const detailsFavorite = detailsSeat ? favorites.includes(Number(detailsSeat.id)) : false;
     const detailsCanStar = detailsSeat ? detailsSeat.is_active || detailsFavorite : false;
     const detailsUsage = detailsSeat ? usageFor(detailsSeat) : 'free';
+    const detailsMine = detailsEntries.some((entry) => entry.userId === currentUserId);
 
     const counts: Record<Exclude<SeatStatus, 'selected'>, number> = {
         free: 0,
@@ -325,15 +329,39 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
         return BOOKING_SLOTS.filter((option) => !slotConflicts(seatSlots, option) && !slotConflicts(mySlots, option));
     }
 
-    function handleSeatClick(seat: Seat) {
-        // A seat you can still book opens the booking dialog; everything else (taken,
-        // yours, inactive, closed day) opens its details so it can still be starred.
-        const options = canBook && seat.is_active ? availableSlots(seat) : [];
+    /**
+     * Your booking that day which this seat could take over: you hold exactly one booking, it
+     * is on another seat, and the seat is free (apart from you) for that booking's slot.
+     */
+    function movableBooking(seat: Seat): MyBooking | null {
+        if (!canBook || !seat.is_active || myBookings.length !== 1) {
+            return null;
+        }
 
-        if (options.length > 0) {
+        const mine = myBookings[0];
+        if (mine.seatId === Number(seat.id)) {
+            return null;
+        }
+
+        const othersSlots = entriesFor(seat)
+            .filter((entry) => entry.userId !== currentUserId)
+            .map((entry) => entry.slot);
+
+        return slotConflicts(othersSlots, mine.slot) ? null : mine;
+    }
+
+    function handleSeatClick(seat: Seat) {
+        // A seat you can still book opens the booking dialog; a free seat on a day you are
+        // already booked offers to move you there; everything else (taken, yours, inactive,
+        // closed day) opens its details so it can still be starred or cancelled.
+        const options = canBook && seat.is_active ? availableSlots(seat) : [];
+        const moveFrom = options.length === 0 ? movableBooking(seat) : null;
+
+        if (options.length > 0 || moveFrom) {
             setDetailsSeat(null);
             setPendingSeat(seat);
-            setDialogSlot(options.includes(slot) ? slot : options[0]);
+            setReplacing(moveFrom);
+            setDialogSlot(moveFrom ? moveFrom.slot : options.includes(slot) ? slot : options[0]);
             setRepeatWeekly(false);
             setRepeatMask(weekdayBit(selectedDate));
             setRepeatEndsOn(format(min([addDays(selectedDate, 28), maxEndDate]), 'yyyy-MM-dd'));
@@ -341,6 +369,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
         }
 
         setPendingSeat(null);
+        setReplacing(null);
         setDetailsSeat(seat);
     }
 
@@ -354,28 +383,26 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
             return;
         }
 
-        const seat = pendingSeat;
-        const repeating = repeatWeekly;
+        const repeating = repeatWeekly && !replacing;
         setProcessing(true);
+        // The server answers with a flash ("booked", "moved", or why not), shown as a toast by
+        // the layout, so nothing is announced here: a redirect is not proof the seat was booked.
         router.post(
             '/bookings',
             {
-                seat_id: Number(seat.id),
+                seat_id: Number(pendingSeat.id),
                 date,
                 slot: dialogSlot,
                 repeat_weekly: repeating,
                 weekdays_mask: repeating ? repeatMask : 0,
                 ends_on: repeating ? repeatEndsOn : null,
+                replaces: replacing?.id ?? null,
             },
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    if (!repeating) {
-                        toast.success(`Seat ${seat.label} booked for ${format(selectedDate, 'EEE d MMM')}.`, {
-                            description: `${floor.name} · ${building.name}`,
-                        });
-                    }
                     setPendingSeat(null);
+                    setReplacing(null);
                 },
                 onError: () => toast.error('That seat could not be booked. Pick another one.'),
                 onFinish: () => setProcessing(false),
@@ -449,26 +476,39 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
 
                 {myBookings.length > 0 && (
                     <Alert variant="info">
-                        <Info />
+                        <Check />
                         <AlertTitle>
-                            You already have{' '}
+                            You&apos;re booked on {format(selectedDate, 'EEEE d MMMM')}:{' '}
                             {myBookings
                                 .map(
                                     (booking) =>
-                                        `${SLOT_LABELS[booking.slot]} on ${booking.seatLabel} (${booking.floorName})`,
+                                        `${booking.seatLabel} · ${SLOT_LABELS[booking.slot]}${
+                                            booking.floorId !== floor.id ? ` (${booking.floorName})` : ''
+                                        }`,
                                 )
                                 .join(' and ')}
                         </AlertTitle>
                         <AlertDescription>
-                            {format(selectedDate, 'EEEE d MMMM')}. A morning and an afternoon booking can share the day.
+                            {canBook && myBookings.length === 1
+                                ? 'Tap any free seat to move your booking there.'
+                                : 'Your seat is highlighted in blue on its floor.'}
+                            {rules.halfDaySlots && ' A morning and an afternoon booking can share the day.'}
                         </AlertDescription>
-                        {myBookings[0].floorId !== floor.id && (
-                            <AlertAction>
+                        <AlertAction className="flex flex-wrap gap-1">
+                            {myBookings[0].floorId !== floor.id && (
                                 <Button asChild variant="outline" size="sm">
                                     <Link href={`/floors/${myBookings[0].floorId}?date=${date}`}>Open that floor</Link>
                                 </Button>
-                            </AlertAction>
-                        )}
+                            )}
+                            {myBookings.length === 1 && (
+                                <CancelBookingButton
+                                    bookingId={myBookings[0].id}
+                                    seatLabel={myBookings[0].seatLabel}
+                                    date={format(selectedDate, 'EEE d MMM')}
+                                    label="Cancel booking"
+                                />
+                            )}
+                        </AlertAction>
                     </Alert>
                 )}
 
@@ -496,9 +536,11 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                             <span className="font-medium tabular-nums text-foreground">{counts[item.status]}</span>
                         </span>
                     ))}
-                    <Badge variant="outline" className="ml-auto hidden sm:inline-flex">
-                        Tap a free seat to book it
-                    </Badge>
+                    {canBook && (
+                        <Badge variant="outline" className="ml-auto hidden sm:inline-flex">
+                            {myBookings.length > 0 ? 'Tap a free seat to move there' : 'Tap a free seat to book it'}
+                        </Badge>
+                    )}
                 </div>
 
                 <FloorCanvas
@@ -518,21 +560,35 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
             <Dialog
                 open={pendingSeat !== null}
                 onOpenChange={(open) => {
-                    if (!open && !processing) setPendingSeat(null);
+                    if (!open && !processing) {
+                        setPendingSeat(null);
+                        setReplacing(null);
+                    }
                 }}
             >
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle className="flex flex-wrap items-center gap-2">
-                            Book seat {pendingSeat?.label}
+                            {replacing ? 'Move to seat' : 'Book seat'} {pendingSeat?.label}
                             {pendingSeat && <Badge variant="secondary">{KIND_LABELS[pendingSeat.kind]}</Badge>}
                         </DialogTitle>
                         <DialogDescription>
-                            {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}. The seat is yours for{' '}
-                            {dialogSlot === 'full_day'
-                                ? 'the whole day'
-                                : `the ${SLOT_LABELS[dialogSlot].toLowerCase()}`}
-                            .
+                            {replacing ? (
+                                <>
+                                    {format(selectedDate, 'EEE d MMM yyyy')}. Your{' '}
+                                    {SLOT_LABELS[replacing.slot].toLowerCase()} booking on {replacing.seatLabel}
+                                    {replacing.floorId !== floor.id ? ` (${replacing.floorName})` : ''} moves here, and{' '}
+                                    {replacing.seatLabel} becomes free for someone else.
+                                </>
+                            ) : (
+                                <>
+                                    {format(selectedDate, 'EEE d MMM yyyy')} on {floor.name}. The seat is yours for{' '}
+                                    {dialogSlot === 'full_day'
+                                        ? 'the whole day'
+                                        : `the ${SLOT_LABELS[dialogSlot].toLowerCase()}`}
+                                    .
+                                </>
+                            )}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -577,7 +633,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                         </div>
                     )}
 
-                    {pendingSeat && rules.halfDaySlots && (
+                    {pendingSeat && rules.halfDaySlots && !replacing && (
                         <div className="flex flex-col gap-2">
                             <Label>Slot</Label>
                             <div className="flex items-center gap-1 rounded-lg border p-1">
@@ -597,7 +653,7 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                         </div>
                     )}
 
-                    {pendingSeat && (
+                    {pendingSeat && !replacing && (
                         <div className="flex flex-col gap-3 rounded-lg border p-3">
                             <div className="flex items-center gap-2">
                                 <Checkbox
@@ -665,12 +721,14 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                         </DialogClose>
                         <Button
                             onClick={confirmBooking}
-                            disabled={processing || (repeatWeekly && (repeatMask === 0 || !repeatEndsOn))}
+                            disabled={processing || (!replacing && repeatWeekly && (repeatMask === 0 || !repeatEndsOn))}
                         >
                             {processing ? (
                                 <>
-                                    <Loader2 className="animate-spin" /> Booking…
+                                    <Loader2 className="animate-spin" /> {replacing ? 'Moving…' : 'Booking…'}
                                 </>
+                            ) : replacing ? (
+                                'Move here'
                             ) : (
                                 'Confirm booking'
                             )}
@@ -695,11 +753,13 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                                     <Badge variant="outline">
                                         {!detailsSeat.is_active
                                             ? 'Inactive'
-                                            : detailsUsage === 'full'
-                                              ? 'Fully booked'
-                                              : detailsUsage === 'partial'
-                                                ? 'Partly booked'
-                                                : 'Free all day'}
+                                            : detailsMine
+                                              ? 'Your seat'
+                                              : detailsUsage === 'full'
+                                                ? 'Fully booked'
+                                                : detailsUsage === 'partial'
+                                                  ? 'Partly booked'
+                                                  : 'Free all day'}
                                     </Badge>
                                 </DialogTitle>
                                 <DialogDescription>
@@ -759,14 +819,24 @@ export default function FloorBooker({ map, onNavigate, reloadOnly, title }: Prop
                                             />
                                             {SLOT_LABELS[entry.slot]}
                                         </span>
-                                        <span
-                                            className={
-                                                entry.userId === currentUserId
-                                                    ? 'font-medium text-seat-mine'
-                                                    : 'text-muted-foreground'
-                                            }
-                                        >
-                                            {entry.userId === currentUserId ? 'You' : entry.userName}
+                                        <span className="flex items-center gap-1">
+                                            <span
+                                                className={
+                                                    entry.userId === currentUserId
+                                                        ? 'font-medium text-seat-mine'
+                                                        : 'text-muted-foreground'
+                                                }
+                                            >
+                                                {entry.userId === currentUserId ? 'You' : entry.userName}
+                                            </span>
+                                            {entry.userId === currentUserId && (
+                                                <CancelBookingButton
+                                                    bookingId={entry.bookingId}
+                                                    seatLabel={detailsSeat.label}
+                                                    date={format(selectedDate, 'EEE d MMM')}
+                                                    onCancelled={() => setDetailsSeat(null)}
+                                                />
+                                            )}
                                         </span>
                                     </div>
                                 ))}

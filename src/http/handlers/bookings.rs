@@ -7,9 +7,14 @@ use laravel::validation::invalid;
 use crate::http::handlers::company_scope;
 use crate::http::middleware::CurrentCompany;
 use crate::models::{
-    Booking, BookingError, BookingPolicy, BookingRules, BookingSeries, BookingSlot, CompanySettings, Seat, User,
-    weekdays,
+    Booking, BookingError, BookingPolicy, BookingRules, BookingSeries, BookingSlot, BookingStatus, CompanySettings,
+    Seat, User, weekdays,
 };
+
+/// "Fri 18 Dec", the way the rest of the app writes a day.
+fn human_date(date: Date) -> String {
+    date.strftime("%a %-d %b").to_string()
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -26,6 +31,9 @@ pub struct NewBooking {
     pub weekdays_mask: i64,
     #[serde(default)]
     pub ends_on: Option<Date>,
+    /// Your booking on the same day to give up for this seat: moving instead of cancel-then-book.
+    #[serde(default)]
+    pub replaces: Option<u64>,
 }
 
 pub async fn store(
@@ -44,6 +52,10 @@ pub async fn store(
         return store_series(&current, &user, &seat, slot, &rules, today, form).await;
     }
 
+    if let Some(old_id) = form.replaces {
+        return move_booking(&current, &user, &seat, form.date, slot, old_id).await;
+    }
+
     match Booking::book_slot(&user, &seat, form.date, slot).await {
         Ok(booking) => {
             inertia::flash(
@@ -51,7 +63,7 @@ pub async fn store(
                 format!(
                     "Seat {} booked for {} ({}).",
                     seat.label,
-                    booking.date,
+                    human_date(booking.date),
                     booking.slot.label()
                 ),
             )?;
@@ -62,6 +74,66 @@ pub async fn store(
             }
             None => return Err(error),
         },
+    }
+
+    Ok(Redirect::back())
+}
+
+/// Moves your booking on a day to another seat. The old booking is released first so the
+/// "one booking a day" rule lets the new one in; if the new seat can't be booked after all,
+/// the old seat is booked again so you aren't left without one.
+async fn move_booking(
+    current: &CurrentCompany,
+    user: &User,
+    seat: &Seat,
+    date: Date,
+    slot: BookingSlot,
+    old_id: u64,
+) -> laravel::Result<Redirect> {
+    let mut old = Booking::find_or_fail(old_id).await?;
+    company_scope::ensure_booking(current, &old)?;
+
+    if old.user_id != user.id || old.status != BookingStatus::Booked || old.date != date {
+        inertia::flash("error", "That booking can't be moved.")?;
+        return Ok(Redirect::back());
+    }
+
+    if old.seat_id == seat.id && old.slot == slot {
+        return Ok(Redirect::back());
+    }
+
+    let old_seat = Seat::find_or_fail(old.seat_id).await?;
+    let old_slot = old.slot;
+    old.cancel().await?;
+
+    match Booking::book_slot(user, seat, date, slot).await {
+        Ok(_) => {
+            inertia::flash(
+                "success",
+                format!(
+                    "Moved to seat {} for {} ({}).",
+                    seat.label,
+                    human_date(date),
+                    slot.label()
+                ),
+            )?;
+        }
+        Err(error) => {
+            let restored = Booking::book_slot(user, &old_seat, date, old_slot).await.is_ok();
+
+            match error.downcast_ref::<BookingError>() {
+                Some(_) if restored => {
+                    inertia::flash("error", format!("{error} You still have seat {}.", old_seat.label))?;
+                }
+                Some(_) => {
+                    inertia::flash(
+                        "error",
+                        format!("{error} Seat {} was taken meanwhile, so pick another seat.", old_seat.label),
+                    )?;
+                }
+                None => return Err(error),
+            }
+        }
     }
 
     Ok(Redirect::back())

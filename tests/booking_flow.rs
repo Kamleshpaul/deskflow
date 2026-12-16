@@ -414,3 +414,103 @@ async fn a_far_future_date_is_rejected_with_a_flash(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn members_can_move_their_booking_to_another_seat(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let date = support::next_weekday(1);
+    let old = Booking::book(&demo.member, &demo.seats[0], date).await?;
+
+    let seat_id = demo.seats[1].id.to_string();
+    let date_value = date.to_string();
+    let replaces = old.id.to_string();
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([
+            ("seat_id", seat_id.as_str()),
+            ("date", date_value.as_str()),
+            ("replaces", replaces.as_str()),
+        ])
+        .from("/")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("success");
+
+    app.assert_database_has("bookings", json!({ "id": old.id, "status": "cancelled" }))
+        .await;
+    app.assert_database_has(
+        "bookings",
+        json!({ "seat_id": demo.seats[1].id, "user_id": demo.member.id, "date": date_value, "status": "booked" }),
+    )
+    .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn moving_onto_a_taken_seat_keeps_your_seat(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let date = support::next_weekday(1);
+    let old = Booking::book(&demo.member, &demo.seats[0], date).await?;
+    Booking::book(&demo.admin, &demo.seats[1], date).await?;
+
+    let seat_id = demo.seats[1].id.to_string();
+    let date_value = date.to_string();
+    let replaces = old.id.to_string();
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([
+            ("seat_id", seat_id.as_str()),
+            ("date", date_value.as_str()),
+            ("replaces", replaces.as_str()),
+        ])
+        .from("/")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
+
+    app.assert_database_has(
+        "bookings",
+        json!({ "seat_id": demo.seats[0].id, "user_id": demo.member.id, "date": date_value, "status": "booked" }),
+    )
+    .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_cannot_move_someone_elses_booking(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let date = support::next_weekday(1);
+    let theirs = Booking::book(&demo.admin, &demo.seats[0], date).await?;
+
+    let seat_id = demo.seats[1].id.to_string();
+    let date_value = date.to_string();
+    let replaces = theirs.id.to_string();
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([
+            ("seat_id", seat_id.as_str()),
+            ("date", date_value.as_str()),
+            ("replaces", replaces.as_str()),
+        ])
+        .from("/")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
+
+    app.assert_database_has("bookings", json!({ "id": theirs.id, "status": "booked" }))
+        .await;
+    app.assert_database_count("bookings", 1).await;
+
+    Ok(())
+}

@@ -5,7 +5,6 @@ import {
     Activity,
     Armchair,
     CalendarDays,
-    CalendarPlus,
     CheckCircle2,
     CircleDot,
     LayoutGrid,
@@ -19,6 +18,7 @@ import FloorBooker, { type FloorMapData } from '@/components/floor/FloorBooker';
 import MeterList from '@/components/charts/MeterList';
 import Sparkline from '@/components/charts/Sparkline';
 import StatTile from '@/components/charts/StatTile';
+import MyWeekStrip from '@/components/dashboard/MyWeekStrip';
 import OccupancyChart from '@/components/dashboard/OccupancyChart';
 import type { OccupancyDay } from '@/components/dashboard/OccupancyChart';
 import FavoritesTodayCard from '@/components/favorites/FavoritesTodayCard';
@@ -252,6 +252,31 @@ export default function Dashboard({
                     }
                 />
 
+                {!isAdmin && (
+                    <MyWeekStrip
+                        today={today.date}
+                        selected={floorMap?.date ?? null}
+                        bookings={upcoming}
+                        rules={floorMap?.rules ?? null}
+                        canBook={today.canBook}
+                        onSelect={(date, floorId) =>
+                            router.get(
+                                '/dashboard',
+                                floorId !== null && floorIds.has(floorId) ? { date, floor: floorId } : { date },
+                                {
+                                    preserveState: true,
+                                    preserveScroll: true,
+                                    only: MAP_RELOAD,
+                                    onSuccess: () =>
+                                        document
+                                            .getElementById('book')
+                                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                                },
+                            )
+                        }
+                    />
+                )}
+
                 {isAdmin ? (
                     mapFloors.length === 0 && (
                         <Card>
@@ -348,7 +373,64 @@ export default function Dashboard({
                     </Card>
                 )}
 
-                <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-3' : 'xl:grid-cols-4'}`}>
+                {!isAdmin && (
+                    <div className="grid gap-4 lg:grid-cols-2">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <CalendarDays className="size-4" /> My upcoming bookings
+                                </CardTitle>
+                                <CardDescription>Your next reservations.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-2">
+                                {upcoming.length === 0 && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Nothing booked yet.{' '}
+                                        <Link href="/book" className="underline">
+                                            Find a seat
+                                        </Link>
+                                        .
+                                    </p>
+                                )}
+                                {upcoming.slice(0, 5).map((booking) => (
+                                    <div
+                                        key={booking.id}
+                                        className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-medium">
+                                                {booking.seatLabel}
+                                                <span className="ml-1 font-normal text-muted-foreground">
+                                                    · {booking.floorName}
+                                                </span>
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {shortDate(booking.date)} · {SLOT_LABELS[booking.slot]} ·{' '}
+                                                {booking.locationName}
+                                            </p>
+                                        </div>
+                                        <CancelBookingButton
+                                            bookingId={booking.id}
+                                            seatLabel={booking.seatLabel}
+                                            date={shortDate(booking.date)}
+                                        />
+                                    </div>
+                                ))}
+                                <Button asChild variant="ghost" size="sm" className="self-start">
+                                    <Link href="/my-bookings">All my bookings</Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+                        <FavoritesTodayCard
+                            favorites={favoriteSeats}
+                            date={today.date}
+                            canBook={today.canBook}
+                            hasBooking={today.myBooking !== null}
+                        />
+                    </div>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <StatTile
                         label="Booked today"
                         icon={CheckCircle2}
@@ -408,58 +490,7 @@ export default function Dashboard({
                             </div>
                         )}
                     </StatTile>
-                    {!isAdmin && (
-                        <Card className="h-full">
-                            <CardContent className="flex h-full flex-col gap-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="text-sm text-muted-foreground">My seat today</p>
-                                    <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
-                                </div>
-                                {today.myBooking ? (
-                                    <div className="mt-auto flex flex-col items-start gap-1">
-                                        <p className="text-3xl font-semibold tracking-tight">
-                                            {today.myBooking.seatLabel}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {SLOT_LABELS[today.myBooking.slot]} · {today.myBooking.floorName}
-                                        </p>
-                                        {today.myBooking.floorId !== null && (
-                                            <Button asChild variant="outline" size="sm" className="mt-1">
-                                                <Link
-                                                    href={
-                                                        floorIds.has(today.myBooking.floorId)
-                                                            ? `/dashboard?date=${today.date}&floor=${today.myBooking.floorId}#book`
-                                                            : `/floors/${today.myBooking.floorId}?date=${today.date}`
-                                                    }
-                                                >
-                                                    View on map
-                                                </Link>
-                                            </Button>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <div className="mt-auto flex flex-col items-start gap-2">
-                                        <p className="text-sm font-medium">No seat booked yet</p>
-                                        <Button asChild size="sm">
-                                            <a href="#book">
-                                                <CalendarPlus /> Book a seat
-                                            </a>
-                                        </Button>
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-                    )}
                 </div>
-
-                {!isAdmin && (
-                    <FavoritesTodayCard
-                        favorites={favoriteSeats}
-                        date={today.date}
-                        canBook={today.canBook}
-                        hasBooking={today.myBooking !== null}
-                    />
-                )}
 
                 <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
                     <Card>
@@ -502,56 +533,7 @@ export default function Dashboard({
                     </Card>
                 </div>
 
-                <div className={`grid gap-4 ${isAdmin ? '' : 'lg:grid-cols-2'}`}>
-                    {!isAdmin && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <CalendarDays className="size-4" /> My upcoming bookings
-                                </CardTitle>
-                                <CardDescription>Your next reservations.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="flex flex-col gap-2">
-                                {upcoming.length === 0 && (
-                                    <p className="text-sm text-muted-foreground">
-                                        Nothing booked yet.{' '}
-                                        <Link href="/book" className="underline">
-                                            Find a seat
-                                        </Link>
-                                        .
-                                    </p>
-                                )}
-                                {upcoming.map((booking) => (
-                                    <div
-                                        key={booking.id}
-                                        className="flex items-center justify-between gap-2 rounded-lg border p-3"
-                                    >
-                                        <div className="min-w-0">
-                                            <p className="truncate text-sm font-medium">
-                                                {booking.seatLabel}
-                                                <span className="ml-1 font-normal text-muted-foreground">
-                                                    · {booking.floorName}
-                                                </span>
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                {shortDate(booking.date)} · {SLOT_LABELS[booking.slot]} ·{' '}
-                                                {booking.locationName}
-                                            </p>
-                                        </div>
-                                        <CancelBookingButton
-                                            bookingId={booking.id}
-                                            seatLabel={booking.seatLabel}
-                                            date={shortDate(booking.date)}
-                                        />
-                                    </div>
-                                ))}
-                                <Button asChild variant="ghost" size="sm" className="self-start">
-                                    <Link href="/my-bookings">All my bookings</Link>
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    )}
-
+                <div className="grid gap-4">
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
