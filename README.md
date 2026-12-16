@@ -82,11 +82,20 @@ the phase checklist.
   dashboard and the Book page and book them in one click.
 - **Company booking rules.** Admins set how many days ahead people can book, which weekdays are
   allowed, and whether past dates are allowed.
-- **Date-first flow.** Pick a day, see availability per location/building/floor, then open an
-  interactive floor map and tap a free seat.
+- **Your location, your dashboard.** Each member picks their office in the top bar. The dashboard
+  opens on that location with a "Your next 7 days" strip (your seat, or a one-tap "Book a seat"),
+  the floor map for the chosen day, your upcoming bookings and your favorite seats.
+- **Date-first flow.** Pick a day (arrows skip closed days), see availability per
+  location/building/floor, then open an interactive floor map and tap a free seat. The map opens on
+  the floor with the most free seats.
+- **Move a booking.** Already booked that day? Tap another free seat and choose "Move here". The
+  move is atomic: if the new seat was taken in the meantime, you keep your old one.
+- **Map or list.** Every floor has a Map/List switch. Phones open on a list of full-width seat rows
+  (free first, favorites starred, who holds the taken seats); the choice is remembered.
 - **Company timezone.** "Today" and booking-rule checks use the company's IANA timezone, not the
   server's.
-- **My bookings.** Upcoming and past reservations, grouped by week and paginated.
+- **My bookings.** Upcoming and past reservations, grouped by week and paginated; past days read
+  "Done".
 - **Cancel anywhere.** Cancel your own booking from the dashboard, floor map or my-bookings page;
   admins can cancel anyone's booking from the admin bookings list.
 
@@ -97,8 +106,8 @@ the phase checklist.
   of N seats with a configurable gap.
 - **Snap to a 1% grid**, auto labels (`A-01`, `A-02`, …), duplicate-label warnings, an inspector for
   label, kind (desk/standing/room), amenities and active state, plus 100-step undo/redo.
-- **Bulk save** of the whole layout in one transaction, with a dirty-state guard before leaving the
-  page.
+- **Bulk save** of the whole layout in one transaction. Unsaved changes are guarded both when you
+  close the tab and when you navigate elsewhere in the app, and an empty floor shows how to start.
 - **Floor-plan upload** per floor: PNG, JPG or WebP up to 5 MB, with the image's pixel width and
   height. Images are stored on the `public` disk and served from `/storage/floor-plans/…`.
 - **Percentage geometry.** Seat coordinates are stored as percentages of the plan, so a layout scales
@@ -113,12 +122,21 @@ the phase checklist.
 
 ### Admin
 
-- **Office hierarchy CRUD** for locations (with timezone), buildings and floors.
-- **Member management:** copy or regenerate the invite code, promote/demote admins, remove members,
-  with last-admin protection.
-- **Company settings:** company name, timezone and booking rules.
-- **All bookings:** filter by date range, location, floor, person or slot; paginated; cancel any
-  booking or a whole recurring series.
+- **Admins run the office, they don't book.** The admin dashboard is an office overview (stat tiles
+  against the same day last week, occupancy around today, occupancy by floor and live activity) with
+  no booking map or personal booking links.
+- **Guided setup.** Creating a location takes you straight to adding its first building, then its
+  first floor, then the seat builder.
+- **Office hierarchy CRUD** for locations, buildings and floors. Timezone fields suggest every IANA
+  zone and new locations default to the browser's timezone.
+- **Member management:** search by name or email, copy or regenerate the invite code (with a
+  confirmation, since the old code stops working), promote/demote admins and remove members. The
+  last admin gets a clear message instead of an error page, and stepping down asks first.
+- **Company settings:** company name, timezone and booking rules, with one save bar. Saving with no
+  bookable weekday is blocked.
+- **All bookings:** filter by date range ("Today" and "Next 7 days" shortcuts), location, floor,
+  person or slot; paginated; cancel any upcoming booking or a whole recurring series. The cancel
+  dialog names whose booking it is.
 - **Utilization reports:** occupancy over time, weekday pattern, per-floor breakdown, most- and
   least-used seats and top bookers for any date range and office, with CSV export. Half-day bookings
   count as half a seat-day.
@@ -149,6 +167,10 @@ the phase checklist.
 ### UX
 
 - **Dark mode:** light, dark or follow the system, persisted in `localStorage`.
+- **Charts:** Recharts through shadcn's chart component: trend lines with a crosshair tooltip,
+  sparklines, thin rounded columns and meter lists, each with an accessible data table.
+- **Fast pages:** independent queries on the dashboard, floor map, book page, my bookings and reports
+  run in parallel.
 - **Responsive:** collapsible sidebar with an icon rail on desktop and a sheet on mobile; floor maps
   support pinch zoom on touch screens.
 - **Accessibility:** skip-to-content link, ARIA labels and roles on controls, keyboard shortcuts in
@@ -161,31 +183,31 @@ the phase checklist.
     <td width="50%" align="center">
       <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="Dashboard with occupancy, upcoming bookings and live activity" /></a>
       <br />
-      <sub><b>Dashboard</b> — today's occupancy, your seat, upcoming bookings and live activity.</sub>
+      <sub><b>Dashboard</b> — your next 7 days, the floor map for your location and today's occupancy.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Admin dashboard in dark mode with occupancy charts" /></a>
       <br />
-      <sub><b>Dashboard, dark mode</b> — light, dark or system, remembered per browser.</sub>
+      <sub><b>Admin dashboard, dark mode</b> — office overview; light, dark or system per browser.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <a href="docs/screenshots/book.png"><img src="docs/screenshots/book.png" alt="Book a seat page with a date picker and floor availability" /></a>
       <br />
-      <sub><b>Book a seat</b> — pick a date, then a floor with free seats.</sub>
+      <sub><b>Book a seat</b> — favorite seats first, then every floor with free seats for the day.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/floor-map.png"><img src="docs/screenshots/floor-map.png" alt="Interactive floor map with seats coloured free, taken, mine or inactive" /></a>
       <br />
-      <sub><b>Floor map</b> — tap a free seat to book it; hover to see who has one.</sub>
+      <sub><b>Floor map</b> — tap a free seat to book it, or to move the booking you already have.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <a href="docs/screenshots/floor-map-tall-mobile.png"><img src="docs/screenshots/floor-map-tall-mobile.png" alt="A very long floor plan on a mobile screen" /></a>
       <br />
-      <sub><b>Long floors on mobile</b> — the 1:4 tower plan with pinch zoom and pan.</sub>
+      <sub><b>Long floors on mobile</b> — the 1:4 tower plan with pinch zoom, or switch to the list.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/my-bookings.png"><img src="docs/screenshots/my-bookings.png" alt="My bookings page grouped by week" /></a>
@@ -209,12 +231,12 @@ the phase checklist.
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-members.png"><img src="docs/screenshots/admin-members.png" alt="Admin members page with invite code and roles" /></a>
       <br />
-      <sub><b>Members</b> — invite code, roles and removal with last-admin protection.</sub>
+      <sub><b>Members</b> — invite code, search, roles and last-admin protection.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-bookings.png"><img src="docs/screenshots/admin-bookings.png" alt="Admin bookings table with filters" /></a>
       <br />
-      <sub><b>All bookings</b> — filter by date, office, floor or person; cancel any booking.</sub>
+      <sub><b>All bookings</b> — filters, quick date ranges, and cancel any upcoming booking.</sub>
     </td>
   </tr>
   <tr>
@@ -248,6 +270,7 @@ the phase checklist.
 | Database       | SQLite in WAL mode (`storage/app/database.sqlite`)                           |
 | Frontend       | Inertia v3 · React 19 · TypeScript 5.9                                       |
 | Styling        | Tailwind CSS v4 · shadcn/ui (Radix) · lucide-react                           |
+| Charts         | Recharts 3 via the shadcn chart component                                    |
 | Build tool     | Vite Plus (`vp`) 1.8                                                         |
 | Realtime       | [Laravel Reverb](https://laravel.com/rust/docs/websockets) · Laravel Echo    |
 | Queue          | Laravel queues, database driver (`jobs` table)                               |
@@ -424,25 +447,27 @@ AWS/SQS). They are not required to run the app.
 
 1. **Register** at `/register`, then create a company on the onboarding page (you become its first
    admin) or join one with an invite code.
-2. Open **Admin → Locations** and add a location (name, address, timezone), then a building and a
-   floor inside it.
-3. On the floor, **upload a floor plan** (PNG/JPG/WebP up to 5 MB plus its pixel dimensions), then
-   open the **seat builder** to place, move, resize, rotate and label seats. Save the layout.
-4. Use **Admin → Members** to copy or regenerate the invite code, promote/demote admins or remove
-   members. The last admin cannot be removed.
-5. Use **Admin → Settings** to set the company timezone and booking rules (days ahead, allowed
+2. Open **Admin → Locations** and add a location (name, address, timezone). DeskFlow then walks you
+   through its first building and first floor, where you can **upload a floor plan** (PNG/JPG/WebP
+   up to 5 MB plus its pixel dimensions), and lands you in the **seat builder** to place, move,
+   resize, rotate and label seats. Save the layout.
+3. Use **Admin → Members** to find people, copy or regenerate the invite code, promote/demote admins
+   or remove members. The last admin cannot be demoted or removed.
+4. Use **Admin → Settings** to set the company timezone and booking rules (days ahead, allowed
    weekdays, past dates, half-day slots).
-6. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
-7. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
+5. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
+6. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
 
 ### As a user
 
 1. **Register** or log in, then join a company with an invite code if you are not a member yet.
-2. Open **Book a seat**, choose a date, pick a location/building/floor and tap a free seat on the map.
-   Pick full day, morning or afternoon if your company uses half-day slots, optionally repeat it
-   weekly, and confirm. Star seats you like to find them again on the dashboard and Book page.
-3. See your reservations on the **dashboard** or **My bookings** (upcoming/past tabs) and cancel from
-   any of them, or from the floor map.
+2. Pick your office in the top bar. Book straight from the **dashboard**: choose a day in "Your next
+   7 days" and tap a free seat on the map (or use **Book a seat** for every floor). Pick full day,
+   morning or afternoon if your company uses half-day slots, optionally repeat it weekly, and
+   confirm. Star seats you like to find them again on the dashboard and Book page.
+3. Changed your mind? Tap another free seat that day to move your booking. See your reservations on
+   the **dashboard** or **My bookings** (upcoming/past tabs) and cancel from any of them, or from the
+   floor map.
 4. Watch the dashboard activity feed and the floor map update live as other people book and cancel.
 
 ## Architecture
@@ -672,9 +697,11 @@ Everything is run from the repository root.
 
 ## Testing & quality
 
-The suite has 91 feature tests in 12 files under `tests/`, covering authentication, tenancy
-isolation, the office hierarchy, the seat builder save path, booking rules and conflicts, the booking
-flow, the book page, floor plans, realtime events/jobs, timezones and the models.
+The suite has 136 feature tests in 17 files under `tests/` plus unit tests in `src/`, covering
+authentication, tenancy isolation and member roles, the office hierarchy and guided setup, the seat
+builder save path, booking rules and conflicts, the booking flow (including moving a booking), the
+book page, half-day slots, recurring bookings, favorite seats, floor plans, realtime events/jobs,
+reports, timezones and the models.
 
 ```bash
 cargo test                             # Rust feature tests
@@ -717,11 +744,12 @@ the Redis queue driver (the `redis` feature is already enabled).
 
 ### Cutting a release
 
-1. Bump `version` in `Cargo.toml` and add a `CHANGELOG.md` entry.
-2. Tag and push it: `git tag v0.1.0 && git push origin v0.1.0`.
+1. Bump `version` in `Cargo.toml` and add a `## [x.y.z]` section to `CHANGELOG.md`.
+2. Tag and push it: `git tag v0.2.0 && git push origin v0.2.0`.
 3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
-   GitHub Releases. A manual `workflow_dispatch` run builds the same artifacts without publishing.
+   GitHub Releases. The release notes are that version's `CHANGELOG.md` section, followed by
+   GitHub's generated list of changes. A manual `workflow_dispatch` run builds the same artifacts without publishing.
 
 ## Roadmap
 
@@ -733,6 +761,8 @@ the Redis queue driver (the `redis` feature is already enabled).
 - [x] Admin CRUD for locations, buildings and floors, plus floor-plan upload and builder save
 - [x] Booking flow, live dashboard, live floor map, my bookings, admin bookings view
 - [x] Time slots, recurring bookings, favorite seats, utilization reports
+- [x] Location picker, personal dashboard, moving bookings, seat list view, Recharts charts
+- [x] Admin polish: guided setup, member search, safer settings and member changes
 
 ## Contributing
 

@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+A release about the people who use DeskFlow every day: members book from a personal dashboard for
+their own office, and admins get a guided setup and safer management screens.
+
+### Added
+
+- Location picker in the top bar. Each member has a current location, saved on their membership;
+  the dashboard, its stats and the Book page follow it.
+- Personal member dashboard: a "Your next 7 days" strip (your seat, or a one-tap "Book a seat"), the
+  booking floor map for your location, your upcoming bookings and your favorite seats, above the
+  company stats.
+- Move a booking: tap another free seat on a day you're already booked and choose "Move here". The
+  move is atomic and keeps your old seat if the new one was taken in the meantime.
+- Map/List switch on every floor. Phones open on a list of full-width seat rows (free first,
+  favorites starred, who holds taken seats); the choice is remembered.
+- Previous/next day buttons on the Book page that skip closed days.
+- Modern charts with Recharts: trend lines with a crosshair tooltip, sparklines, rounded columns and
+  meter lists on the dashboard and reports. Dashboard tiles compare with the same day last week.
+- Guided admin setup: creating a location leads to its first building, then its first floor, then
+  the seat builder.
+- Member search by name or email on the admin Members page.
+- Timezone fields suggest every IANA zone, and new locations default to the browser's timezone.
+- "Today" and "Next 7 days" shortcuts on the admin Bookings filters.
+- Empty-state help in the seat builder for floors without seats.
+
+### Changed
+
+- New look: a white and blue palette with Geist, new light and dark tokens, seat colours with "mine"
+  in the accent, and cards that lift slightly when they link somewhere.
+- Admins run the office and no longer book: the admin dashboard is an office overview without the
+  booking map, personal booking cards, or Book a seat and My bookings links.
+- The floor map opens on the floor with the most free seats instead of a full one.
+- Cancel your booking from the booking banner or from your own seat, which now reads "Your seat".
+- Past bookings in My bookings read "Done" instead of "Booked".
+- The seat builder also warns about unsaved seats when you navigate within the app, not only when
+  you close the tab.
+- Members: stepping down as admin and regenerating the invite code ask for confirmation; removing
+  yourself reads "Leave company".
+- Settings has a single save bar that shows when there are unsaved changes.
+- The admin cancel dialog names whose booking you are cancelling, and past bookings can no longer
+  be cancelled from the admin table.
+- Dashboard, floor map, Book page, My bookings and reports run their independent queries in
+  parallel.
+- Every README screenshot was retaken against the new interface.
+
+### Fixed
+
+- The last admin trying to demote or remove themselves now sees a clear message instead of a
+  "403 Forbidden" page, and an admin who steps down lands on the dashboard instead of an error.
+- Company settings can no longer be saved with no bookable weekday.
+- Filter dropdowns on the admin Bookings and Reports pages are labelled for screen readers.
+- The date and slot controls on the floor page no longer overflow at phone width.
+- Readable dates in booking flash messages, and no duplicate client-side "booked" toast.
+- The half-day hint is hidden when half days are turned off.
+- macOS release packages clear the Gatekeeper quarantine flag in `start.sh`, so the unsigned binary
+  is no longer killed on first run.
+
+### Removed
+
+- The static project website and its GitHub Pages workflow.
+
+## [0.1.0] - 2026-12-09
+
+First public snapshot: a working multi-tenant desk-booking app.
+
 ### Added
 
 - Ready-to-run release packages for Linux, macOS and Windows: one archive with the binary, built
@@ -24,13 +90,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin utilization reports with date and office filters, charts, breakdowns and CSV export.
 - Full documentation set: a rewritten README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, this
   changelog and GitHub issue/PR templates.
-
-## [0.1.0] - 2026-12-09
-
-First public snapshot: a working multi-tenant desk-booking app.
-
-### Added
-
 - Laravel for Rust application scaffold (Axum + Tokio) with SQLite, session auth, cache and the
   database queue.
 - Inertia v3 + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui frontend, with light/dark/system
@@ -56,5 +115,6 @@ First public snapshot: a working multi-tenant desk-booking app.
 - Feature test suite covering auth, tenancy, office hierarchy, bookings, floor plans, realtime,
   timezones and models, plus a CI workflow for Rust and frontend checks.
 
-[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Kamleshpaul/deskflow/releases/tag/v0.1.0
