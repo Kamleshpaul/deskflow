@@ -128,7 +128,10 @@ async fn move_booking(
                 Some(_) => {
                     inertia::flash(
                         "error",
-                        format!("{error} Seat {} was taken meanwhile, so pick another seat.", old_seat.label),
+                        format!(
+                            "{error} Seat {} was taken meanwhile, so pick another seat.",
+                            old_seat.label
+                        ),
                     )?;
                 }
                 None => return Err(error),
