@@ -23,10 +23,20 @@ interface Props {
     label?: string;
     /** Runs once the booking is cancelled, e.g. to close a surrounding dialog. */
     onCancelled?: () => void;
+    /** Whose booking it is, when an admin cancels someone else's. */
+    ownerName?: string;
 }
 
 /** Cancel a booking after a confirmation dialog. The backend enforces the policy. */
-export default function CancelBookingButton({ bookingId, seatLabel, date, disabled, label, onCancelled }: Props) {
+export default function CancelBookingButton({
+    bookingId,
+    seatLabel,
+    date,
+    disabled,
+    label,
+    onCancelled,
+    ownerName,
+}: Props) {
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
 
@@ -51,9 +61,12 @@ export default function CancelBookingButton({ bookingId, seatLabel, date, disabl
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Cancel this booking?</DialogTitle>
+                    <DialogTitle>{ownerName ? `Cancel ${ownerName}'s booking?` : 'Cancel this booking?'}</DialogTitle>
                     <DialogDescription>
-                        Seat {seatLabel} on {date} becomes free for someone else. You can book another seat afterwards.
+                        Seat {seatLabel} on {date} becomes free for someone else.
+                        {ownerName
+                            ? ` ${ownerName} will see it as cancelled in their bookings.`
+                            : ' You can book another seat afterwards.'}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

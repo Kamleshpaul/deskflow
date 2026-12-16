@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useConnectionStatus } from '@laravel/echo-react';
-import { format, parseISO } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import { Filter, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -113,10 +113,18 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
     const visibleFloors =
         locationId === ALL ? floors : floors.filter((floor) => String(floor.locationId) === locationId);
 
-    function apply() {
+    const today = format(new Date(), 'yyyy-MM-dd');
+
+    function apply(range?: { from: string; to: string }) {
+        const start = range ? range.from : from;
+        const end = range ? range.to : to;
+        if (range) {
+            setFrom(range.from);
+            setTo(range.to);
+        }
         const params: Record<string, string> = {};
-        if (from) params.from = from;
-        if (to) params.to = to;
+        if (start) params.from = start;
+        if (end) params.to = end;
         if (locationId !== ALL) params.location_id = locationId;
         if (floorId !== ALL) params.floor_id = floorId;
         if (slot !== ALL) params.slot = slot;
@@ -190,7 +198,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Location</Label>
+                                <Label htmlFor="location-filter">Location</Label>
                                 <Select
                                     value={locationId}
                                     onValueChange={(value) => {
@@ -198,7 +206,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                         setFloorId(ALL);
                                     }}
                                 >
-                                    <SelectTrigger>
+                                    <SelectTrigger id="location-filter">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -212,9 +220,9 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Floor</Label>
+                                <Label htmlFor="floor-filter">Floor</Label>
                                 <Select value={floorId} onValueChange={setFloorId}>
-                                    <SelectTrigger>
+                                    <SelectTrigger id="floor-filter">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -228,9 +236,9 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Slot</Label>
+                                <Label htmlFor="slot-filter">Slot</Label>
                                 <Select value={slot} onValueChange={setSlot}>
-                                    <SelectTrigger>
+                                    <SelectTrigger id="slot-filter">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -252,12 +260,24 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 />
                             </div>
                         </div>
-                        <div className="mt-3 flex items-center gap-2">
-                            <Button size="sm" onClick={apply}>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <Button size="sm" onClick={() => apply()}>
                                 Apply filters
                             </Button>
                             <Button size="sm" variant="ghost" onClick={reset}>
                                 <RotateCcw /> Reset
+                            </Button>
+                            <span className="mx-1 hidden h-4 w-px bg-border sm:block" aria-hidden />
+                            <span className="text-xs text-muted-foreground">Quick:</span>
+                            <Button size="sm" variant="outline" onClick={() => apply({ from: today, to: today })}>
+                                Today
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => apply({ from: today, to: format(addDays(new Date(), 6), 'yyyy-MM-dd') })}
+                            >
+                                Next 7 days
                             </Button>
                         </div>
                     </CardContent>
@@ -335,12 +355,13 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                             {format(parseISO(booking.createdAt), 'd MMM HH:mm')}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            {booking.status === 'booked' ? (
+                                            {booking.status === 'booked' && booking.date >= today ? (
                                                 <div className="flex flex-wrap items-center justify-end gap-1">
                                                     <CancelBookingButton
                                                         bookingId={booking.id}
                                                         seatLabel={booking.seat.label}
                                                         date={format(parseISO(booking.date), 'EEE d MMM')}
+                                                        ownerName={booking.user.name}
                                                     />
                                                     {booking.repeatsWeekly && booking.seriesId !== null && (
                                                         <CancelSeriesButton

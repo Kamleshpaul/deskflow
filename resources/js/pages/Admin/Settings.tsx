@@ -4,11 +4,12 @@ import type { FormEvent } from 'react';
 
 import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import TimezoneInput from '@/components/timezone-input';
 import AppLayout from '@/layouts/AppLayout';
 
 interface Props {
@@ -50,6 +51,16 @@ export default function Settings({ company, settings }: Props) {
         sunday: (settings.allowedWeekdays & 64) !== 0,
     });
 
+    const noWeekdays = !(
+        form.data.monday ||
+        form.data.tuesday ||
+        form.data.wednesday ||
+        form.data.thursday ||
+        form.data.friday ||
+        form.data.saturday ||
+        form.data.sunday
+    );
+
     function submit(event: FormEvent) {
         event.preventDefault();
         form.patch('/admin/settings', { preserveScroll: true });
@@ -79,7 +90,7 @@ export default function Settings({ company, settings }: Props) {
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="timezone">Timezone</Label>
-                                <Input
+                                <TimezoneInput
                                     id="timezone"
                                     value={form.data.timezone}
                                     placeholder="Europe/Berlin"
@@ -167,18 +178,25 @@ export default function Settings({ company, settings }: Props) {
                                 </div>
                             </div>
                         </CardContent>
-                        <CardFooter>
-                            <Button type="submit" disabled={form.processing}>
-                                {form.processing ? (
-                                    <>
-                                        <LoaderCircle className="animate-spin" /> Saving…
-                                    </>
-                                ) : (
-                                    'Save settings'
-                                )}
-                            </Button>
-                        </CardFooter>
                     </Card>
+                    {/* One save for both cards, so it's clear the company details are saved too. */}
+                    <div className="flex flex-wrap items-center justify-end gap-3 lg:col-span-2">
+                        {noWeekdays && (
+                            <p className="text-sm text-destructive">Pick at least one weekday people can book.</p>
+                        )}
+                        {form.isDirty && !noWeekdays && (
+                            <p className="text-sm text-muted-foreground">You have unsaved changes.</p>
+                        )}
+                        <Button type="submit" disabled={form.processing || noWeekdays || !form.isDirty}>
+                            {form.processing ? (
+                                <>
+                                    <LoaderCircle className="animate-spin" /> Saving…
+                                </>
+                            ) : (
+                                'Save settings'
+                            )}
+                        </Button>
+                    </div>
                 </form>
             </div>
         </AppLayout>

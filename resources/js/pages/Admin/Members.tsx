@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Copy, MoreHorizontal, RefreshCw, ShieldCheck, Ticket, Trash2, UserRound } from 'lucide-react';
+import { Copy, MoreHorizontal, RefreshCw, Search, ShieldCheck, Ticket, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -24,6 +24,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types/auth';
@@ -40,6 +41,16 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
     const adminCount = members.filter((member) => member.role === 'admin').length;
     const [pendingRemoval, setPendingRemoval] = useState<Member | null>(null);
     const [removing, setRemoving] = useState(false);
+    const [query, setQuery] = useState('');
+    const [confirmStepDown, setConfirmStepDown] = useState<Member | null>(null);
+    const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+
+    const needle = query.trim().toLowerCase();
+    const shown = needle
+        ? members.filter(
+              (member) => member.name.toLowerCase().includes(needle) || member.email.toLowerCase().includes(needle),
+          )
+        : members;
 
     function isLastAdmin(member: Member): boolean {
         return member.role === 'admin' && adminCount === 1 && member.id === currentMembershipId;
@@ -47,6 +58,12 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
 
     function changeRole(member: Member, role: CompanyRole) {
         if (role === member.role) {
+            return;
+        }
+
+        // Stepping down yourself takes away this page, so ask first.
+        if (member.id === currentMembershipId && role === 'user') {
+            setConfirmStepDown(member);
             return;
         }
 
@@ -78,7 +95,7 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
     }
 
     function regenerateInviteCode() {
-        router.post('/admin/invite-code', {}, { preserveScroll: true });
+        router.post('/admin/invite-code', {}, { preserveScroll: true, onFinish: () => setConfirmRegenerate(false) });
     }
 
     return (
@@ -101,7 +118,7 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                         <Button type="button" variant="outline" size="sm" onClick={copyInviteCode}>
                             <Copy /> Copy
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={regenerateInviteCode}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmRegenerate(true)}>
                             <RefreshCw /> Regenerate
                         </Button>
                     </AlertAction>
@@ -111,8 +128,20 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                     <CardHeader>
                         <CardTitle>Company members</CardTitle>
                         <CardDescription>
-                            {members.length} member{members.length === 1 ? '' : 's'} in this company.
+                            {members.length} member{members.length === 1 ? '' : 's'} in this company
+                            {needle ? `, ${shown.length} matching.` : '.'}
                         </CardDescription>
+                        <div className="relative mt-2 max-w-sm">
+                            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                value={query}
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder="Search by name or email"
+                                aria-label="Search members"
+                                className="pl-8"
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <Table>
@@ -126,14 +155,14 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {members.length === 0 && (
+                                {shown.length === 0 && (
                                     <TableRow>
                                         <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                                            No members yet.
+                                            {needle ? `Nobody matches "${query.trim()}".` : 'No members yet.'}
                                         </TableCell>
                                     </TableRow>
                                 )}
-                                {members.map((member) => (
+                                {shown.map((member) => (
                                     <TableRow key={member.id}>
                                         <TableCell className="font-medium">
                                             <span className="flex items-center gap-2">
@@ -181,7 +210,7 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                                                         <ShieldCheck /> Make admin
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
-                                                        disabled={member.role === 'user'}
+                                                        disabled={member.role === 'user' || isLastAdmin(member)}
                                                         onClick={() => changeRole(member, 'user')}
                                                     >
                                                         <UserRound /> Make member
@@ -208,9 +237,14 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
             <Dialog open={pendingRemoval !== null} onOpenChange={(open) => !open && setPendingRemoval(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Remove {pendingRemoval?.name}?</DialogTitle>
+                        <DialogTitle>
+                            {pendingRemoval?.id === currentMembershipId
+                                ? `Leave ${currentCompany?.name ?? 'this company'}?`
+                                : `Remove ${pendingRemoval?.name}?`}
+                        </DialogTitle>
                         <DialogDescription>
-                            They will lose access to {currentCompany?.name ?? 'this company'}. This cannot be undone.
+                            {pendingRemoval?.id === currentMembershipId ? 'You' : 'They'} will lose access to{' '}
+                            {currentCompany?.name ?? 'this company'}. This cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -219,6 +253,55 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                         </Button>
                         <Button type="button" variant="destructive" disabled={removing} onClick={confirmRemoval}>
                             <Trash2 /> Remove member
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={confirmStepDown !== null} onOpenChange={(open) => !open && setConfirmStepDown(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Step down as admin?</DialogTitle>
+                        <DialogDescription>
+                            You'll become a member and lose access to the admin pages. Another admin can make you an
+                            admin again.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmStepDown(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={() => {
+                                if (confirmStepDown) {
+                                    router.patch(`/admin/members/${confirmStepDown.id}`, { role: 'user' });
+                                }
+                                setConfirmStepDown(null);
+                            }}
+                        >
+                            <UserRound /> Step down
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={confirmRegenerate} onOpenChange={setConfirmRegenerate}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Regenerate the invite code?</DialogTitle>
+                        <DialogDescription>
+                            {inviteCode} stops working right away. Anyone you shared it with will need the new code.
+                            People who already joined keep their access.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmRegenerate(false)}>
+                            Cancel
+                        </Button>
+                        <Button type="button" onClick={regenerateInviteCode}>
+                            <RefreshCw /> Regenerate
                         </Button>
                     </DialogFooter>
                 </DialogContent>

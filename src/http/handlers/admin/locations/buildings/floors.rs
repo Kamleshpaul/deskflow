@@ -76,16 +76,17 @@ pub async fn store(
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
-    create!(Floor {
+    let floor = create!(Floor {
         building: &building,
         name: &form.name,
         level: form.level,
     })
     .await?;
 
-    inertia::flash("success", "Floor created.")?;
+    // Seats are what people book, so go straight to laying them out.
+    inertia::flash("success", "Floor created. Now place its seats.")?;
 
-    Ok(redirect!(index, location = &location, building = &building))
+    Ok(Redirect::to(format!("/admin/floors/{}/seats", floor.id)))
 }
 
 pub async fn edit(

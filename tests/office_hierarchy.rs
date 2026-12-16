@@ -49,19 +49,20 @@ async fn admins_can_manage_locations(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Locations/Form");
 
-    app.post("/admin/locations")
+    let created = app
+        .post("/admin/locations")
         .acting_as(&demo.admin)
         .form([
             ("name", "London"),
             ("address", "1 Main Street"),
             ("timezone", "Europe/London"),
         ])
-        .await
-        .assert_redirect_to("/admin/locations");
+        .await;
 
     let location = Location::first_where(Location::name.eq("London"))
         .await?
         .expect("location created");
+    created.assert_redirect_to(format!("/admin/locations/{}/buildings/create", location.id));
     assert_eq!(location.company_id, demo.company.id);
     assert_eq!(location.address.as_deref(), Some("1 Main Street"));
 
@@ -98,15 +99,19 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
     let demo = support::demo().await?;
     let (location, _) = parents(&demo).await?;
 
-    app.post(format!("/admin/locations/{}/buildings", location.id))
+    let created = app
+        .post(format!("/admin/locations/{}/buildings", location.id))
         .acting_as(&demo.admin)
         .form([("name", "Annex"), ("address", "")])
-        .await
-        .assert_redirect_to(format!("/admin/locations/{}/buildings", location.id));
+        .await;
 
     let annex = Building::first_where(Building::name.eq("Annex"))
         .await?
         .expect("building created");
+    created.assert_redirect_to(format!(
+        "/admin/locations/{}/buildings/{}/floors/create",
+        location.id, annex.id
+    ));
     assert_eq!(annex.location_id, location.id);
 
     app.get(format!("/admin/locations/{}/buildings", location.id))
@@ -124,21 +129,19 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Admin/Locations/Buildings/Form");
 
-    app.post(format!(
-        "/admin/locations/{}/buildings/{}/floors",
-        location.id, annex.id
-    ))
-    .acting_as(&demo.admin)
-    .form([("name", "Second floor"), ("level", "2")])
-    .await
-    .assert_redirect_to(format!(
-        "/admin/locations/{}/buildings/{}/floors",
-        location.id, annex.id
-    ));
+    let created = app
+        .post(format!(
+            "/admin/locations/{}/buildings/{}/floors",
+            location.id, annex.id
+        ))
+        .acting_as(&demo.admin)
+        .form([("name", "Second floor"), ("level", "2")])
+        .await;
 
     let floor = Floor::first_where(Floor::name.eq("Second floor"))
         .await?
         .expect("floor created");
+    created.assert_redirect_to(format!("/admin/floors/{}/seats", floor.id));
     assert_eq!(floor.building_id, annex.id);
     assert_eq!(floor.level, 2);
 

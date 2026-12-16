@@ -98,7 +98,7 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(current: CurrentCompany, Valid(form): Valid<LocationInput>) -> laravel::Result<Redirect> {
-    create!(Location {
+    let location = create!(Location {
         company: &current.company,
         name: &form.name,
         address: form.address(),
@@ -106,9 +106,10 @@ pub async fn store(current: CurrentCompany, Valid(form): Valid<LocationInput>) -
     })
     .await?;
 
-    inertia::flash("success", "Location created.")?;
+    // Walk the admin through setup: an office needs a building next.
+    inertia::flash("success", "Location created. Now add its first building.")?;
 
-    Ok(redirect!(index))
+    Ok(Redirect::to(format!("/admin/locations/{}/buildings/create", location.id)))
 }
 
 pub async fn edit(current: CurrentCompany, location: Location) -> laravel::Result<Page> {

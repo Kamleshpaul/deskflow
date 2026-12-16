@@ -77,16 +77,20 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     scope::ensure_location(&current, &location)?;
 
-    create!(Building {
+    let building = create!(Building {
         location: &location,
         name: &form.name,
         address: form.address(),
     })
     .await?;
 
-    inertia::flash("success", "Building created.")?;
+    // A building needs a floor before anyone can book in it.
+    inertia::flash("success", "Building created. Now add its first floor.")?;
 
-    Ok(redirect!(index, location = &location))
+    Ok(Redirect::to(format!(
+        "/admin/locations/{}/buildings/{}/floors/create",
+        location.id, building.id
+    )))
 }
 
 pub async fn edit(current: CurrentCompany, location: Location, building: Building) -> laravel::Result<Page> {

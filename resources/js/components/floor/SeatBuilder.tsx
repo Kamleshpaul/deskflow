@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
@@ -392,7 +393,20 @@ export default function SeatBuilder({
             event.returnValue = '';
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+        // Links inside the app don't unload the page, so ask before an Inertia visit too. Saving
+        // is a PUT and the upload a POST, so only plain page visits (GET) are guarded.
+        const removeVisitGuard = router.on('before', (event) => {
+            if (event.detail.visit.method !== 'get') {
+                return;
+            }
+            if (!window.confirm('You have unsaved seat changes. Leave without saving?')) {
+                event.preventDefault();
+            }
+        });
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            removeVisitGuard();
+        };
     }, [dirty]);
 
     const handleSave = async () => {
@@ -427,6 +441,15 @@ export default function SeatBuilder({
 
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    {state.seats.length === 0 && (
+                        <p className="rounded-lg border border-dashed bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
+                            <span className="font-medium text-foreground">No seats yet.</span> Pick{' '}
+                            <span className="font-medium text-foreground">Add desk</span> or{' '}
+                            <span className="font-medium text-foreground">Add room</span> in the toolbar and click the
+                            plan to place one, or use <span className="font-medium text-foreground">Add row</span> to
+                            drop a row of desks at once. Save when you're done.
+                        </p>
+                    )}
                     <FloorCanvas
                         seats={state.seats}
                         mode="edit"

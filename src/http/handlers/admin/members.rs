@@ -51,9 +51,20 @@ pub async fn update(
     Valid(form): Valid<UpdateMember>,
 ) -> laravel::Result<Redirect> {
     laravel::abort_unless(membership.company_id == current.company.id, 404)?;
-    ensure_not_last_admin(&current, &membership).await?;
+    if is_last_admin(&current, &membership).await? && !form.role.is_admin() {
+        inertia::flash("error", "You're the only admin. Make someone else an admin first.")?;
+        return Ok(Redirect::back());
+    }
+
+    // Stepping down yourself ends your access to the admin pages, so leave them.
+    let demoted_self = membership.user_id == current.membership.user_id && !form.role.is_admin();
 
     update!(membership { role: form.role }).await?;
+
+    if demoted_self {
+        inertia::flash("success", "You're now a member of this company.")?;
+        return Ok(Redirect::to("/dashboard"));
+    }
 
     inertia::flash("success", "Member role updated.")?;
 
@@ -62,18 +73,29 @@ pub async fn update(
 
 pub async fn destroy(current: CurrentCompany, membership: Membership) -> laravel::Result<Redirect> {
     laravel::abort_unless(membership.company_id == current.company.id, 404)?;
-    ensure_not_last_admin(&current, &membership).await?;
+    if is_last_admin(&current, &membership).await? {
+        inertia::flash("error", "You're the only admin. Make someone else an admin first.")?;
+        return Ok(Redirect::back());
+    }
+
+    let removed_self = membership.user_id == current.membership.user_id;
 
     membership.delete().await?;
+
+    if removed_self {
+        // The company is gone for you now; onboarding lets you join or create another.
+        return Ok(Redirect::to("/dashboard"));
+    }
 
     inertia::flash("success", "Member removed.")?;
 
     Ok(Redirect::back())
 }
 
-async fn ensure_not_last_admin(current: &CurrentCompany, target: &Membership) -> laravel::Result<()> {
+/// Whether `target` is you and the company's only admin, who must stay so it isn't left without one.
+async fn is_last_admin(current: &CurrentCompany, target: &Membership) -> laravel::Result<bool> {
     if target.user_id != current.membership.user_id || !target.role.is_admin() {
-        return Ok(());
+        return Ok(false);
     }
 
     let admins = Membership::query()
@@ -81,5 +103,5 @@ async fn ensure_not_last_admin(current: &CurrentCompany, target: &Membership) ->
         .count()
         .await?;
 
-    laravel::abort_if(admins <= 1, 403)
+    Ok(admins <= 1)
 }

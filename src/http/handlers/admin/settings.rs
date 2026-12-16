@@ -74,6 +74,12 @@ pub async fn edit(current: CurrentCompany) -> laravel::Result<Page> {
 }
 
 pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>) -> laravel::Result<Redirect> {
+    // With no weekday allowed nobody could book at all, so refuse it instead of saving it.
+    if form.allowed_weekdays() == 0 {
+        inertia::flash("error", "Pick at least one weekday people can book.")?;
+        return Ok(Redirect::back());
+    }
+
     let mut company = current.company;
     update!(company {
         name: &form.name,

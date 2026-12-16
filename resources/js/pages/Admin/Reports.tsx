@@ -331,7 +331,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                 />
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Location</Label>
+                                <Label htmlFor="report-location">Location</Label>
                                 <Select
                                     value={locationId}
                                     onValueChange={(value) => {
@@ -340,7 +340,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         setFloorId(ALL);
                                     }}
                                 >
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger id="report-location" className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -354,7 +354,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Building</Label>
+                                <Label htmlFor="report-building">Building</Label>
                                 <Select
                                     value={buildingId}
                                     onValueChange={(value) => {
@@ -362,7 +362,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         setFloorId(ALL);
                                     }}
                                 >
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger id="report-building" className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -376,9 +376,9 @@ export default function Reports({ today, filters, options, report }: Props) {
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label>Floor</Label>
+                                <Label htmlFor="report-floor">Floor</Label>
                                 <Select value={floorId} onValueChange={setFloorId}>
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger id="report-floor" className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>

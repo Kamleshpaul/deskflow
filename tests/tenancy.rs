@@ -198,8 +198,12 @@ async fn the_last_admin_cannot_demote_or_remove_themselves(app: Application) -> 
     app.patch(format!("/admin/members/{}", admin_membership.id))
         .acting_as(&demo.admin)
         .form([("role", "user")])
+        .from("/admin/members")
+        .follow_redirects()
         .await
-        .assert_forbidden();
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
 
     assert_eq!(
         Membership::role_for(demo.admin.id, demo.company.id).await?,
@@ -208,10 +212,46 @@ async fn the_last_admin_cannot_demote_or_remove_themselves(app: Application) -> 
 
     app.delete(format!("/admin/members/{}", admin_membership.id))
         .acting_as(&demo.admin)
+        .from("/admin/members")
+        .follow_redirects()
         .await
-        .assert_forbidden();
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("error");
 
     assert!(Membership::find_for(demo.admin.id, demo.company.id).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_who_steps_down_lands_on_the_dashboard(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let member_membership = Membership::find_for(demo.member.id, demo.company.id)
+        .await?
+        .expect("member membership");
+    let admin_membership = Membership::find_for(demo.admin.id, demo.company.id)
+        .await?
+        .expect("admin membership");
+
+    // With a second admin in place, the first may step down, and is sent out of the admin area.
+    app.patch(format!("/admin/members/{}", member_membership.id))
+        .acting_as(&demo.admin)
+        .form([("role", "admin")])
+        .await
+        .assert_redirect();
+
+    app.patch(format!("/admin/members/{}", admin_membership.id))
+        .acting_as(&demo.admin)
+        .form([("role", "user")])
+        .from("/admin/members")
+        .await
+        .assert_redirect_to("/dashboard");
+
+    assert_eq!(
+        Membership::role_for(demo.admin.id, demo.company.id).await?,
+        Some(Role::User)
+    );
 
     Ok(())
 }
