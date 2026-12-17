@@ -22,8 +22,11 @@ jobs:
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
             # DeskFlow only ships SQLite support (see Cargo.toml features), so test against SQLite.
+            # Same pragmas as .env.example: in WAL mode with a busy timeout, a test that reuses a
+            # slot database waits for the previous test's connection to close instead of failing
+            # at boot with "database is locked".
             DB_CONNECTION: sqlite
-            DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc
+            DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&busy_timeout=5000
         steps:
             - uses: actions/checkout@v7
 
