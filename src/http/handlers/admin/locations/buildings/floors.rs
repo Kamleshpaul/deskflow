@@ -4,9 +4,9 @@ use laravel::prelude::*;
 use laravel::storage;
 use serde_json::json;
 
-use crate::http::handlers::admin::scope;
+use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Floor, Location};
+use crate::models::{Building, Floor, Location, Seat};
 
 #[laravel::input(fills = Floor)]
 #[validate(authenticated)]
@@ -22,8 +22,8 @@ pub async fn index(current: CurrentCompany, location: Location, building: Buildi
     scope::ensure_building(&location, &building)?;
 
     let floors = Floor::query()
-        .filter(Floor::building_id.eq(building.id))
-        .with_count(Floor::seats)
+        .filter(Floor::building_id.eq(building.id) & Floor::archived_at.is_null())
+        .with_count(Floor::seats.query(|seats| seats.filter(Seat::archived_at.is_null())))
         .order_by(Floor::level)
         .order_by(Floor::id)
         .get()
@@ -154,24 +154,27 @@ pub async fn destroy(
     scope::ensure_building(&location, &building)?;
     scope::ensure_floor(&building, &floor)?;
 
-    if scope::floors_have_upcoming_bookings(&[floor.id], current.today()).await? {
-        inertia::flash(
-            "error",
-            "This floor still has upcoming bookings. Cancel them before deleting it.",
-        )?;
+    let removal = scope::removal_for_floors(&[floor.id]).await?;
 
-        return Ok(redirect!(index, location = &location, building = &building));
+    match removal {
+        Removal::Blocked => {
+            inertia::flash("error", removal.message("This floor"))?;
+            return Ok(redirect!(index, location = &location, building = &building));
+        }
+        // The plan image stays with an archived floor; only a deleted one gives it up.
+        Removal::Archived => scope::archive_floors(&[floor.id]).await?,
+        Removal::Deleted => {
+            let plan_path = floor.plan_path.clone();
+
+            floor.delete().await?;
+
+            if let Some(path) = plan_path {
+                storage::disk("public")?.delete(&path).await?;
+            }
+        }
     }
 
-    let plan_path = floor.plan_path.clone();
-
-    floor.delete().await?;
-
-    if let Some(path) = plan_path {
-        storage::disk("public")?.delete(&path).await?;
-    }
-
-    inertia::flash("success", "Floor deleted.")?;
+    inertia::flash("success", removal.message("Floor"))?;
 
     Ok(redirect!(index, location = &location, building = &building))
 }

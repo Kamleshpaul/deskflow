@@ -15,7 +15,7 @@ pub async fn destroy(
     laravel::abort_unless(series.company_id == current.company.id, 404)?;
     user.authorize(BookingSeriesPolicy::cancel, &series).await?;
 
-    let cancelled = series.cancel(current.today()).await?;
+    let cancelled = series.cancel().await?;
 
     inertia::flash(
         "success",

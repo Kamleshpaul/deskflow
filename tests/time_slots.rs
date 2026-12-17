@@ -209,3 +209,24 @@ async fn the_floor_map_groups_halves_by_seat(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+#[laravel::test]
+async fn your_half_days_are_listed_morning_first(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    enable_half_days(&demo).await?;
+    let date = week(0);
+
+    // Booked afternoon first: sorting by the stored text would also put "afternoon" first.
+    Booking::book_slot(&demo.member, &demo.seats[0], date, BookingSlot::Afternoon).await?;
+    Booking::book_slot(&demo.member, &demo.seats[1], date, BookingSlot::Morning).await?;
+
+    app.get(format!("/book?date={date}"))
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("myBookings.0.slot", "morning")
+        .equals("myBookings.1.slot", "afternoon");
+
+    Ok(())
+}

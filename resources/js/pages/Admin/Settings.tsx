@@ -89,7 +89,7 @@ export default function Settings({ company, settings }: Props) {
                                 {form.errors.name && <p className="text-sm text-destructive">{form.errors.name}</p>}
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="timezone">Timezone</Label>
+                                <Label htmlFor="timezone">Default timezone</Label>
                                 <TimezoneInput
                                     id="timezone"
                                     value={form.data.timezone}
@@ -98,7 +98,8 @@ export default function Settings({ company, settings }: Props) {
                                     onChange={(event) => form.setData('timezone', event.target.value)}
                                 />
                                 <p className="text-xs text-muted-foreground">
-                                    Use an IANA timezone name, like Europe/Berlin or America/New_York.
+                                    Used for company-wide reports and as the starting timezone for new buildings. Each
+                                    building sets its own timezone for bookings.
                                 </p>
                                 {form.errors.timezone && (
                                     <p className="text-sm text-destructive">{form.errors.timezone}</p>

@@ -44,7 +44,6 @@ pub async fn floor_map(
     slot: Option<BookingSlot>,
 ) -> laravel::Result<Value> {
     let company_id = current.company.id;
-    let today = current.today();
     // Independent reads run side by side; only the bookings below wait on the date and seats.
     let (rules, (building, location), plan_url, seats, favorite_seat_ids) = tokio::try_join!(
         CompanySettings::rules_for(company_id),
@@ -60,11 +59,13 @@ pub async fn floor_map(
             }
         },
         Seat::query()
-            .filter(Seat::floor_id.eq(floor.id))
+            .filter(Seat::floor_id.eq(floor.id) & Seat::archived_at.is_null())
             .order_by(Seat::label)
             .get(),
         FavoriteSeat::ids_for_user(user.id),
     )?;
+    // The floor's day runs on its building's timezone.
+    let today = building.today();
     let date = date.unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
     let slot = if rules.half_day_slots {
         slot.unwrap_or(BookingSlot::FullDay)
@@ -142,7 +143,7 @@ pub async fn floor_map(
 
     Ok(json!({
         "location": { "id": location.id, "name": location.name },
-        "building": { "id": building.id, "name": building.name },
+        "building": { "id": building.id, "name": building.name, "timezone": building.timezone },
         "floor": {
             "id": floor.id,
             "name": floor.name,

@@ -11,7 +11,6 @@ async fn munich(company: &Company) -> laravel::Result<(Location, Floor)> {
     let location = create!(Location {
         company: company,
         name: "Munich",
-        timezone: "UTC",
     })
     .await?;
     let building = create!(Building {

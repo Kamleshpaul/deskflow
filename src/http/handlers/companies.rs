@@ -11,7 +11,7 @@ use serde_json::json;
 use crate::http::handlers::company_scope::{self, CompanyOffice};
 use crate::http::handlers::{favorite_seats, floor_maps};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingSlot, BookingStatus, Company, CompanySettings, Membership, Role, User};
+use crate::models::{Booking, BookingSlot, BookingStatus, Company, CompanySettings, Membership, Role, User, today_in};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -38,22 +38,23 @@ pub async fn show(
     Query(filters): Query<DashboardFilters>,
 ) -> laravel::Result<Page> {
     let company_id = current.company.id;
-    let today = current.today();
     // Independent reads run side by side.
-    let (office, todays_bookings, rules) = tokio::try_join!(
-        CompanyOffice::load(company_id),
-        Booking::query()
-            .filter(
-                Booking::company_id.eq(company_id)
-                    & Booking::date.eq(today)
-                    & Booking::status.eq(BookingStatus::Booked)
-            )
-            .order_by(Booking::id.desc())
-            .get(),
-        CompanySettings::rules_for(company_id),
-    )?;
+    let (office, rules) = tokio::try_join!(CompanyOffice::load(company_id), CompanySettings::rules_for(company_id))?;
 
     let location = office.current_location(&current.membership);
+    // "Today" is the member's location's day, in its buildings' timezone.
+    let today = location.map_or_else(
+        || current.today(),
+        |location| today_in(office.timezone_of_location(location.id, &current.company.timezone)),
+    );
+    let todays_bookings = Booking::query()
+        .filter(
+            Booking::company_id.eq(company_id) & Booking::date.eq(today) & Booking::status.eq(BookingStatus::Booked),
+        )
+        .order_by(Booking::id.desc())
+        .get()
+        .await?;
+
     let location_id = location.map(|location| location.id);
     let location_floors = location_id.map(|id| office.floors_in_location(id)).unwrap_or_default();
     let location_floor_ids: HashSet<u64> = location_floors.iter().map(|floor| floor.id).collect();
@@ -185,7 +186,7 @@ pub async fn show(
     };
     let (occupancy, upcoming, activity, favorites, floor_map) = tokio::try_join!(
         occupancy_history(company_id, &location_seat_ids, active_seats, today),
-        upcoming_bookings(&user, company_id, &office, today),
+        upcoming_bookings(&user, company_id, &office),
         recent_activity(company_id, &office, &location_seat_ids),
         favorite_seats::summaries(company_id, user.id, today, &office, &rules),
         floor_map,
@@ -271,15 +272,10 @@ async fn upcoming_bookings(
     user: &User,
     company_id: u64,
     office: &CompanyOffice,
-    today: Date,
 ) -> laravel::Result<Vec<serde_json::Value>> {
     let bookings = Booking::query()
-        .filter(
-            Booking::user_id.eq(user.id)
-                & Booking::company_id.eq(company_id)
-                & Booking::date.ge(today)
-                & Booking::status.eq(BookingStatus::Booked),
-        )
+        .filter(Booking::user_id.eq(user.id) & Booking::company_id.eq(company_id) & Booking::upcoming())
+        .order_by(Booking::starts_at)
         .order_by(Booking::date)
         .order_by(Booking::id)
         // Enough for "your week" on the dashboard: up to two half days on each of seven days.
@@ -296,6 +292,9 @@ async fn upcoming_bookings(
                 "id": booking.id,
                 "date": booking.date,
                 "slot": booking.slot,
+                "startsAt": booking.starts_at,
+                "endsAt": booking.ends_at,
+                "timezone": office.timezone_of_seat(booking.seat_id, "UTC"),
                 "seatId": booking.seat_id,
                 "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
                 "floorId": seat.map(|seat| seat.floor_id),

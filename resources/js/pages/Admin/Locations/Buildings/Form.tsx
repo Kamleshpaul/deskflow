@@ -1,11 +1,12 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useEffect } from 'react';
 
 import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import TimezoneInput, { browserTimezone } from '@/components/timezone-input';
 import AppLayout from '@/layouts/AppLayout';
 
 interface Parent {
@@ -17,21 +18,33 @@ interface BuildingSummary {
     id: number;
     name: string;
     address: string | null;
+    timezone: string;
 }
 
 interface Props {
     location: Parent;
     building: BuildingSummary | null;
+    /// The location's other buildings' timezone (or the company's) for a new building.
+    defaultTimezone: string | null;
 }
 
-export default function BuildingForm({ location, building }: Props) {
+export default function BuildingForm({ location, building, defaultTimezone }: Props) {
     const root = `/admin/locations/${location.id}/buildings`;
     const editing = building !== null;
 
     const form = useForm({
         name: building?.name ?? '',
         address: building?.address ?? '',
+        timezone: building?.timezone ?? defaultTimezone ?? 'UTC',
     });
+
+    // The first building of a location most likely sits in the admin's own timezone.
+    useEffect(() => {
+        if (!building && (!defaultTimezone || defaultTimezone === 'UTC')) {
+            form.setData('timezone', browserTimezone());
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -84,6 +97,23 @@ export default function BuildingForm({ location, building }: Props) {
                                 />
                                 {form.errors.address && (
                                     <p className="text-sm text-destructive">{form.errors.address}</p>
+                                )}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="timezone">Timezone</Label>
+                                <TimezoneInput
+                                    id="timezone"
+                                    value={form.data.timezone}
+                                    aria-invalid={Boolean(form.errors.timezone)}
+                                    onChange={(event) => form.setData('timezone', event.target.value)}
+                                    placeholder="Europe/Berlin"
+                                />
+                                <p className="text-sm text-muted-foreground">
+                                    Bookings here start and end in this timezone, so &ldquo;today&rdquo; is always the
+                                    building&rsquo;s today.
+                                </p>
+                                {form.errors.timezone && (
+                                    <p className="text-sm text-destructive">{form.errors.timezone}</p>
                                 )}
                             </div>
                         </CardContent>

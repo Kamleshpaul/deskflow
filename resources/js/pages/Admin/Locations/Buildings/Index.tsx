@@ -18,6 +18,7 @@ interface BuildingSummary {
     id: number;
     name: string;
     address: string | null;
+    timezone: string;
     floorCount: number;
 }
 
@@ -100,6 +101,9 @@ export default function BuildingsIndex({ location, buildings }: Props) {
                                                             {building.address}
                                                         </span>
                                                     )}
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {building.timezone}
+                                                    </span>
                                                 </div>
                                             </TableCell>
                                             <TableCell>

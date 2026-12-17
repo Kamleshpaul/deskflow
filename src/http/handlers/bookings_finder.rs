@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::http::handlers::company_scope::{self, CompanyOffice};
 use crate::http::handlers::favorite_seats;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingStatus, CompanySettings, User};
+use crate::models::{Booking, BookingStatus, CompanySettings, User, today_in};
 
 #[laravel::query]
 pub struct BookFilters {
@@ -23,8 +23,13 @@ pub async fn index(
     Query(filters): Query<BookFilters>,
 ) -> laravel::Result<Page> {
     let company_id = current.company.id;
-    let today = current.today();
     let (rules, office) = tokio::try_join!(CompanySettings::rules_for(company_id), CompanyOffice::load(company_id))?;
+    // The day runs on the member's location: its buildings' timezone, not the server's.
+    let current_location = office.current_location(&current.membership).map(|location| location.id);
+    let today = current_location.map_or_else(
+        || current.today(),
+        |id| today_in(office.timezone_of_location(id, &current.company.timezone)),
+    );
     let date = filters
         .date
         .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
@@ -43,7 +48,6 @@ pub async fn index(
                     & Booking::date.eq(date)
                     & Booking::status.eq(BookingStatus::Booked),
             )
-            .order_by(Booking::slot)
             .get(),
         favorite_seats::summaries(company_id, user.id, date, &office, &rules),
     )?;
@@ -54,6 +58,8 @@ pub async fn index(
         *booked_by_seat.entry(booking.seat_id).or_insert(0.0) += booking.slot.weight();
     }
 
+    let mut my_bookings = my_bookings;
+    Booking::sort_by_day(&mut my_bookings);
     let my_bookings: Vec<_> = my_bookings
         .into_iter()
         .filter_map(|booking| {
@@ -71,13 +77,15 @@ pub async fn index(
                 "buildingName": building.name,
                 "locationName": location.name,
                 "slot": booking.slot,
+                "startsAt": booking.starts_at,
+                "endsAt": booking.ends_at,
+                "timezone": building.timezone,
             }))
         })
         .collect();
     let my_booking = my_bookings.first().cloned();
 
     // Only the location the member books in; the top bar's picker switches it.
-    let current_location = office.current_location(&current.membership).map(|location| location.id);
     let locations: Vec<_> = office
         .locations
         .iter()
@@ -132,6 +140,7 @@ pub async fn index(
                         "id": building.id,
                         "name": building.name,
                         "address": building.address,
+                        "timezone": building.timezone,
                         "floors": floors,
                     })
                 })
@@ -141,7 +150,7 @@ pub async fn index(
                 "id": location.id,
                 "name": location.name,
                 "address": location.address,
-                "timezone": location.timezone,
+                "timezone": office.timezone_of_location(location.id, &current.company.timezone),
                 "buildings": buildings,
             })
         })

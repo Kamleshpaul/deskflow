@@ -9,8 +9,7 @@ pub struct Location {
     pub company_id: u64,
     pub name: String,
     pub address: Option<String>,
-    #[default]
-    pub timezone: String,
+    pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -29,7 +28,6 @@ impl LocationFactory {
             company: Company::factory(),
             name: fake.city(),
             address: Some(fake.street_address()),
-            timezone: "UTC",
         })
     }
 }

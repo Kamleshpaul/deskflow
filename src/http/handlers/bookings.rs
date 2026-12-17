@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::time::{ToSpan, civil::Date};
@@ -8,7 +9,7 @@ use crate::http::handlers::company_scope;
 use crate::http::middleware::CurrentCompany;
 use crate::models::{
     Booking, BookingError, BookingPolicy, BookingRules, BookingSeries, BookingSlot, BookingStatus, CompanySettings,
-    Seat, User, weekdays,
+    Seat, User, today_in, weekdays,
 };
 
 /// "Fri 18 Dec", the way the rest of the app writes a day.
@@ -46,7 +47,8 @@ pub async fn store(
 
     let slot = form.slot.unwrap_or(BookingSlot::FullDay);
     let rules = CompanySettings::rules_for(current.company.id).await?;
-    let today = current.today();
+    // The seat's building decides what "today" is.
+    let today = today_in(&seat.timezone().await?);
 
     if form.repeat_weekly {
         return store_series(&current, &user, &seat, slot, &rules, today, form).await;
@@ -79,9 +81,9 @@ pub async fn store(
     Ok(Redirect::back())
 }
 
-/// Moves your booking on a day to another seat. The old booking is released first so the
-/// "one booking a day" rule lets the new one in; if the new seat can't be booked after all,
-/// the old seat is booked again so you aren't left without one.
+/// Moves your booking on a day to another seat in one transaction: the old booking is released
+/// so the "one booking a day" rule lets the new one in, and if the new seat can't be booked the
+/// whole move rolls back, so you keep your old seat and nobody can take it in between.
 async fn move_booking(
     current: &CurrentCompany,
     user: &User,
@@ -103,10 +105,14 @@ async fn move_booking(
     }
 
     let old_seat = Seat::find_or_fail(old.seat_id).await?;
-    let old_slot = old.slot;
-    old.cancel().await?;
 
-    match Booking::book_slot(user, seat, date, slot).await {
+    let moved = db::transaction(async |_| {
+        old.cancel().await?;
+        Booking::book_slot(user, seat, date, slot).await
+    })
+    .await;
+
+    match moved {
         Ok(_) => {
             inertia::flash(
                 "success",
@@ -118,25 +124,12 @@ async fn move_booking(
                 ),
             )?;
         }
-        Err(error) => {
-            let restored = Booking::book_slot(user, &old_seat, date, old_slot).await.is_ok();
-
-            match error.downcast_ref::<BookingError>() {
-                Some(_) if restored => {
-                    inertia::flash("error", format!("{error} You still have seat {}.", old_seat.label))?;
-                }
-                Some(_) => {
-                    inertia::flash(
-                        "error",
-                        format!(
-                            "{error} Seat {} was taken meanwhile, so pick another seat.",
-                            old_seat.label
-                        ),
-                    )?;
-                }
-                None => return Err(error),
+        Err(error) => match error.downcast_ref::<BookingError>() {
+            Some(_) => {
+                inertia::flash("error", format!("{error} You still have seat {}.", old_seat.label))?;
             }
-        }
+            None => return Err(error),
+        },
     }
 
     Ok(Redirect::back())

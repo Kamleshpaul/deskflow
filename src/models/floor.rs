@@ -15,6 +15,7 @@ pub struct Floor {
     pub plan_width: f64,
     #[default]
     pub plan_height: f64,
+    pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

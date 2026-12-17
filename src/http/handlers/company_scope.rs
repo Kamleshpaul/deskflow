@@ -23,9 +23,10 @@ impl MyBooking {
                     & Booking::date.eq(date)
                     & Booking::status.eq(BookingStatus::Booked),
             )
-            .order_by(Booking::slot)
             .get()
             .await?;
+        let mut bookings = bookings;
+        Booking::sort_by_day(&mut bookings);
 
         let mut mine = Vec::with_capacity(bookings.len());
         for booking in bookings {
@@ -45,17 +46,36 @@ impl MyBooking {
             "floorId": self.floor.id,
             "floorName": self.floor.name,
             "slot": self.booking.slot,
+            "startsAt": self.booking.starts_at,
+            "endsAt": self.booking.ends_at,
         })
     }
 }
 
 /// Every location, building, floor and seat of one company, loaded once so handlers can map
 /// between them without re-querying or leaking another company's records.
+///
+/// The public lists hold only what is in use. Archived records (removed, but kept for their
+/// booking history) are still found by id, so past bookings and reports keep their names.
 pub struct CompanyOffice {
     pub locations: Vec<Location>,
     pub buildings: Vec<Building>,
     pub floors: Vec<Floor>,
     pub seats: Vec<Seat>,
+    archived: Archived,
+}
+
+#[derive(Default)]
+struct Archived {
+    locations: Vec<Location>,
+    buildings: Vec<Building>,
+    floors: Vec<Floor>,
+    seats: Vec<Seat>,
+}
+
+/// Splits records into the ones in use and the archived ones, keeping their order.
+fn split<T>(records: Vec<T>, archived_at: impl Fn(&T) -> bool) -> (Vec<T>, Vec<T>) {
+    records.into_iter().partition(|record| !archived_at(record))
 }
 
 impl CompanyOffice {
@@ -85,28 +105,69 @@ impl CompanyOffice {
             .get()
             .await?;
 
+        let (locations, archived_locations) = split(locations, |location| location.archived_at.is_some());
+        let (buildings, archived_buildings) = split(buildings, |building| building.archived_at.is_some());
+        let (floors, archived_floors) = split(floors, |floor| floor.archived_at.is_some());
+        let (seats, archived_seats) = split(seats, |seat| seat.archived_at.is_some());
+
         Ok(CompanyOffice {
             locations,
             buildings,
             floors,
             seats,
+            archived: Archived {
+                locations: archived_locations,
+                buildings: archived_buildings,
+                floors: archived_floors,
+                seats: archived_seats,
+            },
         })
     }
 
+    /// A location by id, archived or not.
     pub fn location(&self, id: u64) -> Option<&Location> {
-        self.locations.iter().find(|location| location.id == id)
+        self.locations
+            .iter()
+            .chain(&self.archived.locations)
+            .find(|location| location.id == id)
     }
 
+    /// A building by id, archived or not.
     pub fn building(&self, id: u64) -> Option<&Building> {
-        self.buildings.iter().find(|building| building.id == id)
+        self.buildings
+            .iter()
+            .chain(&self.archived.buildings)
+            .find(|building| building.id == id)
     }
 
+    /// A floor by id, archived or not.
     pub fn floor(&self, id: u64) -> Option<&Floor> {
-        self.floors.iter().find(|floor| floor.id == id)
+        self.floors
+            .iter()
+            .chain(&self.archived.floors)
+            .find(|floor| floor.id == id)
     }
 
+    /// A seat by id, archived or not.
     pub fn seat(&self, id: u64) -> Option<&Seat> {
-        self.seats.iter().find(|seat| seat.id == id)
+        self.seats.iter().chain(&self.archived.seats).find(|seat| seat.id == id)
+    }
+
+    /// The timezone of the building a seat is in, falling back to `fallback`.
+    pub fn timezone_of_seat<'a>(&'a self, seat_id: u64, fallback: &'a str) -> &'a str {
+        self.seat(seat_id)
+            .and_then(|seat| self.floor(seat.floor_id))
+            .and_then(|floor| self.building(floor.building_id))
+            .map_or(fallback, |building| building.timezone.as_str())
+    }
+
+    /// The timezone a location's day runs on: its first building's, or `fallback` while it has
+    /// none. Buildings of one location almost always share it.
+    pub fn timezone_of_location<'a>(&'a self, location_id: u64, fallback: &'a str) -> &'a str {
+        self.buildings
+            .iter()
+            .find(|building| building.location_id == location_id)
+            .map_or(fallback, |building| building.timezone.as_str())
     }
 
     pub fn location_of_floor(&self, floor_id: u64) -> Option<&Location> {
@@ -145,12 +206,13 @@ impl CompanyOffice {
     pub fn current_location(&self, membership: &Membership) -> Option<&Location> {
         membership
             .location_id
-            .and_then(|id| self.location(id))
+            .and_then(|id| self.locations.iter().find(|location| location.id == id))
             .or_else(|| self.locations.first())
     }
 
     /// Floors of one location, ordered by building name and then level.
     pub fn floors_in_location(&self, location_id: u64) -> Vec<&Floor> {
+        // `self.floors` holds only floors in use, so archived ones drop out here.
         let ids = self.floor_ids_in_location(location_id);
         let mut floors: Vec<&Floor> = self.floors.iter().filter(|floor| ids.contains(&floor.id)).collect();
         floors.sort_by(|a, b| {
@@ -161,27 +223,31 @@ impl CompanyOffice {
         floors
     }
 
-    /// Every seat (active or not) on the floors of one location.
+    /// Every seat (active, inactive or archived) on the floors of one location.
     pub fn seat_ids_in_location(&self, location_id: u64) -> Vec<u64> {
         let floor_ids = self.floor_ids_in_location(location_id);
 
         self.seats
             .iter()
+            .chain(&self.archived.seats)
             .filter(|seat| floor_ids.contains(&seat.floor_id))
             .map(|seat| seat.id)
             .collect()
     }
 
+    /// Every floor of one location, archived ones included, so reports keep their history.
     pub fn floor_ids_in_location(&self, location_id: u64) -> Vec<u64> {
         let building_ids: Vec<u64> = self
             .buildings
             .iter()
+            .chain(&self.archived.buildings)
             .filter(|building| building.location_id == location_id)
             .map(|building| building.id)
             .collect();
 
         self.floors
             .iter()
+            .chain(&self.archived.floors)
             .filter(|floor| building_ids.contains(&floor.building_id))
             .map(|floor| floor.id)
             .collect()
@@ -190,6 +256,7 @@ impl CompanyOffice {
 
 /// Rejects a floor from another company with a 404 so its existence never leaks.
 pub async fn ensure_floor(current: &CurrentCompany, floor: &Floor) -> laravel::Result<()> {
+    laravel::abort_if(floor.archived_at.is_some(), 404)?;
     let building = Building::find_or_fail(floor.building_id).await?;
     let location = Location::find_or_fail(building.location_id).await?;
 
@@ -198,6 +265,7 @@ pub async fn ensure_floor(current: &CurrentCompany, floor: &Floor) -> laravel::R
 
 /// Rejects a seat from another company with a 404.
 pub async fn ensure_seat(current: &CurrentCompany, seat: &Seat) -> laravel::Result<()> {
+    laravel::abort_if(seat.archived_at.is_some(), 404)?;
     laravel::abort_unless(seat.company_id().await? == current.company.id, 404)
 }
 

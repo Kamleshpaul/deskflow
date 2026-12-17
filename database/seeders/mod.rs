@@ -54,7 +54,6 @@ pub async fn database() -> laravel::Result<()> {
         company: &company,
         name: "Berlin",
         address: Some("Alexanderplatz 1, 10178 Berlin".to_string()),
-        timezone: "Europe/Berlin",
     })
     .await?;
 
@@ -62,6 +61,7 @@ pub async fn database() -> laravel::Result<()> {
         location: &location,
         name: "HQ",
         address: Some("Alexanderplatz 1, 10178 Berlin".to_string()),
+        timezone: "Europe/Berlin",
     })
     .await?;
 

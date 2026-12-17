@@ -73,7 +73,6 @@ async fn add_london_office(demo: &support::Demo) -> laravel::Result<(Location, F
     let location = create!(Location {
         company: &demo.company,
         name: "London",
-        timezone: "UTC",
     })
     .await?;
     let building = create!(Building {
@@ -315,7 +314,6 @@ async fn another_companys_data_never_reaches_a_report(app: Application) -> larav
     let globex_location = create!(Location {
         company: &globex,
         name: "Globex HQ",
-        timezone: "UTC",
     })
     .await?;
     let globex_building = create!(Building {

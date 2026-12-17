@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+A release about time and history: every building runs on its own clock, bookings record their exact
+moment in UTC, and removing an office no longer erases who sat there. Thanks to the LinkedIn
+reviewers who reported these.
+
+### Added
+
+- Per-building timezones. Each building has an IANA timezone, chosen on the building form and shown
+  in the admin office lists. "Today", the booking rules, the floor map, the dashboard and the Book
+  page all use the building's local day.
+- Bookings store their exact window as UTC `starts_at` / `ends_at`, worked out from the building's
+  timezone on every insert and change (full day 00:00–24:00, morning 00:00–12:00, afternoon
+  12:00–24:00 local). Daylight-saving days keep their real length.
+- My bookings shows a booking's time in your own timezone when you are somewhere else, for example
+  "Thu 15 Jan, 10:00 – Fri 16 Jan, 10:00 your time".
+- Archiving for offices: removing a seat, floor, building or location that has past bookings archives
+  it instead of deleting it. It disappears from every screen while past bookings and reports keep
+  it. Offices that were never booked are still deleted.
+- An index on `bookings (company_id, updated_at)` for the recent-activity feed, and one on
+  `bookings (seat_id, ends_at)` for upcoming-booking checks.
+
+### Changed
+
+- The company timezone is now the "Default timezone": it is used for company-wide reports and as the
+  starting timezone for new buildings. Locations no longer have a timezone; the migration copies
+  each location's timezone onto its buildings.
+- "Upcoming" means a booking that has not ended yet, compared as exact moments, everywhere: the
+  dashboard, My bookings, series cancellation and the admin removal checks.
+- Removing a location, building or floor with upcoming bookings is blocked with a clear message.
+
+### Fixed
+
+- Removing a seat in the seat builder compared booking dates with the UTC date, so for offices behind
+  UTC a seat booked for today could be deleted (and its booking lost) late in the local day. It now
+  checks real end times and deactivates seats that still have upcoming bookings.
+- Deleting a seat, floor, building or location no longer cascades away its past bookings.
+- Moving a booking is now one transaction: the cancel and the new booking commit together, and if
+  the new seat was taken you keep your old seat with nothing changed.
+- Morning bookings are listed before afternoon ones; slots were sorted alphabetically.
+
 ## [0.2.0] - 2026-12-16
 
 A release about the people who use DeskFlow every day: members book from a personal dashboard for
@@ -115,6 +156,7 @@ First public snapshot: a working multi-tenant desk-booking app.
 - Feature test suite covering auth, tenancy, office hierarchy, bookings, floor plans, realtime,
   timezones and models, plus a CI workflow for Rust and frontend checks.
 
-[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Kamleshpaul/deskflow/releases/tag/v0.1.0

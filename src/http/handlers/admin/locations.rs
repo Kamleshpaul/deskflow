@@ -3,9 +3,9 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::admin::scope;
+use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Floor, Location};
+use crate::models::{Building, Floor, Location, Seat};
 
 pub mod buildings;
 
@@ -16,8 +16,6 @@ pub struct LocationInput {
     pub name: String,
     #[validate(max_length(255))]
     pub address: Option<String>,
-    #[validate(required, timezone)]
-    pub timezone: String,
 }
 
 impl LocationInput {
@@ -31,21 +29,21 @@ impl LocationInput {
 
 pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
     let locations = Location::query()
-        .filter(Location::company_id.eq(current.company.id))
+        .filter(Location::company_id.eq(current.company.id) & Location::archived_at.is_null())
         .order_by(Location::name)
         .get()
         .await?;
 
     let buildings = Building::query()
-        .filter(Building::location_id.is_in(locations.keys()))
-        .with_count(Building::floors)
+        .filter(Building::location_id.is_in(locations.keys()) & Building::archived_at.is_null())
+        .with_count(Building::floors.query(|floors| floors.filter(Floor::archived_at.is_null())))
         .order_by(Building::name)
         .get()
         .await?;
 
     let floors = Floor::query()
-        .filter(Floor::building_id.is_in(buildings.keys()))
-        .with_count(Floor::seats)
+        .filter(Floor::building_id.is_in(buildings.keys()) & Floor::archived_at.is_null())
+        .with_count(Floor::seats.query(|seats| seats.filter(Seat::archived_at.is_null())))
         .order_by(Floor::level)
         .get()
         .await?;
@@ -75,6 +73,7 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
                         "id": building.id,
                         "name": building.name,
                         "address": building.address,
+                        "timezone": building.timezone,
                         "floors": floors,
                     })
                 })
@@ -84,7 +83,6 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
                 "id": location.id,
                 "name": location.name,
                 "address": location.address,
-                "timezone": location.timezone,
                 "buildings": buildings,
             })
         })
@@ -102,7 +100,6 @@ pub async fn store(current: CurrentCompany, Valid(form): Valid<LocationInput>) -
         company: &current.company,
         name: &form.name,
         address: form.address(),
-        timezone: &form.timezone,
     })
     .await?;
 
@@ -125,7 +122,6 @@ pub async fn edit(current: CurrentCompany, location: Location) -> laravel::Resul
                 "id": location.id,
                 "name": location.name,
                 "address": location.address,
-                "timezone": location.timezone,
             }),
         },
     ))
@@ -141,7 +137,6 @@ pub async fn update(
     update!(location {
         name: &form.name,
         address: form.address(),
-        timezone: &form.timezone,
     })
     .await?;
 
@@ -150,30 +145,32 @@ pub async fn update(
     Ok(redirect!(index))
 }
 
-pub async fn destroy(current: CurrentCompany, location: Location) -> laravel::Result<Redirect> {
+pub async fn destroy(current: CurrentCompany, mut location: Location) -> laravel::Result<Redirect> {
     scope::ensure_location(&current, &location)?;
 
     let building_ids = Building::query()
         .filter(Building::location_id.eq(location.id))
         .pluck(Building::id)
         .await?;
-    let floor_ids = Floor::query()
-        .filter(Floor::building_id.is_in(&building_ids))
-        .pluck(Floor::id)
-        .await?;
+    let floor_ids = scope::floor_ids_in_buildings(&building_ids).await?;
+    let removal = scope::removal_for_floors(&floor_ids).await?;
 
-    if scope::floors_have_upcoming_bookings(&floor_ids, current.today()).await? {
-        inertia::flash(
-            "error",
-            "This location still has upcoming bookings. Cancel them before deleting it.",
-        )?;
-
-        return Ok(redirect!(index));
+    match removal {
+        Removal::Blocked => {
+            inertia::flash("error", removal.message("This location"))?;
+            return Ok(redirect!(index));
+        }
+        Removal::Archived => {
+            scope::archive_buildings(&building_ids).await?;
+            update!(location {
+                archived_at: laravel::now()
+            })
+            .await?;
+        }
+        Removal::Deleted => location.delete().await?,
     }
 
-    location.delete().await?;
-
-    inertia::flash("success", "Location deleted.")?;
+    inertia::flash("success", removal.message("Location"))?;
 
     Ok(redirect!(index))
 }

@@ -92,8 +92,10 @@ the phase checklist.
   move is atomic: if the new seat was taken in the meantime, you keep your old one.
 - **Map or list.** Every floor has a Map/List switch. Phones open on a list of full-width seat rows
   (free first, favorites starred, who holds the taken seats); the choice is remembered.
-- **Company timezone.** "Today" and booking-rule checks use the company's IANA timezone, not the
-  server's.
+- **Building timezones.** Every building has its own IANA timezone. "Today" and booking-rule checks
+  use the building's local day, and every booking also stores its exact start and end in UTC, so
+  "upcoming" is correct in any timezone, even across daylight-saving changes. My bookings shows the
+  time in your own timezone when you are somewhere else.
 - **My bookings.** Upcoming and past reservations, grouped by week and paginated; past days read
   "Done".
 - **Cancel anywhere.** Cancel your own booking from the dashboard, floor map or my-bookings page;
@@ -128,11 +130,13 @@ the phase checklist.
 - **Guided setup.** Creating a location takes you straight to adding its first building, then its
   first floor, then the seat builder.
 - **Office hierarchy CRUD** for locations, buildings and floors. Timezone fields suggest every IANA
-  zone and new locations default to the browser's timezone.
+  zone, and new buildings default to a sibling building's timezone (or the company default).
+  Removing a seat, floor, building or location with past bookings archives it, so booking history
+  and reports stay intact; offices with upcoming bookings can't be removed.
 - **Member management:** search by name or email, copy or regenerate the invite code (with a
   confirmation, since the old code stops working), promote/demote admins and remove members. The
   last admin gets a clear message instead of an error page, and stepping down asks first.
-- **Company settings:** company name, timezone and booking rules, with one save bar. Saving with no
+- **Company settings:** company name, default timezone and booking rules, with one save bar. Saving with no
   bookable weekday is blocked.
 - **All bookings:** filter by date range ("Today" and "Next 7 days" shortcuts), location, floor,
   person or slot; paginated; cancel any upcoming booking or a whole recurring series. The cancel
@@ -447,13 +451,13 @@ AWS/SQS). They are not required to run the app.
 
 1. **Register** at `/register`, then create a company on the onboarding page (you become its first
    admin) or join one with an invite code.
-2. Open **Admin → Locations** and add a location (name, address, timezone). DeskFlow then walks you
-   through its first building and first floor, where you can **upload a floor plan** (PNG/JPG/WebP
+2. Open **Admin → Locations** and add a location (name, address). DeskFlow then walks you
+   through its first building (with its timezone) and first floor, where you can **upload a floor plan** (PNG/JPG/WebP
    up to 5 MB plus its pixel dimensions), and lands you in the **seat builder** to place, move,
    resize, rotate and label seats. Save the layout.
 3. Use **Admin → Members** to find people, copy or regenerate the invite code, promote/demote admins
    or remove members. The last admin cannot be demoted or removed.
-4. Use **Admin → Settings** to set the company timezone and booking rules (days ahead, allowed
+4. Use **Admin → Settings** to set the company default timezone and booking rules (days ahead, allowed
    weekdays, past dates, half-day slots).
 5. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
 6. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
@@ -595,13 +599,15 @@ erDiagram
         int company_id FK
         string name
         string address
-        string timezone
+        datetime archived_at "nullable"
     }
     buildings {
         int id PK
         int location_id FK
         string name
         string address
+        string timezone
+        datetime archived_at "nullable"
     }
     floors {
         int id PK
@@ -611,6 +617,7 @@ erDiagram
         string plan_path
         float plan_width
         float plan_height
+        datetime archived_at "nullable"
     }
     seats {
         int id PK
@@ -624,6 +631,7 @@ erDiagram
         float rotation
         json amenities
         bool is_active
+        datetime archived_at "nullable"
     }
     bookings {
         int id PK
@@ -632,6 +640,8 @@ erDiagram
         int company_id FK
         date date
         string slot "full_day | morning | afternoon"
+        datetime starts_at "UTC"
+        datetime ends_at "UTC"
         string status "booked | cancelled"
         int series_id FK "nullable"
     }
@@ -745,7 +755,7 @@ the Redis queue driver (the `redis` feature is already enabled).
 ### Cutting a release
 
 1. Bump `version` in `Cargo.toml` and add a `## [x.y.z]` section to `CHANGELOG.md`.
-2. Tag and push it: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Tag and push it: `git tag v0.3.0 && git push origin v0.3.0`.
 3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
    GitHub Releases. The release notes are that version's `CHANGELOG.md` section, followed by

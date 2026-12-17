@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout';
-import { SLOT_LABELS } from '@/lib/booking';
+import { SLOT_LABELS, viewerWindow } from '@/lib/booking';
 import type { BookingSlot } from '@/types/models';
 import type { Paginator } from '@/types/pagination';
 
@@ -19,6 +19,11 @@ interface BookingRow {
     date: string;
     status: 'booked' | 'cancelled';
     slot: BookingSlot;
+    /** Exact UTC start and end, worked out in the building's timezone. */
+    startsAt: string;
+    endsAt: string;
+    /** The building's IANA timezone. */
+    timezone: string;
     seriesId: number | null;
     repeatsWeekly: boolean;
     seatLabel: string;
@@ -175,6 +180,22 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                         <p className="truncate text-xs text-muted-foreground">
                                                             {booking.floorName} · {booking.locationName}
                                                         </p>
+                                                        {viewerWindow(
+                                                            booking.startsAt,
+                                                            booking.endsAt,
+                                                            booking.timezone,
+                                                        ) && (
+                                                            <p
+                                                                className="truncate text-xs text-muted-foreground"
+                                                                title={`Office time: ${booking.timezone}`}
+                                                            >
+                                                                {viewerWindow(
+                                                                    booking.startsAt,
+                                                                    booking.endsAt,
+                                                                    booking.timezone,
+                                                                )}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <div className="flex items-center gap-2">
                                                         {booking.floorId !== null && (

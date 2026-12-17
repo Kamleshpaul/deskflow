@@ -29,12 +29,10 @@ pub struct Company {
 pub struct CompanyPolicy;
 
 impl Company {
-    /// Today's date where the company operates, falling back to UTC for an unknown timezone.
+    /// Today's date in the company's default timezone, falling back to UTC for an unknown one.
+    /// Bookings use their building's timezone; this frames company-wide views such as reports.
     pub fn today(&self) -> Date {
-        laravel::now()
-            .in_tz(&self.timezone)
-            .map(|now| now.date())
-            .unwrap_or_else(|_| laravel::time::today())
+        crate::models::building::today_in(&self.timezone)
     }
 
     /// A URL-safe slug for a company named `name`, with a counter when the slug is taken.

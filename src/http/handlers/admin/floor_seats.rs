@@ -5,7 +5,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::storage;
-use laravel::time::today;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Deserializer};
 use serde_json::json;
@@ -13,7 +12,7 @@ use serde_json::json;
 use crate::events::SeatLayoutUpdated;
 use crate::http::handlers::admin::scope;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingStatus, Building, Floor, Location, Seat, SeatKind};
+use crate::models::{Building, Floor, Location, Seat, SeatKind};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -92,7 +91,7 @@ pub async fn edit(current: CurrentCompany, floor: Floor) -> laravel::Result<Page
     let location = Location::find_or_fail(building.location_id).await?;
 
     let seats = Seat::query()
-        .filter(Seat::floor_id.eq(floor.id))
+        .filter(Seat::floor_id.eq(floor.id) & Seat::archived_at.is_null())
         .order_by(Seat::id)
         .get()
         .await?;
@@ -150,7 +149,7 @@ pub async fn update(current: CurrentCompany, floor: Floor, Valid(form): Valid<Sa
 
     let deactivated = db::transaction_with_attempts(3, async |_| -> laravel::Result<usize> {
         let existing = Seat::query()
-            .filter(Seat::floor_id.eq(floor.id))
+            .filter(Seat::floor_id.eq(floor.id) & Seat::archived_at.is_null())
             .get()
             .await?;
         let by_id: HashMap<u64, Seat> = existing.iter().map(|seat| (seat.id, seat.clone())).collect();
@@ -185,19 +184,16 @@ pub async fn update(current: CurrentCompany, floor: Floor, Valid(form): Valid<Sa
             .filter(|seat| !payload_ids.contains(&seat.id))
             .collect();
 
+        // A removed seat with a booking still to come stays, deactivated. One with only past
+        // bookings is archived so history and reports keep it. "Still to come" compares exact
+        // moments, so it is right in every timezone.
         let mut deactivate = HashSet::new();
+        let mut archive = HashSet::new();
         for seat in &removed {
-            let booked = Booking::query()
-                .filter(
-                    Booking::seat_id.eq(seat.id)
-                        & Booking::date.ge(today())
-                        & Booking::status.eq(BookingStatus::Booked),
-                )
-                .exists()
-                .await?;
-
-            if booked {
+            if scope::seats_have_upcoming_bookings(&[seat.id]).await? {
                 deactivate.insert(seat.id);
+            } else if scope::seats_have_history(&[seat.id]).await? {
+                archive.insert(seat.id);
             }
         }
 
@@ -257,6 +253,12 @@ pub async fn update(current: CurrentCompany, floor: Floor, Valid(form): Valid<Sa
         for mut seat in removed {
             if deactivate.contains(&seat.id) {
                 update!(seat { is_active: false }).await?;
+            } else if archive.contains(&seat.id) {
+                update!(seat {
+                    is_active: false,
+                    archived_at: laravel::now(),
+                })
+                .await?;
             } else {
                 seat.delete().await?;
             }

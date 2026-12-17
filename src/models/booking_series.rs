@@ -3,7 +3,7 @@ use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::time::{Dates, Timestamp, ToSpan, civil::Date};
 
-use crate::models::{Booking, BookingError, BookingSlot, BookingStatus, Membership, Seat, User, weekdays};
+use crate::models::{Booking, BookingError, BookingSlot, Membership, Seat, User, weekdays};
 
 /// A weekly repeat: one seat and slot, booked on every selected weekday between two dates.
 #[model]
@@ -119,9 +119,9 @@ impl BookingSeries {
         })
     }
 
-    /// Cancels every booked date from today on and marks the series cancelled. Past bookings
-    /// stay as they were. Returns how many bookings were cancelled.
-    pub async fn cancel(&mut self, today: Date) -> laravel::Result<u64> {
+    /// Cancels every booking of the series that hasn't ended yet and marks the series cancelled.
+    /// Past bookings stay as they were. Returns how many bookings were cancelled.
+    pub async fn cancel(&mut self) -> laravel::Result<u64> {
         db::transaction(async |_| {
             if self.cancelled_at.is_none() {
                 update!(self {
@@ -131,11 +131,7 @@ impl BookingSeries {
             }
 
             let bookings = Booking::query()
-                .filter(
-                    Booking::series_id.eq(self.id)
-                        & Booking::status.eq(BookingStatus::Booked)
-                        & Booking::date.ge(today),
-                )
+                .filter(Booking::series_id.eq(self.id) & Booking::upcoming())
                 .order_by(Booking::date)
                 .get()
                 .await?;

@@ -102,7 +102,7 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
     let created = app
         .post(format!("/admin/locations/{}/buildings", location.id))
         .acting_as(&demo.admin)
-        .form([("name", "Annex"), ("address", "")])
+        .form([("name", "Annex"), ("address", ""), ("timezone", "America/New_York")])
         .await;
 
     let annex = Building::first_where(Building::name.eq("Annex"))
@@ -113,6 +113,7 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
         location.id, annex.id
     ));
     assert_eq!(annex.location_id, location.id);
+    assert_eq!(annex.timezone, "America/New_York");
 
     app.get(format!("/admin/locations/{}/buildings", location.id))
         .acting_as(&demo.admin)
@@ -439,7 +440,9 @@ async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
-async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_history_is_archived(
+    app: Application,
+) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let (location, building) = parents(&demo).await?;
     let booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
@@ -475,7 +478,106 @@ async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted(app: Appl
     .acting_as(&demo.admin)
     .await
     .assert_redirect();
+
+    // The floor had a booking (now cancelled), so it is archived with its seats rather than
+    // deleted: the booking keeps its seat for history and reports.
+    let floor = Floor::find_or_fail(demo.floor.id).await?;
+    assert!(floor.archived_at.is_some());
+    let seat = Seat::find_or_fail(demo.seats[0].id).await?;
+    assert!(seat.archived_at.is_some() && !seat.is_active);
+    assert!(Booking::find(booking.id).await?.is_some());
+
+    // An archived floor is gone from the admin screens.
+    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_floor_that_was_never_booked_removes_it(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let (location, building) = parents(&demo).await?;
+
+    app.delete(format!(
+        "/admin/locations/{}/buildings/{}/floors/{}",
+        location.id, building.id, demo.floor.id
+    ))
+    .acting_as(&demo.admin)
+    .await
+    .assert_redirect();
+
     assert!(Floor::find(demo.floor.id).await?.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_location_with_past_bookings_keeps_its_history(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let (location, _) = parents(&demo).await?;
+    let mut booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
+    booking.cancel().await?;
+
+    app.delete(format!("/admin/locations/{}", location.id))
+        .acting_as(&demo.admin)
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_flash("success");
+
+    let location = Location::find_or_fail(location.id).await?;
+    assert!(location.archived_at.is_some());
+    assert!(
+        Building::find_or_fail(demo.floor.building_id)
+            .await?
+            .archived_at
+            .is_some()
+    );
+    assert!(Booking::find(booking.id).await?.is_some());
+
+    // The location drops out of the admin list and the member's picker.
+    app.get("/admin/locations")
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("locations", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_a_seat_with_only_past_bookings_archives_it(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
+    booking.cancel().await?;
+
+    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+        .acting_as(&demo.admin)
+        .json(json!({
+            "seats": [
+                seat_payload(json!(demo.seats[1].id), "A-02", 28.0),
+                seat_payload(json!(demo.seats[2].id), "A-03", 46.0),
+            ],
+        }))
+        .await
+        .assert_redirect();
+
+    let archived = Seat::find_or_fail(demo.seats[0].id).await?;
+    assert!(archived.archived_at.is_some() && !archived.is_active);
+    assert!(Booking::find(booking.id).await?.is_some(), "the booking keeps its seat");
+
+    // The editor no longer shows it, and its label is free for a new seat.
+    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("seats", 2);
 
     Ok(())
 }

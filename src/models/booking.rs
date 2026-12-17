@@ -3,15 +3,15 @@ use laravel::auth::{Access, policy};
 use laravel::db;
 use laravel::db::Condition;
 use laravel::errors::Status;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model, update};
+use laravel::model::{BelongsTo, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model, update};
 use laravel::time::{Timestamp, ToSpan, civil::Date};
 use serde::{Deserialize, Serialize};
 
 use crate::events::{BookingCancelled, BookingCreated};
 use crate::models::company::{BookingRules, weekdays};
-use crate::models::{BookingSeries, Company, CompanySettings, Floor, Membership, Seat, User};
+use crate::models::{BookingSeries, Building, Company, CompanySettings, Floor, Location, Membership, Seat, User, zone};
 
-#[model]
+#[model(hooks)]
 pub struct Booking {
     pub id: u64,
     pub seat_id: u64,
@@ -23,6 +23,10 @@ pub struct Booking {
     #[default]
     pub slot: BookingSlot,
     pub series_id: Option<u64>,
+    /// The exact UTC moment the booking starts: its date and slot in the building's timezone.
+    pub starts_at: Timestamp,
+    /// The exact UTC moment the booking ends. A booking is upcoming while this is in the future.
+    pub ends_at: Timestamp,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -78,6 +82,37 @@ impl BookingSlot {
             BookingSlot::Afternoon => 2,
         }
     }
+
+    /// The hours of the local day this slot covers, end exclusive.
+    pub fn hours(self) -> (i8, i8) {
+        match self {
+            BookingSlot::FullDay => (0, 24),
+            BookingSlot::Morning => (0, 12),
+            BookingSlot::Afternoon => (12, 24),
+        }
+    }
+
+    /// The exact UTC start and end of this slot on `date` in the named timezone. A day that
+    /// gains or loses an hour for daylight saving keeps its real length.
+    pub fn window(self, date: Date, timezone: &str) -> laravel::Result<(Timestamp, Timestamp)> {
+        let timezone = if zone(timezone) == laravel::time::tz::TimeZone::UTC {
+            "UTC"
+        } else {
+            timezone
+        };
+        let (start, end) = self.hours();
+        let at = |hour: i8| -> laravel::Result<Timestamp> {
+            let (day, hour) = if hour == 24 {
+                (date.tomorrow()?, 0)
+            } else {
+                (date, hour)
+            };
+
+            Ok(day.at(hour, 0, 0, 0).in_tz(timezone)?.timestamp())
+        };
+
+        Ok((at(start)?, at(end)?))
+    }
 }
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -128,11 +163,14 @@ impl Booking {
         series_id: Option<u64>,
     ) -> laravel::Result<Booking> {
         db::transaction_with_attempts(3, async |_| {
-            let company_id = seat.company_id().await?;
-            let company = Company::find_or_fail(company_id).await?;
+            let floor = Floor::find_or_fail(seat.floor_id).await?;
+            let building = Building::find_or_fail(floor.building_id).await?;
+            let location = Location::find_or_fail(building.location_id).await?;
+            let company_id = location.company_id;
             let rules = CompanySettings::rules_for(company_id).await?;
 
-            Booking::validate_date(date, company.today(), &rules)?;
+            // The building's own today: a seat in New York and one in London can be a day apart.
+            Booking::validate_date(date, building.today(), &rules)?;
             Booking::validate_slot(slot, &rules)?;
 
             if !seat.is_active {
@@ -156,8 +194,6 @@ impl Booking {
                 series_id,
             })
             .await?;
-
-            let floor = Floor::find_or_fail(seat.floor_id).await?;
 
             // Dispatched inside the transaction, so listeners and broadcasts run only after it
             // commits (and a rollback discards them).
@@ -253,11 +289,54 @@ impl Booking {
         })
     }
 
+    /// Bookings still to come or happening now: booked, and not yet ended. Because it compares
+    /// exact moments, it holds in every timezone.
+    pub fn upcoming() -> Condition {
+        Booking::status.eq(BookingStatus::Booked) & Booking::ends_at.gt(laravel::now().timestamp())
+    }
+
+    /// Sorts bookings the way people read a day: by date, then full day, morning, afternoon.
+    pub fn sort_by_day(bookings: &mut [Booking]) {
+        bookings.sort_by_key(|booking| (booking.date, booking.slot.rank(), booking.id));
+    }
+
     async fn slots_for(filter: Condition, date: Date) -> laravel::Result<Vec<BookingSlot>> {
         Booking::query()
             .filter(filter & Booking::date.eq(date) & Booking::status.eq(BookingStatus::Booked))
             .pluck(Booking::slot)
             .await
+    }
+}
+
+/// `starts_at` and `ends_at` always follow the date, slot and seat: every insert and every
+/// change to one of them works the window out again in the seat's building timezone.
+impl Hooks for Booking {
+    async fn creating(booking: &mut Draft<Self>) -> laravel::Result<()> {
+        let (Some(seat_id), Some(date)) = (
+            booking.get(Booking::seat_id).copied(),
+            booking.get(Booking::date).copied(),
+        ) else {
+            return Ok(());
+        };
+        let slot = booking.get(Booking::slot).copied().unwrap_or(BookingSlot::FullDay);
+        let seat = Seat::find_or_fail(seat_id).await?;
+        let (starts_at, ends_at) = slot.window(date, &seat.timezone().await?)?;
+
+        booking.set(Booking::starts_at, starts_at);
+        booking.set(Booking::ends_at, ends_at);
+
+        Ok(())
+    }
+
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if changes.has(Booking::date) || changes.has(Booking::slot) || changes.has(Booking::seat_id) {
+            let seat = Seat::find_or_fail(self.seat_id).await?;
+            let (starts_at, ends_at) = self.slot.window(self.date, &seat.timezone().await?)?;
+            self.starts_at = starts_at;
+            self.ends_at = ends_at;
+        }
+
+        Ok(())
     }
 }
 

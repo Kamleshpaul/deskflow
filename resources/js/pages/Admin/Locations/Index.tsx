@@ -22,6 +22,7 @@ interface BuildingSummary {
     id: number;
     name: string;
     address: string | null;
+    timezone: string;
     floors: FloorSummary[];
 }
 
@@ -29,7 +30,6 @@ interface LocationSummary {
     id: number;
     name: string;
     address: string | null;
-    timezone: string;
     buildings: BuildingSummary[];
 }
 
@@ -105,9 +105,6 @@ export default function LocationsIndex({ locations }: Props) {
                                                             {location.address}
                                                         </span>
                                                     )}
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {location.timezone}
-                                                    </span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="align-top">
@@ -128,7 +125,8 @@ export default function LocationsIndex({ locations }: Props) {
                                                                         {building.name}
                                                                     </Link>
                                                                     <span className="text-xs text-muted-foreground">
-                                                                        {building.floors.length} floor
+                                                                        {building.timezone} · {building.floors.length}{' '}
+                                                                        floor
                                                                         {building.floors.length === 1 ? '' : 's'}
                                                                     </span>
                                                                 </div>

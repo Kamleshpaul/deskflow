@@ -3,7 +3,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::admin::scope;
+use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Building, Floor, Location};
 
@@ -16,6 +16,8 @@ pub struct BuildingInput {
     pub name: String,
     #[validate(max_length(255))]
     pub address: Option<String>,
+    #[validate(required, timezone)]
+    pub timezone: String,
 }
 
 impl BuildingInput {
@@ -31,8 +33,8 @@ pub async fn index(current: CurrentCompany, location: Location) -> laravel::Resu
     scope::ensure_location(&current, &location)?;
 
     let buildings = Building::query()
-        .filter(Building::location_id.eq(location.id))
-        .with_count(Building::floors)
+        .filter(Building::location_id.eq(location.id) & Building::archived_at.is_null())
+        .with_count(Building::floors.query(|floors| floors.filter(Floor::archived_at.is_null())))
         .order_by(Building::name)
         .get()
         .await?;
@@ -44,6 +46,7 @@ pub async fn index(current: CurrentCompany, location: Location) -> laravel::Resu
                 "id": building.id,
                 "name": building.name,
                 "address": building.address,
+                "timezone": building.timezone,
                 "floorCount": building.floors.count(),
             })
         })
@@ -66,6 +69,7 @@ pub async fn create(current: CurrentCompany, location: Location) -> laravel::Res
         props! {
             location => json!({ "id": location.id, "name": location.name }),
             building => json!(null),
+            defaultTimezone => default_timezone(&current, &location).await?,
         },
     ))
 }
@@ -81,6 +85,7 @@ pub async fn store(
         location: &location,
         name: &form.name,
         address: form.address(),
+        timezone: &form.timezone,
     })
     .await?;
 
@@ -105,7 +110,9 @@ pub async fn edit(current: CurrentCompany, location: Location, building: Buildin
                 "id": building.id,
                 "name": building.name,
                 "address": building.address,
+                "timezone": building.timezone,
             }),
+            defaultTimezone => building.timezone.clone(),
         },
     ))
 }
@@ -122,6 +129,7 @@ pub async fn update(
     update!(building {
         name: &form.name,
         address: form.address(),
+        timezone: &form.timezone,
     })
     .await?;
 
@@ -134,23 +142,30 @@ pub async fn destroy(current: CurrentCompany, location: Location, building: Buil
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
-    let floor_ids = Floor::query()
-        .filter(Floor::building_id.eq(building.id))
-        .pluck(Floor::id)
-        .await?;
+    let floor_ids = scope::floor_ids_in_buildings(&[building.id]).await?;
+    let removal = scope::removal_for_floors(&floor_ids).await?;
 
-    if scope::floors_have_upcoming_bookings(&floor_ids, current.today()).await? {
-        inertia::flash(
-            "error",
-            "This building still has upcoming bookings. Cancel them before deleting it.",
-        )?;
-
-        return Ok(redirect!(index, location = &location));
+    match removal {
+        Removal::Blocked => {
+            inertia::flash("error", removal.message("This building"))?;
+            return Ok(redirect!(index, location = &location));
+        }
+        Removal::Archived => scope::archive_buildings(&[building.id]).await?,
+        Removal::Deleted => building.delete().await?,
     }
 
-    building.delete().await?;
-
-    inertia::flash("success", "Building deleted.")?;
+    inertia::flash("success", removal.message("Building"))?;
 
     Ok(redirect!(index, location = &location))
+}
+
+/// A new building most likely shares its location's timezone; the company's is the fallback.
+async fn default_timezone(current: &CurrentCompany, location: &Location) -> laravel::Result<String> {
+    let sibling = Building::query()
+        .filter(Building::location_id.eq(location.id) & Building::archived_at.is_null())
+        .order_by(Building::id)
+        .first()
+        .await?;
+
+    Ok(sibling.map_or_else(|| current.company.timezone.clone(), |building| building.timezone))
 }

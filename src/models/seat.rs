@@ -23,6 +23,7 @@ pub struct Seat {
     pub amenities: Json<Vec<String>>,
     #[default]
     pub is_active: bool,
+    pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -52,25 +53,33 @@ impl Seat {
         Ok(location.company_id)
     }
 
+    /// The IANA timezone of the building this seat is in.
+    pub async fn timezone(&self) -> laravel::Result<String> {
+        let floor = Floor::find_or_fail(self.floor_id).await?;
+        let building = Building::find_or_fail(floor.building_id).await?;
+
+        Ok(building.timezone)
+    }
+
     /// Every active seat in the company, walking location → building → floor.
     pub async fn active_for_company(company_id: u64) -> laravel::Result<Vec<Seat>> {
         let location_ids = Location::query()
-            .filter(Location::company_id.eq(company_id))
+            .filter(Location::company_id.eq(company_id) & Location::archived_at.is_null())
             .pluck(Location::id)
             .await?;
 
         let building_ids = Building::query()
-            .filter(Building::location_id.is_in(&location_ids))
+            .filter(Building::location_id.is_in(&location_ids) & Building::archived_at.is_null())
             .pluck(Building::id)
             .await?;
 
         let floor_ids = Floor::query()
-            .filter(Floor::building_id.is_in(&building_ids))
+            .filter(Floor::building_id.is_in(&building_ids) & Floor::archived_at.is_null())
             .pluck(Floor::id)
             .await?;
 
         Seat::query()
-            .filter(Seat::floor_id.is_in(&floor_ids) & Seat::is_active.eq(true))
+            .filter(Seat::floor_id.is_in(&floor_ids) & Seat::is_active.eq(true) & Seat::archived_at.is_null())
             .get()
             .await
     }

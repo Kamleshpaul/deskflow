@@ -177,7 +177,6 @@ async fn another_companys_floor_seat_and_booking_are_not_found(app: Application)
     let location = create!(Location {
         company: &globex,
         name: "NY",
-        timezone: "UTC"
     })
     .await?;
     let building = create!(Building {
@@ -357,7 +356,6 @@ async fn admin_bookings_rejects_another_companys_location_filter(app: Applicatio
     let location = create!(Location {
         company: &globex,
         name: "NY",
-        timezone: "UTC"
     })
     .await?;
 
@@ -480,6 +478,12 @@ async fn moving_onto_a_taken_seat_keeps_your_seat(app: Application) -> laravel::
         json!({ "seat_id": demo.seats[0].id, "user_id": demo.member.id, "date": date_value, "status": "booked" }),
     )
     .await;
+
+    // The move ran in one transaction and rolled back: the very same booking is still live,
+    // never cancelled and booked again.
+    let kept = Booking::find_or_fail(old.id).await?;
+    assert_eq!(kept.status, BookingStatus::Booked);
+    app.assert_database_count("bookings", 2).await;
 
     Ok(())
 }

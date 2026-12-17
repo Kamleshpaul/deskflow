@@ -42,18 +42,21 @@ pub async fn index(
     Query(filters): Query<MyBookingFilters>,
 ) -> laravel::Result<Page> {
     let tab = Tab::from_query(filters.tab.as_deref());
-    let today = current.today();
+    // Upcoming means "hasn't ended yet", compared as exact moments: right in every timezone.
+    let now = laravel::now().timestamp();
     let query = Booking::query()
         .filter(Booking::company_id.eq(current.company.id) & Booking::user_id.eq(user.id))
         .with(Booking::series);
 
     let query = match tab {
         Tab::Upcoming => query
-            .filter(Booking::date.ge(today) & Booking::status.eq(BookingStatus::Booked))
+            .filter(Booking::upcoming())
+            .order_by(Booking::starts_at)
             .order_by(Booking::date)
             .order_by(Booking::id),
         Tab::Past => query
-            .filter(Booking::date.lt(today) | Booking::status.eq(BookingStatus::Cancelled))
+            .filter(Booking::ends_at.le(now) | Booking::status.eq(BookingStatus::Cancelled))
+            .order_by(Booking::starts_at.desc())
             .order_by(Booking::date.desc())
             .order_by(Booking::id.desc()),
     };
@@ -71,6 +74,9 @@ pub async fn index(
             "date": booking.date,
             "status": booking.status,
             "slot": booking.slot,
+            "startsAt": booking.starts_at,
+            "endsAt": booking.ends_at,
+            "timezone": office.timezone_of_seat(booking.seat_id, &current.company.timezone),
             "seriesId": booking.series_id,
             "repeatsWeekly": booking.series.as_ref().is_some_and(|series| series.cancelled_at.is_none()),
             "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
@@ -83,7 +89,7 @@ pub async fn index(
                 .and_then(|seat| office.location_of_floor(seat.floor_id))
                 .map(|location| location.name.clone())
                 .unwrap_or_default(),
-            "canCancel": booking.status == BookingStatus::Booked && booking.date >= today,
+            "canCancel": booking.status == BookingStatus::Booked && booking.ends_at > now,
         })
     });
 

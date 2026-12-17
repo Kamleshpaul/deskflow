@@ -52,7 +52,6 @@ pub async fn demo() -> laravel::Result<Demo> {
     let location = create!(Location {
         company: &company,
         name: "Berlin",
-        timezone: "UTC",
     })
     .await?;
 

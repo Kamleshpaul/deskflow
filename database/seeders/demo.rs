@@ -29,7 +29,6 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel
         company: acme,
         name: "London",
         address: Some("1 Canada Square, London".to_string()),
-        timezone: "Europe/London",
     })
     .await?;
 
@@ -37,6 +36,7 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel
         location: &london,
         name: "Canary Wharf",
         address: Some("1 Canada Square, London".to_string()),
+        timezone: "Europe/London",
     })
     .await?;
 
@@ -155,7 +155,6 @@ async fn seed_globex() -> laravel::Result<()> {
         company: &company,
         name: "New York",
         address: Some("200 Park Avenue, New York".to_string()),
-        timezone: "America/New_York",
     })
     .await?;
 
@@ -163,6 +162,7 @@ async fn seed_globex() -> laravel::Result<()> {
         location: &location,
         name: "Globex HQ",
         address: Some("200 Park Avenue, New York".to_string()),
+        timezone: "America/New_York",
     })
     .await?;
 
@@ -211,7 +211,8 @@ async fn seed_bookings(
     weekday_base: usize,
     weekend_base: usize,
 ) -> laravel::Result<()> {
-    let today = company.today();
+    let timezone = seats_timezone(company, seats).await?;
+    let today = crate::models::today_in(&timezone);
     let mut rows = Vec::new();
 
     for offset in -days..=days {
@@ -226,12 +227,15 @@ async fn seed_bookings(
         let user_offset = offset.rem_euclid(users.len() as i64) as usize;
 
         for index in 0..count {
+            let (starts_at, ends_at) = BookingSlot::FullDay.window(date, &timezone)?;
             rows.push(row!(Booking {
                 seat_id: seats[(seat_offset + index) % seats.len()].id,
                 user_id: users[(user_offset + index) % users.len()].id,
                 company_id: company.id,
                 date,
                 status: BookingStatus::Booked,
+                starts_at,
+                ends_at,
             }));
         }
     }
@@ -244,7 +248,8 @@ async fn seed_bookings(
 /// Books a morning and an afternoon for two free users, sharing one seat on even days and
 /// using two seats on odd days, so the half-day view shows full and partly booked seats. Skips a day when the base seed left no room.
 async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days: i64) -> laravel::Result<()> {
-    let today = company.today();
+    let timezone = seats_timezone(company, seats).await?;
+    let today = crate::models::today_in(&timezone);
     let mut rows = Vec::new();
 
     for offset in 0..=days {
@@ -276,6 +281,8 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
         if let (Some(seat), Some(afternoon_seat), Some(morning), Some(afternoon)) =
             (free_seat, afternoon_seat, free_users.next(), free_users.next())
         {
+            let (morning_starts, morning_ends) = BookingSlot::Morning.window(date, &timezone)?;
+            let (afternoon_starts, afternoon_ends) = BookingSlot::Afternoon.window(date, &timezone)?;
             rows.push(row!(Booking {
                 seat_id: seat.id,
                 user_id: morning.id,
@@ -283,6 +290,8 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
                 date,
                 slot: BookingSlot::Morning,
                 status: BookingStatus::Booked,
+                starts_at: morning_starts,
+                ends_at: morning_ends,
             }));
             rows.push(row!(Booking {
                 seat_id: afternoon_seat.id,
@@ -291,6 +300,8 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
                 date,
                 slot: BookingSlot::Afternoon,
                 status: BookingStatus::Booked,
+                starts_at: afternoon_starts,
+                ends_at: afternoon_ends,
             }));
         }
     }
@@ -298,4 +309,13 @@ async fn seed_half_days(company: &Company, users: &[User], seats: &[Seat], days:
     Booking::insert(rows).await?;
 
     Ok(())
+}
+
+/// The timezone the demo seats sit in: every demo company keeps its seats in one building
+/// timezone, so the first seat speaks for all of them.
+async fn seats_timezone(company: &Company, seats: &[Seat]) -> laravel::Result<String> {
+    match seats.first() {
+        Some(seat) => seat.timezone().await,
+        None => Ok(company.timezone.clone()),
+    }
 }

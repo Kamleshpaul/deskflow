@@ -51,7 +51,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let (locations, current_location_id) = match &membership {
             Some(membership) => {
                 let locations = Location::query()
-                    .filter(Location::company_id.eq(membership.company_id))
+                    .filter(Location::company_id.eq(membership.company_id) & Location::archived_at.is_null())
                     .order_by(Location::name)
                     .get()
                     .await?;

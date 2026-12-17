@@ -91,9 +91,10 @@ pub async fn summaries(
                 & Booking::status.eq(BookingStatus::Booked)
                 & Booking::seat_id.is_in(&seat_ids),
         )
-        .order_by(Booking::slot)
         .get()
         .await?;
+    let mut bookings = bookings;
+    Booking::sort_by_day(&mut bookings);
 
     // One seat may hold a morning and an afternoon booking, so keep every entry per seat.
     let mut by_seat: HashMap<u64, Vec<Booking>> = HashMap::new();
@@ -115,7 +116,10 @@ pub async fn summaries(
     Ok(favorites
         .iter()
         .filter_map(|favorite| {
-            let seat = office.seat(favorite.seat_id)?;
+            // A removed (archived) seat can't be booked again, so its star drops out.
+            let seat = office
+                .seat(favorite.seat_id)
+                .filter(|seat| seat.archived_at.is_none())?;
             let floor = office.floor(seat.floor_id)?;
             let building = office.building(floor.building_id)?;
             let location = office.location(building.location_id)?;

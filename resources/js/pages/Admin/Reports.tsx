@@ -284,7 +284,8 @@ export default function Reports({ today, filters, options, report }: Props) {
                             <Filter className="size-4" /> Filters
                         </CardTitle>
                         <CardDescription>
-                            Presets count back from today in the company's timezone. Ranges are limited to 366 days.
+                            Presets count back from today in the company's default timezone; each booking keeps its own
+                            building's date. Ranges are limited to 366 days.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-4">
