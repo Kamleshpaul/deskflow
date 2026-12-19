@@ -27,6 +27,6 @@
 - [ ] `cargo test` passes, and new behaviour is covered by a test
 - [ ] `npm run types:check` and `npm run check` pass (frontend changes)
 - [ ] `npm run build` succeeds (frontend changes)
-- [ ] Docs updated: README, `plan.md`, CHANGELOG (user-visible changes)
+- [ ] Docs updated: README, CHANGELOG (user-visible changes)
 - [ ] Migrations are new, forward-only files (applied migrations were not edited)
 - [ ] No secrets, databases or build output are committed

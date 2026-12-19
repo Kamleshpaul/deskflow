@@ -121,7 +121,7 @@ Before opening a PR, make sure:
 - [ ] `cargo test` passes and new behaviour is covered by a test.
 - [ ] `npm run types:check` and `npm run check` pass (for frontend changes).
 - [ ] `npm run build` succeeds (for frontend changes).
-- [ ] Documentation is updated: README, `plan.md`, CHANGELOG for user-visible changes.
+- [ ] Documentation is updated: README and CHANGELOG for user-visible changes.
 - [ ] Migrations are new files (not edits to applied ones) and are covered by tests.
 - [ ] No secrets, generated databases or build output are committed.
 

@@ -6,7 +6,7 @@ DeskFlow is pre-1.0. Security fixes land on the latest release and on the defaul
 
 | Version       | Supported |
 | ------------- | --------- |
-| 0.1.x (latest)| ✅        |
+| 0.3.x (latest)| ✅        |
 | `main` branch | ✅        |
 | Older versions| ❌        |
 

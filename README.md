@@ -18,7 +18,6 @@ Model your offices as locations, buildings, floors and seats, then let people bo
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="plan.md">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -65,8 +64,7 @@ It is inspired by [workplacify](https://github.com/igeligel/workplacify), an ope
 booking app, and built as a Rust application on
 [Laravel for Rust](https://laravel.com/rust/docs) with an Inertia + React frontend.
 
-The project is early (0.x) and actively developed. [plan.md](plan.md) has the full design notes and
-the phase checklist.
+The project is early (0.x) and actively developed.
 
 ## Features
 
@@ -119,8 +117,10 @@ the phase checklist.
   [`scripts/floor-plans/generate.py`](scripts/floor-plans/generate.py).
 - **Booking map** reuses the same canvas in read-only mode with free/taken/mine/inactive colours,
   hover tooltips showing who booked a seat, and zoom/pan/pinch.
-- **Safe deletes.** Removing a seat that has upcoming bookings deactivates it instead of deleting it;
-  locations, buildings and floors with upcoming bookings cannot be deleted.
+- **Safe deletes.** Removing a seat that has upcoming bookings deactivates it instead of deleting it,
+  and one with only past bookings is archived so history and reports stay intact. Locations,
+  buildings and floors with upcoming bookings cannot be removed, and ones with only past bookings
+  are archived.
 
 ### Admin
 
@@ -247,7 +247,7 @@ the phase checklist.
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-settings.png"><img src="docs/screenshots/admin-settings.png" alt="Admin settings for company details and booking rules" /></a>
       <br />
-      <sub><b>Settings</b> — company timezone and the rules that govern booking.</sub>
+      <sub><b>Settings</b> — company default timezone and the rules that govern booking.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-reports.png"><img src="docs/screenshots/admin-reports.png" alt="Utilization reports with filters and summary tiles" /></a>
@@ -347,8 +347,8 @@ The seed is deterministic and takes about a second:
 
 - **Acme:** Berlin and London, 4 floors, 120 active seats plus 3 inactive, 42 members (3 admins) and
   about 590 bookings from two weeks ago to two weeks ahead (weekdays busier). Invite code `ACME-DEMO`.
-- **Globex:** 2 floors, 90 seats (87 active plus 3 inactive), 3 members and about 55 bookings. A
-  second tenant for checking isolation. Invite code `GLOBEX-DEMO`.
+- **Globex:** 2 floors, 90 seats (87 active plus 3 inactive), 3 members and 31–33 bookings (depending
+  on the day of the week). A second tenant for checking isolation. Invite code `GLOBEX-DEMO`.
 
 It inserts rows directly, so it doesn't fill the queue with broadcasts.
 
@@ -361,8 +361,8 @@ and rooms drawn in them:
 | Berlin · HQ · First floor     | Wide strip                      | 2600 × 1000    | 17 (17 active) |
 | London · Canary Wharf · Ground | U around a courtyard            | 2800 × 1866    | 44 (43 active) |
 | London · Canary Wharf · First  | Open plan with a central core   | 2700 × 2454    | 44 (43 active) |
-| Globex HQ · Ground floor      | Tall narrow tower               | 2000 × 3334    | 20 (18 active) |
-| Globex HQ · Tower floor       | Very long 1:4 strip (scroll test) | 2000 × 8000   | 70 (69 active) |
+| New York · Globex HQ · Ground floor | Tall narrow tower            | 2000 × 3334    | 20 (18 active) |
+| New York · Globex HQ · Tower floor  | Very long 1:4 strip (scroll test) | 2000 × 8000 | 70 (69 active) |
 
 ### Troubleshooting
 
@@ -484,7 +484,7 @@ src/
   main.rs                   Binary entry point (mimalloc allocator)
   routes/
     web.rs                  Every web route, grouped by guest / auth / member / admin
-    api.rs                  Small JSON API (currently /version)
+    api.rs                  Small JSON API (currently /api/version)
     channels.rs             Broadcast channel authorization (private company.{id})
   http/
     handlers/               Resource handlers: auth, onboarding, dashboard, bookings, floors, admin/*
@@ -494,16 +494,18 @@ src/
   events/                   Broadcast events (booking created/cancelled, seat layout, stats)
   jobs/                     Queued jobs (stats recalculation, confirmation mail, simulator)
   listeners/                Event listeners that queue jobs
-  console/                  simulate:bookings command
-  config/                   Database, CORS and service configuration sections
+  console/                  start and simulate:bookings commands
+  config/                   Database, CORS, realtime and service configuration sections
 database/
   migrations/               Forward-only Rust migrations (tables, indexes, partial unique indexes)
   seeders/                  Demo data, two tenants, six architectural floor plans + seat layouts
 resources/js/
   app.tsx                   Inertia entry point
-  pages/                    Inertia pages: Auth, Onboarding, Dashboard, Book, Floors, MyBookings, Admin/*
+  pages/                    Inertia pages: Auth, Onboarding, Dashboard, Book, Floors, MyBookings,
+                            Error, Welcome, Admin/*
   layouts/                  AppLayout (sidebar + company header), AuthLayout
-  components/floor/         FloorCanvas, SeatShape, SeatBuilder, Inspector, BuilderToolbar, state
+  components/floor/         FloorBooker, FloorCanvas, SeatShape, SeatBuilder, Inspector,
+                            BuilderToolbar, geometry, useBuilderState
   components/ui/            shadcn/ui primitives
   hooks/                    Echo channel subscription, appearance (dark mode), mobile detection
   lib/                      Echo setup, seat colours, booking helpers
@@ -592,6 +594,7 @@ erDiagram
         int id PK
         int company_id FK
         int user_id FK "unique"
+        int location_id FK "nullable"
         string role "admin | user"
     }
     locations {
@@ -654,7 +657,7 @@ erDiagram
         int weekdays "bitmask, Monday = bit 0"
         date starts_on
         date ends_on
-        datetime cancelled_at
+        datetime cancelled_at "nullable"
     }
     favorite_seats {
         int id PK
@@ -673,7 +676,10 @@ erDiagram
 
 Booking integrity is enforced at two levels: a transaction that re-checks conflicts before
 inserting (a full day blocks both halves), and two partial unique indexes on `bookings`
-(`(seat_id, date, slot)` and `(user_id, date, slot)`, both `WHERE status = 'booked'`). All foreign keys cascade on delete.
+(`(seat_id, date, slot)` and `(user_id, date, slot)`, both `WHERE status = 'booked'`). Foreign keys
+cascade on delete, except `bookings.series_id` and `memberships.location_id`, which use
+`ON DELETE SET NULL`. Removing a seat, floor, building or location with booking history sets
+`archived_at` instead of deleting the row, so past bookings and reports are preserved.
 
 ## Commands
 
@@ -707,11 +713,12 @@ Everything is run from the repository root.
 
 ## Testing & quality
 
-The suite has 136 feature tests in 17 files under `tests/` plus unit tests in `src/`, covering
-authentication, tenancy isolation and member roles, the office hierarchy and guided setup, the seat
-builder save path, booking rules and conflicts, the booking flow (including moving a booking), the
-book page, half-day slots, recurring bookings, favorite seats, floor plans, realtime events/jobs,
-reports, timezones and the models.
+The suite has 145 feature tests in 17 files under `tests/` plus 16 unit tests in `src/` (161 total),
+covering authentication, tenancy isolation and member roles, the location picker, the office
+hierarchy and guided setup, the seat builder save path, booking rules and conflicts, the booking flow
+(including moving a booking), the book page, half-day slots, recurring bookings, favorite seats,
+floor plans, realtime events/jobs, reports, timezones, the welcome redirect, the `/api/version`
+endpoint and the models.
 
 ```bash
 cargo test                             # Rust feature tests

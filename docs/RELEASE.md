@@ -17,9 +17,9 @@ Each archive has a `.sha256` next to it. Check it before running:
 
 ```bash
 # Linux
-sha256sum -c deskflow-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c deskflow-0.3.0-x86_64-unknown-linux-gnu.tar.gz.sha256
 # macOS
-shasum -a 256 -c deskflow-0.2.0-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c deskflow-0.3.0-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 ## Ubuntu / Linux
