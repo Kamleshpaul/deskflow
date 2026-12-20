@@ -137,8 +137,12 @@ The project is early (0.x) and actively developed.
 - **Member management:** search by name or email, copy or regenerate the invite code (with a
   confirmation, since the old code stops working), promote/demote admins and remove members. The
   last admin gets a clear message instead of an error page, and stepping down asks first.
-- **Company settings:** company name, default timezone and booking rules, with one save bar. Saving with no
-  bookable weekday is blocked.
+- **Company settings:** company name, logo, default timezone, allowed email domains and booking rules.
+  Saving with no bookable weekday is blocked. The logo (PNG, JPG or WebP up to 2 MB) replaces
+  DeskFlow's mark in the sidebar.
+- **Company themes:** pick one of 42 presets from [tweakcn](https://tweakcn.com), change any colour for
+  light and dark mode, or paste a theme's CSS. The page previews changes before you save and warns
+  about text that is hard to read. A theme only recolours its own company.
 - **All bookings:** filter by date range ("Today" and "Next 7 days" shortcuts), location, room,
   person or slot; paginated; cancel any upcoming booking or a whole recurring series. The cancel
   dialog names whose booking it is.
@@ -244,7 +248,7 @@ The project is early (0.x) and actively developed.
       <sub><b>Members</b> — invite code, search, roles and last-admin protection.</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/admin-bookings.png"><img src="docs/screenshots/admin-bookings.png" alt="Admin bookings table with filters" /></a>
+      <a href="docs/screenshots/admin-bookings.png"><img src="docs/screenshots/admin-bookings.png" alt="Admin bookings table with filters and an open date picker" /></a>
       <br />
       <sub><b>All bookings</b> — filters, quick date ranges, and cancel any upcoming booking.</sub>
     </td>
@@ -253,7 +257,7 @@ The project is early (0.x) and actively developed.
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-settings.png"><img src="docs/screenshots/admin-settings.png" alt="Admin settings for company details and booking rules" /></a>
       <br />
-      <sub><b>Settings</b> — company default timezone and the rules that govern booking.</sub>
+      <sub><b>Settings</b> — company details, logo, allowed email domains and booking rules.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-reports.png"><img src="docs/screenshots/admin-reports.png" alt="Utilization reports with filters and summary tiles" /></a>
@@ -263,11 +267,15 @@ The project is early (0.x) and actively developed.
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Login page" /></a>
+      <a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Login page with Google, Microsoft and email sign-in" /></a>
       <br />
-      <sub><b>Log in</b> — email and password, with a theme toggle.</sub>
+      <sub><b>Log in</b> — Google, Microsoft or email and password.</sub>
     </td>
-    <td width="50%"></td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/admin-theme.png"><img src="docs/screenshots/admin-theme.png" alt="Theme page previewing the Violet Bloom preset" /></a>
+      <br />
+      <sub><b>Theme</b> — start from a preset and adjust every colour, for your company only.</sub>
+    </td>
   </tr>
 </table>
 
@@ -284,7 +292,7 @@ The project is early (0.x) and actively developed.
 | Build tool     | Vite Plus (`vp`) 1.8                                                         |
 | Realtime       | [Laravel Reverb](https://laravel.com/rust/docs/websockets) · Laravel Echo    |
 | Queue          | Laravel queues, database driver (`jobs` table)                               |
-| Auth           | Session authentication (email + password)                                    |
+| Auth           | Session authentication: email + password, Google and Microsoft               |
 | Mail           | Log mailer in development                                                    |
 | Tests          | `cargo test` (feature tests) · TypeScript typecheck · Vite Plus lint/format  |
 
@@ -528,20 +536,21 @@ database/
 resources/js/
   app.tsx                   Inertia entry point
   pages/                    Inertia pages: Auth, Onboarding, Dashboard, Book, Rooms, MyBookings,
-                            Error, Welcome, Admin/*
+                            Profile, Error, Welcome, Admin/*
   layouts/                  AppLayout (sidebar + company header), AuthLayout
   components/room/          RoomBooker, RoomCanvas, SeatShape, SeatBuilder, Inspector,
                             BuilderToolbar, geometry, useBuilderState
   components/ui/            shadcn/ui primitives
   hooks/                    Echo channel subscription, appearance (dark mode), mobile detection
-  lib/                      Echo setup, seat colours, booking helpers
+  lib/                      Echo setup, seat colours, booking helpers, company themes
+  themes/                   Bundled tweakcn presets and their license
   types/                    Shared TypeScript types (models, realtime, room, pagination, auth)
 resources/css/app.css       Tailwind v4 theme, light/dark tokens, seat colours
 scripts/themes/             Refreshes the bundled tweakcn presets
 scripts/room-plans/         Python generator for the demo room plans (PNG + JSON)
 tests/                      cargo feature tests
 public/                     Static assets and the built Vite bundle
-storage/                    SQLite database, logs, public room-plan images
+storage/                    SQLite database, logs, public room-plan images and company logos
 ```
 
 ### Request flow
@@ -747,8 +756,8 @@ Everything is run from the repository root.
 
 ## Testing & quality
 
-The suite has 145 feature tests in 17 files under `tests/` plus 16 unit tests in `src/` (161 total),
-covering authentication, tenancy isolation and member roles, the location picker, the office
+The suite has 177 feature tests in 22 files under `tests/` plus 16 unit tests in `src/` (193 total),
+covering authentication, social login, allowed email domains, profiles, company logos and themes, tenancy isolation and member roles, the location picker, the office
 hierarchy and guided setup, the seat builder save path, booking rules and conflicts, the booking flow
 (including moving a booking), the book page, half-day slots, recurring bookings, favorite seats,
 room plans, realtime events/jobs, reports, timezones, the welcome redirect, the `/api/version`
@@ -820,6 +829,8 @@ lock both rows before checking for conflicts). MySQL also has no partial indexes
 - [x] Realtime (Reverb), queued jobs, load simulator, dummy data seed, SQLite WAL
 - [x] Admin CRUD for locations, buildings and rooms, plus room-plan upload and builder save
 - [x] Booking flow, live dashboard, live room map, my bookings, admin bookings view
+- [x] Google and Microsoft sign-in, allowed email domains, profile page
+- [x] Company logo and themes
 - [x] Time slots, recurring bookings, favorite seats, utilization reports
 - [x] Location picker, personal dashboard, moving bookings, seat list view, Recharts charts
 - [x] Admin polish: guided setup, member search, safer settings and member changes
