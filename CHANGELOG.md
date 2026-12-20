@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first Google or Microsoft sign-in to an existing account whose email was never verified removes
   its password, so whoever registered the address can't keep access to the real owner's account.
 
+### Fixed
+
+- The dashboard's week strip called every day "Not bookable" when booking wasn't allowed today, such as
+  on a weekend. Each day now follows the booking rules on its own.
+
 ## [0.3.0] - 2026-12-17
 
 A release about time and history: every building runs on its own clock, bookings record their exact

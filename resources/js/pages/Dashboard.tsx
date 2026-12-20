@@ -258,7 +258,6 @@ export default function Dashboard({
                         selected={roomMap?.date ?? null}
                         bookings={upcoming}
                         rules={roomMap?.rules ?? null}
-                        canBook={today.canBook}
                         onSelect={(date, roomId) =>
                             router.get(
                                 '/dashboard',

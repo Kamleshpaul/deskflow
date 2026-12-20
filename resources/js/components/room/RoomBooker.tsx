@@ -602,7 +602,7 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                         bookedByFor={bookedByFor}
                         onSeatClick={handleSeatClick}
                         planUrl={room.planUrl ?? undefined}
-                        planName={`${room.name} room plan`}
+                        planName={`${room.name} plan`}
                         planWidth={room.planWidth}
                         planHeight={room.planHeight}
                         cursor="pointer"

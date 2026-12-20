@@ -156,7 +156,7 @@ export default function RoomForm({ location, building, room, planUrl }: Props) {
                                     <div className="overflow-hidden rounded-lg border">
                                         <img
                                             src={planUrl}
-                                            alt={`${room.name} room plan`}
+                                            alt={`${room.name} plan`}
                                             className="max-h-64 w-full object-contain"
                                         />
                                     </div>

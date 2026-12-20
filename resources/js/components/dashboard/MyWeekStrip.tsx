@@ -21,7 +21,6 @@ interface Props {
     selected: string | null;
     bookings: WeekBooking[];
     rules: BookingRules | null;
-    canBook: boolean;
     onSelect: (date: string, roomId: number | null) => void;
 }
 
@@ -29,7 +28,7 @@ interface Props {
  * The member's next seven days at a glance: the seat they hold each day, or a
  * one-tap way to book it. Tapping a day points the map below at that day.
  */
-export default function MyWeekStrip({ today, selected, bookings, rules, canBook, onSelect }: Props) {
+export default function MyWeekStrip({ today, selected, bookings, rules, onSelect }: Props) {
     const start = parseISO(today);
     const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
 
@@ -40,7 +39,7 @@ export default function MyWeekStrip({ today, selected, bookings, rules, canBook,
                 {days.map((day, index) => {
                     const date = format(day, 'yyyy-MM-dd');
                     const mine = bookings.filter((booking) => booking.date === date);
-                    const bookable = canBook && (rules ? isBookableDay(day, rules, start) : true);
+                    const bookable = rules ? isBookableDay(day, rules, start) : true;
                     const isSelected = selected === date;
                     const label = index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : format(day, 'EEEE');
 
