@@ -9,6 +9,7 @@ import {
     LayoutDashboard,
     LogOut,
     MapPin,
+    Palette,
     Settings,
     Users,
     UserRound,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 import CompanyLogo from '@/components/company-logo';
 import LocationPicker from '@/components/location-picker';
 import { PageTitleContext } from '@/components/page-header';
+import ThemeStyle from '@/components/theme-style';
 import { AppearanceMenuItems } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -136,6 +138,7 @@ export default function AppLayout({ children }: Props) {
               { title: 'Locations', href: '/admin/locations', icon: MapPin },
               { title: 'Members', href: '/admin/members', icon: Users },
               { title: 'Settings', href: '/admin/settings', icon: Settings },
+              { title: 'Theme', href: '/admin/theme', icon: Palette },
               { title: 'Bookings', href: '/admin/bookings', icon: ClipboardList },
               { title: 'Reports', href: '/admin/reports', icon: BarChart3 },
           ]
@@ -172,6 +175,7 @@ export default function AppLayout({ children }: Props) {
 
     return (
         <TooltipProvider>
+            {currentCompany?.theme && <ThemeStyle theme={currentCompany.theme} />}
             <a
                 href="#main-content"
                 className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"

@@ -483,8 +483,10 @@ address on an allowed domain that isn't theirs. Keep the invite code private.
    or remove members. The last admin cannot be demoted or removed.
 4. Use **Admin → Settings** to upload a company logo and set the default timezone, the allowed email
    domains and booking rules (days ahead, allowed weekdays, past dates, half-day slots).
-5. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
-6. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
+5. Use **Admin → Theme** to pick a ready-made theme, build your own colours for light and dark mode, or
+   paste a theme from [tweakcn](https://tweakcn.com). It applies to your company only.
+6. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
+7. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
 
 ### As a user
 
@@ -535,6 +537,7 @@ resources/js/
   lib/                      Echo setup, seat colours, booking helpers
   types/                    Shared TypeScript types (models, realtime, room, pagination, auth)
 resources/css/app.css       Tailwind v4 theme, light/dark tokens, seat colours
+scripts/themes/             Refreshes the bundled tweakcn presets
 scripts/room-plans/         Python generator for the demo room plans (PNG + JSON)
 tests/                      cargo feature tests
 public/                     Static assets and the built Vite bundle
@@ -609,6 +612,7 @@ erDiagram
         string timezone
         json allowed_email_domains
         string logo_path "nullable"
+        json theme "nullable"
     }
     users {
         int id PK
@@ -841,4 +845,6 @@ DeskFlow is released under the [MIT License](LICENSE.md).
   [shadcn/ui](https://ui.shadcn.com), with icons from [lucide](https://lucide.dev).
 - Realtime by [Laravel Reverb](https://laravel.com/rust/docs/websockets) and
   [Laravel Echo](https://laravel.com/docs/broadcasting).
+- Theme presets from [tweakcn](https://tweakcn.com) by jnsahaj, under the Apache License 2.0
+  ([copy](resources/js/themes/LICENSE-tweakcn)). DeskFlow keeps their colours and corner radius.
 - Demo room plans drawn by the Python generator in [`scripts/room-plans/`](scripts/room-plans).

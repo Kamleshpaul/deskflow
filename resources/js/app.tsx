@@ -17,7 +17,7 @@ void createInertiaApp<SharedProps>({
         return title === 'DeskFlow' || title.endsWith(' · DeskFlow') ? title : `${title} · DeskFlow`;
     },
     progress: {
-        color: '#0f766e',
+        color: 'var(--primary)',
     },
     setup({ el, App, props }) {
         // Shared props arrive before the first render, so Echo is ready for the realtime hooks.

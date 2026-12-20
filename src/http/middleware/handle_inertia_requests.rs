@@ -21,6 +21,7 @@ async fn company_prop(company: &Company, role: Role) -> laravel::Result<Value> {
         "slug": company.slug,
         "role": role,
         "logoUrl": logo_url,
+        "theme": company.theme,
     }))
 }
 

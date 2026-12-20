@@ -1,3 +1,5 @@
+import type { Theme } from '@/lib/theme';
+
 export type CompanyRole = 'admin' | 'user';
 
 /** Half-day slots. `full_day` is the only option when a company turns half days off. */
@@ -17,6 +19,8 @@ export interface CompanySummary {
     role: CompanyRole;
     /** The uploaded logo, or null to show DeskFlow's own mark. */
     logoUrl: string | null;
+    /** The company's own colours, or null for DeskFlow's. */
+    theme: Theme | null;
 }
 
 export interface Flash {

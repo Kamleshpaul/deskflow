@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or sign in to it; members on other domains are signed out.
 - A profile page (account menu → Profile) to change your name and password.
 - A company logo, uploaded in **Admin → Settings** and shown in the sidebar.
+- Company themes in **Admin → Theme**: 42 presets from tweakcn, your own light and dark colours, or CSS
+  pasted from tweakcn. Other companies are not affected.
 
 ### Changed
 

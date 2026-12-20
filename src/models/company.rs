@@ -1,8 +1,11 @@
+use std::collections::BTreeMap;
+
 use laravel::auth::{Access, policy};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::{Timestamp, civil::Date};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Booking, Location, Membership, User};
 
@@ -20,6 +23,8 @@ pub struct Company {
     pub allowed_email_domains: Json<Vec<String>>,
     /// The uploaded logo on the public disk.
     pub logo_path: Option<String>,
+    /// The company's own colours, or none for DeskFlow's.
+    pub theme: Option<Theme>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -32,6 +37,50 @@ pub struct Company {
     #[has_one]
     pub settings: HasOne<Option<CompanySettings>>,
 }
+
+/// A shadcn-style theme: a colour per token for light and dark mode, and the corner radius in rem.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
+pub struct Theme {
+    pub name: String,
+    pub radius: f64,
+    pub light: BTreeMap<String, String>,
+    pub dark: BTreeMap<String, String>,
+}
+
+/// The colours a theme sets, matching `THEME_TOKENS` in `resources/js/lib/theme.ts`.
+pub const THEME_TOKENS: [&str; 31] = [
+    "background",
+    "foreground",
+    "card",
+    "card-foreground",
+    "popover",
+    "popover-foreground",
+    "primary",
+    "primary-foreground",
+    "secondary",
+    "secondary-foreground",
+    "muted",
+    "muted-foreground",
+    "accent",
+    "accent-foreground",
+    "destructive",
+    "border",
+    "input",
+    "ring",
+    "chart-1",
+    "chart-2",
+    "chart-3",
+    "chart-4",
+    "chart-5",
+    "sidebar",
+    "sidebar-foreground",
+    "sidebar-primary",
+    "sidebar-primary-foreground",
+    "sidebar-accent",
+    "sidebar-accent-foreground",
+    "sidebar-border",
+    "sidebar-ring",
+];
 
 pub struct CompanyPolicy;
 

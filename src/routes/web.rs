@@ -77,6 +77,9 @@ pub fn routes(route: &mut Router) {
                 route.patch("/settings", admin::settings::update);
                 route.post("/logo", admin::company_logo::update);
                 route.delete("/logo", admin::company_logo::destroy);
+                route.get("/theme", admin::company_theme::edit);
+                route.put("/theme", admin::company_theme::update);
+                route.delete("/theme", admin::company_theme::destroy);
             });
         });
     });
