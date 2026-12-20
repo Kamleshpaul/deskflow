@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and existing floors, seats, plans and bookings carry over. `/floors/…` URLs are now `/rooms/…`, the
   `floor` filters are `room`, and the `floors` report export is `rooms`.
 - The "room" kind of seat is labelled "Meeting room".
+- Date fields use a calendar that follows the company theme instead of the browser's own.
 - Upgraded to `laravel-rust` 0.4. Its new SQLite driver replaces `sqlx`, whose connection threads could
   crash. People who chose "remember me" sign in once more when their current session ends.
 - `users.password` is nullable, for people who sign up through a provider.

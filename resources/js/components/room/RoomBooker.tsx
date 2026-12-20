@@ -22,6 +22,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import DatePicker from '@/components/date-picker';
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
 import RoomCanvas from '@/components/room/RoomCanvas';
 import FavoriteStarButton from '@/components/favorites/FavoriteStarButton';
@@ -38,7 +39,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCompanyChannel } from '@/hooks/use-company-channel';
 import { BOOKING_SLOTS, SLOT_LABELS, repeatDates, slotConflicts, weekdayBit } from '@/lib/booking';
@@ -808,13 +808,12 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                                     </div>
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="repeat_ends_on">Repeat until</Label>
-                                        <Input
+                                        <DatePicker
                                             id="repeat_ends_on"
-                                            type="date"
                                             min={date}
                                             max={format(maxEndDate, 'yyyy-MM-dd')}
                                             value={repeatEndsOn}
-                                            onChange={(event) => setRepeatEndsOn(event.target.value)}
+                                            onChange={setRepeatEndsOn}
                                         />
                                         <p className="text-xs text-muted-foreground">
                                             {

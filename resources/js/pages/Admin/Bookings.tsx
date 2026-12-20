@@ -4,6 +4,7 @@ import { addDays, format, parseISO } from 'date-fns';
 import { Filter, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import DatePicker from '@/components/date-picker';
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
 import CancelSeriesButton from '@/components/bookings/CancelSeriesButton';
 import PageHeader from '@/components/page-header';
@@ -178,23 +179,11 @@ export default function AdminBookings({ bookings, locations, rooms, filters }: P
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="from">From</Label>
-                                <Input
-                                    id="from"
-                                    type="date"
-                                    value={from}
-                                    max={to || undefined}
-                                    onChange={(event) => setFrom(event.target.value)}
-                                />
+                                <DatePicker id="from" value={from} max={to || undefined} onChange={setFrom} clearable />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="to">To</Label>
-                                <Input
-                                    id="to"
-                                    type="date"
-                                    value={to}
-                                    min={from || undefined}
-                                    onChange={(event) => setTo(event.target.value)}
-                                />
+                                <DatePicker id="to" value={to} min={from || undefined} onChange={setTo} clearable />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="location-filter">Location</Label>

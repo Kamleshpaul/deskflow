@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import DatePicker from '@/components/date-picker';
 import EmptyState from '@/components/admin/EmptyState';
 import PageHeader from '@/components/page-header';
 import OccupancyOverTime from '@/components/reports/OccupancyOverTime';
@@ -33,7 +34,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -313,23 +313,11 @@ export default function Reports({ today, filters, options, report }: Props) {
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="from">From</Label>
-                                <Input
-                                    id="from"
-                                    type="date"
-                                    value={from}
-                                    max={to || undefined}
-                                    onChange={(event) => setFrom(event.target.value)}
-                                />
+                                <DatePicker id="from" value={from} max={to || undefined} onChange={setFrom} clearable />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="to">To</Label>
-                                <Input
-                                    id="to"
-                                    type="date"
-                                    value={to}
-                                    min={from || undefined}
-                                    onChange={(event) => setTo(event.target.value)}
-                                />
+                                <DatePicker id="to" value={to} min={from || undefined} onChange={setTo} clearable />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="report-location">Location</Label>
