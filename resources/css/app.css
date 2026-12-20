@@ -11,6 +11,7 @@
 @source not '../../src';
 @source not '../../storage';
 @source not '../../target';
+@source not '../../website';
 
 @theme {
     --font-sans:

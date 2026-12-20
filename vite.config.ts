@@ -14,14 +14,14 @@ export default defineConfig({
         },
     },
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'website/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**', 'database/seeders/room_plans/**'],
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'database/seeders/room_plans/**', 'website/**'],
     },
     plugins: lazyPlugins(() => [
         laravel({
