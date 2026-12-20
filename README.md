@@ -15,6 +15,7 @@ Model your offices as locations, buildings, rooms and seats, then let people boo
 </p>
 
 <p>
+  <a href="https://kamleshpaul.github.io/deskflow/">Website</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -814,7 +815,7 @@ lock both rows before checking for conflicts). MySQL also has no partial indexes
 ### Cutting a release
 
 1. Bump `version` in `Cargo.toml` and add a `## [x.y.z]` section to `CHANGELOG.md`.
-2. Tag and push it: `git tag v0.3.0 && git push origin v0.3.0`.
+2. Tag and push it: `git tag v0.4.0 && git push origin v0.4.0`.
 3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
    GitHub Releases. The release notes are that version's `CHANGELOG.md` section, followed by

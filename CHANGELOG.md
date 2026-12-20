@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+A release about fitting DeskFlow into your company: people sign in with the accounts they already
+have, admins decide which email domains may join, and every screen can carry your own logo and
+colours.
+
+### Upgrading from 0.3.0
+
+- Stop DeskFlow and back up `.env` and `storage/` together, then extract this release over the old
+  folder and start it again. The migrations run on their own; floors, seats, plans and bookings are kept.
+- Update any bookmark or script that uses a `/floors/…` URL, a `floor` filter or the `floors` export:
+  they are now `/rooms/…`, `room` and `rooms`.
+- To offer Google or Microsoft sign-in, add the credentials to your existing `.env` as described in
+  the README. Without them the buttons stay hidden and nothing else changes.
+
 ### Added
 
 - Sign in with Google or Microsoft, through `laravel-rust-socialite-providers`. Each button appears
@@ -17,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A company logo, uploaded in **Admin → Settings** and shown in the sidebar.
 - Company themes in **Admin → Theme**: 42 presets from tweakcn, your own light and dark colours, or CSS
   pasted from tweakcn. Other companies are not affected.
+- A product website with working demos of booking, the seat builder, the admin screens and themes, in
+  `website/`. It is published to GitHub Pages by `.github/workflows/pages.yml`.
+- A README note on what moving off SQLite means for booking conflicts.
 
 ### Changed
 
@@ -24,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and existing floors, seats, plans and bookings carry over. `/floors/…` URLs are now `/rooms/…`, the
   `floor` filters are `room`, and the `floors` report export is `rooms`.
 - The "room" kind of seat is labelled "Meeting room".
+- The booking window in **Admin → Settings** is typed in days instead of picked from a list.
+- Buttons, checkboxes and their labels show a pointer cursor.
 - Date fields use a calendar that follows the company theme instead of the browser's own.
 - Upgraded to `laravel-rust` 0.4. Its new SQLite driver replaces `sqlx`, whose connection threads could
   crash. People who chose "remember me" sign in once more when their current session ends.
@@ -185,7 +205,8 @@ First public snapshot: a working multi-tenant desk-booking app.
 - Feature test suite covering auth, tenancy, office hierarchy, bookings, floor plans, realtime,
   timezones and models, plus a CI workflow for Rust and frontend checks.
 
-[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Kamleshpaul/deskflow/releases/tag/v0.1.0
