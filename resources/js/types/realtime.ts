@@ -5,8 +5,8 @@ export type BookingEventPayload = {
     booking_id: number;
     seat_id: number;
     seat_label: string;
-    floor_id: number;
-    floor_name: string;
+    room_id: number;
+    room_name: string;
     user_name: string;
     date: string;
     slot: BookingSlot;
@@ -17,7 +17,7 @@ export type BookingCreatedPayload = BookingEventPayload;
 export type BookingCancelledPayload = BookingEventPayload;
 
 export type SeatLayoutUpdatedPayload = {
-    floor_id: number;
+    room_id: number;
     company_id: number;
 };
 

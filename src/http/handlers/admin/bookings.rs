@@ -14,7 +14,7 @@ pub struct BookingFilters {
     pub from: Option<Date>,
     pub to: Option<Date>,
     pub location_id: Option<u64>,
-    pub floor_id: Option<u64>,
+    pub room_id: Option<u64>,
     pub slot: Option<BookingSlot>,
     #[validate(max_length(100))]
     pub user: Option<String>,
@@ -28,8 +28,8 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
     if let Some(location_id) = filters.location_id {
         laravel::abort_unless(office.location(location_id).is_some(), 404)?;
     }
-    if let Some(floor_id) = filters.floor_id {
-        laravel::abort_unless(office.floor(floor_id).is_some(), 404)?;
+    if let Some(room_id) = filters.room_id {
+        laravel::abort_unless(office.room(room_id).is_some(), 404)?;
     }
 
     let mut query = Booking::query().filter(Booking::company_id.eq(company_id)).with((
@@ -48,17 +48,17 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
         query = query.filter(Booking::slot.eq(slot));
     }
 
-    let floor_ids: Option<Vec<u64>> = match (filters.location_id, filters.floor_id) {
-        (_, Some(floor_id)) => Some(vec![floor_id]),
-        (Some(location_id), None) => Some(office.floor_ids_in_location(location_id)),
+    let room_ids: Option<Vec<u64>> = match (filters.location_id, filters.room_id) {
+        (_, Some(room_id)) => Some(vec![room_id]),
+        (Some(location_id), None) => Some(office.room_ids_in_location(location_id)),
         (None, None) => None,
     };
 
-    if let Some(floor_ids) = floor_ids {
+    if let Some(room_ids) = room_ids {
         let seat_ids: Vec<u64> = office
             .seats
             .iter()
-            .filter(|seat| floor_ids.contains(&seat.floor_id))
+            .filter(|seat| room_ids.contains(&seat.room_id))
             .map(|seat| seat.id)
             .collect();
 
@@ -82,7 +82,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
         .appends(&filters)
         .map(|booking| {
             let seat = office.seat(booking.seat_id);
-            let floor = seat.and_then(|seat| office.floor(seat.floor_id));
+            let room = seat.and_then(|seat| office.room(seat.room_id));
 
             json!({
                 "id": booking.id,
@@ -101,9 +101,9 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
                     "id": booking.seat.id,
                     "label": booking.seat.label,
                 },
-                "floor": floor.map(|floor| json!({ "id": floor.id, "name": floor.name })),
-                "location": floor
-                    .and_then(|floor| office.location_of_floor(floor.id))
+                "room": room.map(|room| json!({ "id": room.id, "name": room.name })),
+                "location": room
+                    .and_then(|room| office.location_of_room(room.id))
                     .map(|location| json!({ "id": location.id, "name": location.name })),
             })
         });
@@ -114,14 +114,14 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
         .map(|location| json!({ "id": location.id, "name": location.name }))
         .collect();
 
-    let floors: Vec<_> = office
-        .floors
+    let rooms: Vec<_> = office
+        .rooms
         .iter()
-        .map(|floor| {
+        .map(|room| {
             json!({
-                "id": floor.id,
-                "name": floor.name,
-                "locationId": office.building(floor.building_id).map(|building| building.location_id),
+                "id": room.id,
+                "name": room.name,
+                "locationId": office.building(room.building_id).map(|building| building.location_id),
             })
         })
         .collect();
@@ -131,12 +131,12 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
         props! {
             bookings,
             locations,
-            floors,
+            rooms,
             filters => json!({
                 "from": filters.from,
                 "to": filters.to,
                 "locationId": filters.location_id,
-                "floorId": filters.floor_id,
+                "roomId": filters.room_id,
                 "slot": filters.slot,
                 "user": filters.user,
             }),

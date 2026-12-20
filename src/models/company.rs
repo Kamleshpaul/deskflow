@@ -1,4 +1,5 @@
 use laravel::auth::{Access, policy};
+use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::{Timestamp, civil::Date};
@@ -13,6 +14,12 @@ pub struct Company {
     pub invite_code: String,
     #[default]
     pub timezone: String,
+    /// The email domains whose users may join and sign in. Empty allows every domain.
+    #[default]
+    #[serde(skip)]
+    pub allowed_email_domains: Json<Vec<String>>,
+    /// The uploaded logo on the public disk.
+    pub logo_path: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -33,6 +40,19 @@ impl Company {
     /// Bookings use their building's timezone; this frames company-wide views such as reports.
     pub fn today(&self) -> Date {
         crate::models::building::today_in(&self.timezone)
+    }
+
+    /// Whether someone with this email address may join the company and sign in to it.
+    pub fn allows_email(&self, email: &str) -> bool {
+        domains_allow(&self.allowed_email_domains, email)
+    }
+
+    /// What someone outside the allowed email domains is told.
+    pub fn domain_refusal(&self) -> String {
+        format!(
+            "{} only allows sign-in from approved email domains. Use your work email or ask an admin.",
+            self.name
+        )
     }
 
     /// A URL-safe slug for a company named `name`, with a counter when the slug is taken.
@@ -60,6 +80,15 @@ impl Company {
             }
         }
     }
+}
+
+/// Whether `email` is on one of `domains`, which must match exactly: `acme.com` doesn't cover
+/// `mail.acme.com`. No domains means no restriction.
+pub fn domains_allow(domains: &[String], email: &str) -> bool {
+    domains.is_empty()
+        || email
+            .rsplit_once('@')
+            .is_some_and(|(_, host)| domains.iter().any(|domain| domain.eq_ignore_ascii_case(host)))
 }
 
 #[policy]

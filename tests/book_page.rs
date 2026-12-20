@@ -19,8 +19,8 @@ async fn book_page_shows_your_booking_for_the_selected_day(app: Application) -> 
         .assert_inertia()
         .component("Book/Index")
         .equals("myBooking.seatLabel", seat.label.as_str())
-        .equals("myBooking.floorId", demo.floor.id)
-        .equals("myBooking.floorName", demo.floor.name.as_str());
+        .equals("myBooking.roomId", demo.room.id)
+        .equals("myBooking.roomName", demo.room.name.as_str());
 
     Ok(())
 }
@@ -51,15 +51,15 @@ async fn book_page_has_no_booking_for_other_people_or_days(app: Application) -> 
 }
 
 #[laravel::test]
-async fn a_far_future_date_still_renders_the_floor_map(app: Application) -> laravel::Result<()> {
+async fn a_far_future_date_still_renders_the_room_map(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
-    app.get(format!("/floors/{}?date=9999-12-31", demo.floor.id))
+    app.get(format!("/rooms/{}?date=9999-12-31", demo.room.id))
         .acting_as(&demo.member)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Floors/Show")
+        .component("Rooms/Show")
         .has("prevDate")
         .has("nextDate");
 

@@ -39,6 +39,24 @@ async fn company_channel_allows_members_and_denies_outsiders(app: Application) -
 }
 
 #[laravel::test]
+async fn the_company_channel_denies_members_outside_the_allowed_domains(app: Application) -> laravel::Result<()> {
+    let mut demo = support::demo().await?;
+    support::allow_domains(&mut demo.company, &["only-this-domain.test"]).await?;
+
+    app.post("/broadcasting/auth")
+        .acting_as(&demo.member)
+        .json(json!({
+            "socket_id": "1234.5678",
+            "channel_name": format!("private-company.{}", demo.company.id),
+            "connection": "reverb",
+        }))
+        .await
+        .assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn pages_share_the_public_reverb_settings_without_the_secret(app: Application) -> laravel::Result<()> {
     app.get("/login")
         .await
@@ -65,7 +83,7 @@ async fn booking_a_seat_dispatches_booking_created(_app: Application) -> laravel
         event.booking_id == booking.id
             && event.seat_id == demo.seats[0].id
             && event.seat_label == demo.seats[0].label
-            && event.floor_id == demo.floor.id
+            && event.room_id == demo.room.id
             && event.user_name == demo.member.name
             && event.date == date
             && event.company_id == demo.company.id
@@ -103,8 +121,8 @@ async fn booking_events_queue_a_stats_recalculation(app: Application) -> laravel
             booking_id: 1,
             seat_id: demo.seats[0].id,
             seat_label: demo.seats[0].label.clone(),
-            floor_id: demo.floor.id,
-            floor_name: demo.floor.name.clone(),
+            room_id: demo.room.id,
+            room_name: demo.room.name.clone(),
             user_name: demo.member.name.clone(),
             date,
             slot: app::models::BookingSlot::FullDay,

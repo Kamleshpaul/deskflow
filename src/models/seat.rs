@@ -4,12 +4,12 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Booking, Building, FavoriteSeat, Floor, Location};
+use crate::models::{Booking, Building, FavoriteSeat, Location, Room};
 
 #[model]
 pub struct Seat {
     pub id: u64,
-    pub floor_id: u64,
+    pub room_id: u64,
     pub label: String,
     #[default]
     pub kind: SeatKind,
@@ -28,7 +28,7 @@ pub struct Seat {
     pub updated_at: Timestamp,
 
     #[belongs_to]
-    pub floor: BelongsTo<Floor>,
+    pub room: BelongsTo<Room>,
     #[has_many]
     pub bookings: HasMany<Booking>,
     #[has_many]
@@ -44,10 +44,10 @@ pub enum SeatKind {
 }
 
 impl Seat {
-    /// The company that owns this seat, walking up floor → building → location.
+    /// The company that owns this seat, walking up room → building → location.
     pub async fn company_id(&self) -> laravel::Result<u64> {
-        let floor = Floor::find_or_fail(self.floor_id).await?;
-        let building = Building::find_or_fail(floor.building_id).await?;
+        let room = Room::find_or_fail(self.room_id).await?;
+        let building = Building::find_or_fail(room.building_id).await?;
         let location = Location::find_or_fail(building.location_id).await?;
 
         Ok(location.company_id)
@@ -55,13 +55,13 @@ impl Seat {
 
     /// The IANA timezone of the building this seat is in.
     pub async fn timezone(&self) -> laravel::Result<String> {
-        let floor = Floor::find_or_fail(self.floor_id).await?;
-        let building = Building::find_or_fail(floor.building_id).await?;
+        let room = Room::find_or_fail(self.room_id).await?;
+        let building = Building::find_or_fail(room.building_id).await?;
 
         Ok(building.timezone)
     }
 
-    /// Every active seat in the company, walking location → building → floor.
+    /// Every active seat in the company, walking location → building → room.
     pub async fn active_for_company(company_id: u64) -> laravel::Result<Vec<Seat>> {
         let location_ids = Location::query()
             .filter(Location::company_id.eq(company_id) & Location::archived_at.is_null())
@@ -73,13 +73,13 @@ impl Seat {
             .pluck(Building::id)
             .await?;
 
-        let floor_ids = Floor::query()
-            .filter(Floor::building_id.is_in(&building_ids) & Floor::archived_at.is_null())
-            .pluck(Floor::id)
+        let room_ids = Room::query()
+            .filter(Room::building_id.is_in(&building_ids) & Room::archived_at.is_null())
+            .pluck(Room::id)
             .await?;
 
         Seat::query()
-            .filter(Seat::floor_id.is_in(&floor_ids) & Seat::is_active.eq(true) & Seat::archived_at.is_null())
+            .filter(Seat::room_id.is_in(&room_ids) & Seat::is_active.eq(true) & Seat::archived_at.is_null())
             .get()
             .await
     }
@@ -91,7 +91,7 @@ pub struct SeatFactory;
 impl SeatFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Seat> {
         create!(Seat {
-            floor: Floor::factory(),
+            room: Room::factory(),
             label: format!("S-{}", fake.unique().alphanumeric(4)),
             kind: SeatKind::Desk,
             x: fake.float(0.0..90.0),

@@ -33,8 +33,8 @@ Rust idioms and the bundled framework skills). When in doubt, read it and match 
   feat: add recurring bookings
   fix: retry the booking transaction on SQLite lock
   docs: explain the queue worker in the README
-  refactor: split floor plan upload from the seat handler
-  test: cover cross-tenant floor access
+  refactor: split room plan upload from the seat handler
+  test: cover cross-tenant room access
   chore: bump laravel-rust
   ```
 
@@ -98,14 +98,14 @@ Guidelines:
 - Reset your local database with `laravel migrate:fresh --seed` after editing migrations during
   development.
 
-## Regenerating the demo floor plans
+## Regenerating the demo room plans
 
-The PNGs and JSON seat layouts in `database/seeders/floor_plans/` are generated, not hand-edited. The
+The PNGs and JSON seat layouts in `database/seeders/room_plans/` are generated, not hand-edited. The
 script validates labels, bounds, overlaps, walls and plan width before writing anything.
 
 ```bash
 python3 -m pip install cairosvg Pillow
-python3 scripts/floor-plans/generate.py
+python3 scripts/room-plans/generate.py
 ```
 
 This rewrites every plan pair. The seeder embeds them at compile time (`include_bytes!` /

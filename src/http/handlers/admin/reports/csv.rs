@@ -6,7 +6,7 @@ use super::query::Report;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportType {
     Daily,
-    Floors,
+    Rooms,
     Seats,
     People,
 }
@@ -15,7 +15,7 @@ impl ExportType {
     pub fn parse(value: Option<&str>) -> laravel::Result<Self> {
         match value.unwrap_or("daily") {
             "daily" => Ok(Self::Daily),
-            "floors" => Ok(Self::Floors),
+            "rooms" => Ok(Self::Rooms),
             "seats" => Ok(Self::Seats),
             "people" => Ok(Self::People),
             _ => Err(laravel::abort(422)),
@@ -25,7 +25,7 @@ impl ExportType {
     pub fn slug(self) -> &'static str {
         match self {
             Self::Daily => "daily",
-            Self::Floors => "floors",
+            Self::Rooms => "rooms",
             Self::Seats => "seats",
             Self::People => "people",
         }
@@ -35,7 +35,7 @@ impl ExportType {
 pub fn render(kind: ExportType, report: &Report) -> String {
     match kind {
         ExportType::Daily => daily(report),
-        ExportType::Floors => floors(report),
+        ExportType::Rooms => rooms(report),
         ExportType::Seats => seats(report),
         ExportType::People => people(report),
     }
@@ -57,18 +57,18 @@ fn daily(report: &Report) -> String {
     csv
 }
 
-fn floors(report: &Report) -> String {
-    let mut csv = String::from("location,building,floor,active_seats,bookings,seat_days,occupancy_percent\n");
+fn rooms(report: &Report) -> String {
+    let mut csv = String::from("location,building,room,active_seats,bookings,seat_days,occupancy_percent\n");
 
-    for floor in &report.floors {
+    for room in &report.rooms {
         csv.push_str(&row(&[
-            &floor.location_name,
-            &floor.building_name,
-            &floor.name,
-            &floor.active_seats.to_string(),
-            &floor.bookings.to_string(),
-            &number(floor.seat_days),
-            &number(floor.occupancy),
+            &room.location_name,
+            &room.building_name,
+            &room.name,
+            &room.active_seats.to_string(),
+            &room.bookings.to_string(),
+            &number(room.seat_days),
+            &number(room.occupancy),
         ]));
     }
 
@@ -76,13 +76,13 @@ fn floors(report: &Report) -> String {
 }
 
 fn seats(report: &Report) -> String {
-    let mut csv = String::from("location,building,floor,seat,active,bookings,seat_days\n");
+    let mut csv = String::from("location,building,room,seat,active,bookings,seat_days\n");
 
     for seat in &report.seats {
         csv.push_str(&row(&[
             &seat.location_name,
             &seat.building_name,
-            &seat.floor_name,
+            &seat.room_name,
             &seat.label,
             if seat.active { "yes" } else { "no" },
             &seat.bookings.to_string(),
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn csv_fields_are_quoted_only_when_needed() {
-        assert_eq!(escape("Ground floor"), "Ground floor");
+        assert_eq!(escape("Main room"), "Main room");
         assert_eq!(escape("Doe, Jane"), "\"Doe, Jane\"");
         assert_eq!(escape("Jane \"JJ\" Doe"), "\"Jane \"\"JJ\"\" Doe\"");
         assert_eq!(escape("line\nbreak"), "\"line\nbreak\"");

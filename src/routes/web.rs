@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{PreventRequestForgery, Throttle};
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
@@ -7,7 +7,7 @@ use crate::http::handlers::admin;
 use crate::http::handlers::admin::locations;
 use crate::http::handlers::{
     auth, booking_series, bookings, bookings_finder, companies, company_memberships, current_location, favorite_seats,
-    floor_maps, my_bookings, onboarding,
+    my_bookings, onboarding, profile, profile_password, room_maps, social,
 };
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
@@ -22,6 +22,8 @@ pub fn routes(route: &mut Router) {
         route
             .post("/register", auth::register)
             .middleware(Throttle::per_minute(10).bucket("register"));
+        route.get("/login/service/{provider}", social::redirect);
+        route.get("/login/service/{provider}/callback", social::callback);
     });
 
     route.middleware(Authenticate).group(|route| {
@@ -32,12 +34,20 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(10).bucket("join"));
         route.post("/logout", auth::logout);
 
+        route.get("/profile", profile::edit);
+        route
+            .middleware(Throttle::per_minute(10).bucket("profile"))
+            .group(|route| {
+                route.patch("/profile", profile::update);
+                route.put("/profile/password", profile_password::update);
+            });
+
         route.middleware(ensure_company_member).group(|route| {
             route.get("/dashboard", companies::show);
             route.put("/location", current_location::update);
 
             route.get("/book", bookings_finder::index);
-            route.get("/floors/{floor}", floor_maps::show);
+            route.get("/rooms/{room}", room_maps::show);
             route.post("/bookings", bookings::store);
             route.delete("/bookings/{booking}", bookings::destroy);
             route.delete("/booking-series/{booking_series}", booking_series::destroy);
@@ -49,11 +59,11 @@ pub fn routes(route: &mut Router) {
                 resource!(locations);
 
                 resource!(locations::buildings);
-                resource!(locations::buildings::floors);
+                resource!(locations::buildings::rooms);
 
-                route.get("/floors/{floor}/seats", admin::floor_seats::edit);
-                route.put("/floors/{floor}/seats", admin::floor_seats::update);
-                route.post("/floors/{floor}/plan", admin::floor_plans::update);
+                route.get("/rooms/{room}/seats", admin::room_seats::edit);
+                route.put("/rooms/{room}/seats", admin::room_seats::update);
+                route.post("/rooms/{room}/plan", admin::room_plans::update);
 
                 route.get("/bookings", admin::bookings::index);
                 route.get("/reports", admin::reports::index);
@@ -65,11 +75,11 @@ pub fn routes(route: &mut Router) {
                 route.post("/invite-code", admin::invite_code::update);
                 route.get("/settings", admin::settings::edit);
                 route.patch("/settings", admin::settings::update);
+                route.post("/logo", admin::company_logo::update);
+                route.delete("/logo", admin::company_logo::destroy);
             });
         });
     });
 
-    route
-        .fallback(async || laravel::abort(404))
-        .without_middleware::<PreventRequestForgery>();
+    route.fallback(async || laravel::abort(404));
 }

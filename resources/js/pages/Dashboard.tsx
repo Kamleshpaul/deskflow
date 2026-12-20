@@ -14,7 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import CancelBookingButton from '@/components/bookings/CancelBookingButton';
-import FloorBooker, { type FloorMapData } from '@/components/floor/FloorBooker';
+import RoomBooker, { type RoomMapData } from '@/components/room/RoomBooker';
 import MeterList from '@/components/charts/MeterList';
 import Sparkline from '@/components/charts/Sparkline';
 import StatTile from '@/components/charts/StatTile';
@@ -38,8 +38,8 @@ interface MyBookingToday {
     id: number;
     seatId: number;
     seatLabel: string;
-    floorId: number | null;
-    floorName: string;
+    roomId: number | null;
+    roomName: string;
     slot: BookingSlot;
 }
 
@@ -57,13 +57,13 @@ interface UpcomingBooking {
     date: string;
     seatId: number;
     seatLabel: string;
-    floorId: number | null;
-    floorName: string;
+    roomId: number | null;
+    roomName: string;
     locationName: string;
     slot: BookingSlot;
 }
 
-interface FloorOccupancy {
+interface RoomOccupancy {
     id: number;
     name: string;
     buildingName: string;
@@ -78,13 +78,13 @@ interface ActivityItem {
     type: 'created' | 'cancelled';
     userName: string;
     seatLabel: string;
-    floorName: string;
+    roomName: string;
     date?: string;
     slot?: BookingSlot;
     at: string;
 }
 
-interface MapFloor {
+interface MapRoom {
     id: number;
     name: string;
     buildingName: string;
@@ -92,12 +92,12 @@ interface MapFloor {
 
 interface Props {
     location: { id: number; name: string } | null;
-    floorMap: FloorMapData | null;
-    mapFloors: MapFloor[];
+    roomMap: RoomMapData | null;
+    mapRooms: MapRoom[];
     today: TodayStats;
     occupancy: OccupancyDay[];
     upcoming: UpcomingBooking[];
-    floors: FloorOccupancy[];
+    rooms: RoomOccupancy[];
     activity: ActivityItem[];
     favoriteSeats: FavoriteSeatSummary[];
 }
@@ -120,7 +120,7 @@ function seatDays(value: number): string {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-const MAP_RELOAD = ['floorMap'];
+const MAP_RELOAD = ['roomMap'];
 
 /** "+4", "−2.5" or "0", for a change against last week. */
 function signed(value: number): string {
@@ -131,12 +131,12 @@ function signed(value: number): string {
 
 export default function Dashboard({
     location,
-    floorMap,
-    mapFloors,
+    roomMap,
+    mapRooms,
     today: todayProp,
     occupancy,
     upcoming,
-    floors,
+    rooms,
     activity: initialActivity,
     favoriteSeats,
 }: Props) {
@@ -181,7 +181,7 @@ export default function Dashboard({
         }
 
         reloadTimer.current = window.setTimeout(() => {
-            router.reload({ only: ['today', 'occupancy', 'floors', 'favoriteSeats'] });
+            router.reload({ only: ['today', 'occupancy', 'rooms', 'favoriteSeats'] });
         }, 1000);
     }, []);
 
@@ -198,32 +198,32 @@ export default function Dashboard({
         );
     }, []);
 
-    // The numbers and the feed cover your location only, so changes on other floors are skipped.
-    const floorIds = new Set(mapFloors.map((floor) => floor.id));
+    // The numbers and the feed cover your location only, so changes in other rooms are skipped.
+    const roomIds = new Set(mapRooms.map((room) => room.id));
 
     useCompanyChannel(companyId, {
         BookingCreated: (event) => {
-            if (!floorIds.has(event.floor_id)) {
+            if (!roomIds.has(event.room_id)) {
                 return;
             }
             pushActivity({
                 type: 'created',
                 userName: event.user_name,
                 seatLabel: event.seat_label,
-                floorName: event.floor_name,
+                roomName: event.room_name,
                 slot: event.slot,
             });
             scheduleReload();
         },
         BookingCancelled: (event) => {
-            if (!floorIds.has(event.floor_id)) {
+            if (!roomIds.has(event.room_id)) {
                 return;
             }
             pushActivity({
                 type: 'cancelled',
                 userName: event.user_name,
                 seatLabel: event.seat_label,
-                floorName: event.floor_name,
+                roomName: event.room_name,
                 slot: event.slot,
             });
             scheduleReload();
@@ -255,14 +255,14 @@ export default function Dashboard({
                 {!isAdmin && (
                     <MyWeekStrip
                         today={today.date}
-                        selected={floorMap?.date ?? null}
+                        selected={roomMap?.date ?? null}
                         bookings={upcoming}
-                        rules={floorMap?.rules ?? null}
+                        rules={roomMap?.rules ?? null}
                         canBook={today.canBook}
-                        onSelect={(date, floorId) =>
+                        onSelect={(date, roomId) =>
                             router.get(
                                 '/dashboard',
-                                floorId !== null && floorIds.has(floorId) ? { date, floor: floorId } : { date },
+                                roomId !== null && roomIds.has(roomId) ? { date, room: roomId } : { date },
                                 {
                                     preserveState: true,
                                     preserveScroll: true,
@@ -278,15 +278,15 @@ export default function Dashboard({
                 )}
 
                 {isAdmin ? (
-                    mapFloors.length === 0 && (
+                    mapRooms.length === 0 && (
                         <Card>
                             <CardContent className="flex flex-col items-start gap-2 py-6">
-                                <h2 className="text-lg font-medium">No floors here yet</h2>
+                                <h2 className="text-lg font-medium">No rooms here yet</h2>
                                 <p className="text-sm text-muted-foreground">
                                     {location
-                                        ? `${location.name} has no floors with seats yet.`
+                                        ? `${location.name} has no rooms with seats yet.`
                                         : 'Your company has no locations yet.'}{' '}
-                                    Add a building and a floor so members can start booking.
+                                    Add a building and a room so members can start booking.
                                 </p>
                                 <Button asChild size="sm">
                                     <Link href="/admin/locations">Set up locations</Link>
@@ -297,43 +297,43 @@ export default function Dashboard({
                 ) : (
                     <Card id="book">
                         <CardContent className="flex flex-col gap-4">
-                            {floorMap ? (
-                                <FloorBooker
-                                    map={floorMap}
+                            {roomMap ? (
+                                <RoomBooker
+                                    map={roomMap}
                                     reloadOnly={MAP_RELOAD}
                                     onNavigate={(params) =>
                                         router.get(
                                             '/dashboard',
-                                            { ...params, floor: floorMap.floor.id },
+                                            { ...params, room: roomMap.room.id },
                                             { preserveState: true, preserveScroll: true, only: MAP_RELOAD },
                                         )
                                     }
                                     title={
                                         <div className="flex min-w-0 flex-col gap-2">
                                             <h2 className="text-lg font-medium">
-                                                Book a seat for {format(parseISO(floorMap.date), 'EEEE d MMMM')}
+                                                Book a seat for {format(parseISO(roomMap.date), 'EEEE d MMMM')}
                                             </h2>
-                                            {mapFloors.length > 1 ? (
+                                            {mapRooms.length > 1 ? (
                                                 <div
                                                     className="flex flex-wrap items-center gap-1"
                                                     role="group"
-                                                    aria-label="Floor"
+                                                    aria-label="Room"
                                                 >
-                                                    {mapFloors.map((floor) => (
+                                                    {mapRooms.map((room) => (
                                                         <Button
-                                                            key={floor.id}
+                                                            key={room.id}
                                                             size="sm"
                                                             variant={
-                                                                floor.id === floorMap.floor.id ? 'default' : 'secondary'
+                                                                room.id === roomMap.room.id ? 'default' : 'secondary'
                                                             }
-                                                            aria-pressed={floor.id === floorMap.floor.id}
+                                                            aria-pressed={room.id === roomMap.room.id}
                                                             onClick={() =>
                                                                 router.get(
                                                                     '/dashboard',
                                                                     {
-                                                                        date: floorMap.date,
-                                                                        slot: floorMap.slot,
-                                                                        floor: floor.id,
+                                                                        date: roomMap.date,
+                                                                        slot: roomMap.slot,
+                                                                        room: room.id,
                                                                     },
                                                                     {
                                                                         preserveState: true,
@@ -343,16 +343,17 @@ export default function Dashboard({
                                                                 )
                                                             }
                                                         >
-                                                            {floor.name}
+                                                            {room.name}
                                                             <span className="font-normal opacity-70">
-                                                                · {floor.buildingName}
+                                                                · {room.buildingName}
                                                             </span>
                                                         </Button>
                                                     ))}
                                                 </div>
                                             ) : (
                                                 <p className="text-sm text-muted-foreground">
-                                                    {floorMap.floor.name} · {floorMap.building.name}
+                                                    {roomMap.room.name} · {roomMap.building.name}, floor{' '}
+                                                    {roomMap.room.level}
                                                 </p>
                                             )}
                                         </div>
@@ -360,10 +361,10 @@ export default function Dashboard({
                                 />
                             ) : (
                                 <div className="flex flex-col items-start gap-2 py-6">
-                                    <h2 className="text-lg font-medium">No floors here yet</h2>
+                                    <h2 className="text-lg font-medium">No rooms here yet</h2>
                                     <p className="text-sm text-muted-foreground">
                                         {location
-                                            ? `${location.name} has no floors with seats yet.`
+                                            ? `${location.name} has no rooms with seats yet.`
                                             : 'Your company has no locations yet.'}{' '}
                                         Ask an admin to add one, or pick another location at the top.
                                     </p>
@@ -401,7 +402,7 @@ export default function Dashboard({
                                             <p className="truncate text-sm font-medium">
                                                 {booking.seatLabel}
                                                 <span className="ml-1 font-normal text-muted-foreground">
-                                                    · {booking.floorName}
+                                                    · {booking.roomName}
                                                 </span>
                                             </p>
                                             <p className="text-xs text-muted-foreground">
@@ -510,22 +511,22 @@ export default function Dashboard({
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <LayoutGrid className="size-4" /> Occupancy by floor
+                                <LayoutGrid className="size-4" /> Occupancy by room
                             </CardTitle>
-                            <CardDescription>Today, per floor.</CardDescription>
+                            <CardDescription>Today, per room.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            {floors.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">No floors have been set up yet.</p>
+                            {rooms.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">No rooms have been set up yet.</p>
                             ) : (
                                 <MeterList
-                                    label="Occupancy by floor today"
-                                    rows={floors.map((floor) => ({
-                                        key: floor.id,
-                                        name: floor.name,
-                                        sub: floor.buildingName,
-                                        value: floor.occupancy,
-                                        figure: `${seatDays(floor.booked)}/${floor.total} · ${floor.occupancy}%`,
+                                    label="Occupancy by room today"
+                                    rows={rooms.map((room) => ({
+                                        key: room.id,
+                                        name: room.name,
+                                        sub: room.buildingName,
+                                        value: room.occupancy,
+                                        figure: `${seatDays(room.booked)}/${room.total} · ${room.occupancy}%`,
                                     }))}
                                 />
                             )}
@@ -579,7 +580,7 @@ export default function Dashboard({
                                                             </span>
                                                         )}
                                                         <span className="text-muted-foreground">
-                                                            on {item.floorName}
+                                                            in {item.roomName}
                                                         </span>
                                                     </p>
                                                     <p className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -5,9 +5,9 @@ use serde_json::json;
 
 use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Floor, Location};
+use crate::models::{Building, Location, Room};
 
-pub mod floors;
+pub mod rooms;
 
 #[laravel::input(fills = Building)]
 #[validate(authenticated)]
@@ -34,7 +34,7 @@ pub async fn index(current: CurrentCompany, location: Location) -> laravel::Resu
 
     let buildings = Building::query()
         .filter(Building::location_id.eq(location.id) & Building::archived_at.is_null())
-        .with_count(Building::floors.query(|floors| floors.filter(Floor::archived_at.is_null())))
+        .with_count(Building::rooms.query(|rooms| rooms.filter(Room::archived_at.is_null())))
         .order_by(Building::name)
         .get()
         .await?;
@@ -47,7 +47,7 @@ pub async fn index(current: CurrentCompany, location: Location) -> laravel::Resu
                 "name": building.name,
                 "address": building.address,
                 "timezone": building.timezone,
-                "floorCount": building.floors.count(),
+                "roomCount": building.rooms.count(),
             })
         })
         .collect();
@@ -89,11 +89,11 @@ pub async fn store(
     })
     .await?;
 
-    // A building needs a floor before anyone can book in it.
-    inertia::flash("success", "Building created. Now add its first floor.")?;
+    // A building needs a room before anyone can book in it.
+    inertia::flash("success", "Building created. Now add its first room.")?;
 
     Ok(Redirect::to(format!(
-        "/admin/locations/{}/buildings/{}/floors/create",
+        "/admin/locations/{}/buildings/{}/rooms/create",
         location.id, building.id
     )))
 }
@@ -142,8 +142,8 @@ pub async fn destroy(current: CurrentCompany, location: Location, building: Buil
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
-    let floor_ids = scope::floor_ids_in_buildings(&[building.id]).await?;
-    let removal = scope::removal_for_floors(&floor_ids).await?;
+    let room_ids = scope::room_ids_in_buildings(&[building.id]).await?;
+    let removal = scope::removal_for_rooms(&room_ids).await?;
 
     match removal {
         Removal::Blocked => {

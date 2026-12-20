@@ -42,7 +42,7 @@ export default function LocationForm({ location }: Props) {
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
                 <PageHeader
                     title={editing ? 'Edit location' : 'New location'}
-                    description="A location is an office, like Berlin or London. It groups buildings and floors."
+                    description="A location is an office, like Berlin or London. It groups buildings and rooms."
                     breadcrumbs={[
                         { label: 'Locations', href: `/admin/locations` },
                         { label: editing ? location.name : 'New location' },

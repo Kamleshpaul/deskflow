@@ -4,13 +4,13 @@ use laravel::model::ModelList;
 use laravel::time::{Dates, ToSpan, civil::Date};
 
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingRules, BookingStatus, Building, Floor, Location, Membership, Seat};
+use crate::models::{Booking, BookingRules, BookingStatus, Building, Location, Membership, Room, Seat};
 
 /// The signed-in user's booking for one day, wherever it is in the company.
 pub struct MyBooking {
     pub booking: Booking,
     pub seat: Seat,
-    pub floor: Floor,
+    pub room: Room,
 }
 
 impl MyBooking {
@@ -31,8 +31,8 @@ impl MyBooking {
         let mut mine = Vec::with_capacity(bookings.len());
         for booking in bookings {
             let seat = Seat::find_or_fail(booking.seat_id).await?;
-            let floor = Floor::find_or_fail(seat.floor_id).await?;
-            mine.push(MyBooking { booking, seat, floor });
+            let room = Room::find_or_fail(seat.room_id).await?;
+            mine.push(MyBooking { booking, seat, room });
         }
 
         Ok(mine)
@@ -43,8 +43,8 @@ impl MyBooking {
             "id": self.booking.id,
             "seatId": self.seat.id,
             "seatLabel": self.seat.label,
-            "floorId": self.floor.id,
-            "floorName": self.floor.name,
+            "roomId": self.room.id,
+            "roomName": self.room.name,
             "slot": self.booking.slot,
             "startsAt": self.booking.starts_at,
             "endsAt": self.booking.ends_at,
@@ -52,7 +52,7 @@ impl MyBooking {
     }
 }
 
-/// Every location, building, floor and seat of one company, loaded once so handlers can map
+/// Every location, building, room and seat of one company, loaded once so handlers can map
 /// between them without re-querying or leaking another company's records.
 ///
 /// The public lists hold only what is in use. Archived records (removed, but kept for their
@@ -60,7 +60,7 @@ impl MyBooking {
 pub struct CompanyOffice {
     pub locations: Vec<Location>,
     pub buildings: Vec<Building>,
-    pub floors: Vec<Floor>,
+    pub rooms: Vec<Room>,
     pub seats: Vec<Seat>,
     archived: Archived,
 }
@@ -69,7 +69,7 @@ pub struct CompanyOffice {
 struct Archived {
     locations: Vec<Location>,
     buildings: Vec<Building>,
-    floors: Vec<Floor>,
+    rooms: Vec<Room>,
     seats: Vec<Seat>,
 }
 
@@ -92,33 +92,33 @@ impl CompanyOffice {
             .get()
             .await?;
 
-        let floors = Floor::query()
-            .filter(Floor::building_id.is_in(buildings.keys()))
-            .order_by(Floor::level)
-            .order_by(Floor::name)
+        let rooms = Room::query()
+            .filter(Room::building_id.is_in(buildings.keys()))
+            .order_by(Room::level)
+            .order_by(Room::name)
             .get()
             .await?;
 
         let seats = Seat::query()
-            .filter(Seat::floor_id.is_in(floors.keys()))
+            .filter(Seat::room_id.is_in(rooms.keys()))
             .order_by(Seat::label)
             .get()
             .await?;
 
         let (locations, archived_locations) = split(locations, |location| location.archived_at.is_some());
         let (buildings, archived_buildings) = split(buildings, |building| building.archived_at.is_some());
-        let (floors, archived_floors) = split(floors, |floor| floor.archived_at.is_some());
+        let (rooms, archived_rooms) = split(rooms, |room| room.archived_at.is_some());
         let (seats, archived_seats) = split(seats, |seat| seat.archived_at.is_some());
 
         Ok(CompanyOffice {
             locations,
             buildings,
-            floors,
+            rooms,
             seats,
             archived: Archived {
                 locations: archived_locations,
                 buildings: archived_buildings,
-                floors: archived_floors,
+                rooms: archived_rooms,
                 seats: archived_seats,
             },
         })
@@ -140,12 +140,9 @@ impl CompanyOffice {
             .find(|building| building.id == id)
     }
 
-    /// A floor by id, archived or not.
-    pub fn floor(&self, id: u64) -> Option<&Floor> {
-        self.floors
-            .iter()
-            .chain(&self.archived.floors)
-            .find(|floor| floor.id == id)
+    /// A room by id, archived or not.
+    pub fn room(&self, id: u64) -> Option<&Room> {
+        self.rooms.iter().chain(&self.archived.rooms).find(|room| room.id == id)
     }
 
     /// A seat by id, archived or not.
@@ -156,8 +153,8 @@ impl CompanyOffice {
     /// The timezone of the building a seat is in, falling back to `fallback`.
     pub fn timezone_of_seat<'a>(&'a self, seat_id: u64, fallback: &'a str) -> &'a str {
         self.seat(seat_id)
-            .and_then(|seat| self.floor(seat.floor_id))
-            .and_then(|floor| self.building(floor.building_id))
+            .and_then(|seat| self.room(seat.room_id))
+            .and_then(|room| self.building(room.building_id))
             .map_or(fallback, |building| building.timezone.as_str())
     }
 
@@ -170,31 +167,31 @@ impl CompanyOffice {
             .map_or(fallback, |building| building.timezone.as_str())
     }
 
-    pub fn location_of_floor(&self, floor_id: u64) -> Option<&Location> {
-        let floor = self.floor(floor_id)?;
-        let building = self.building(floor.building_id)?;
+    pub fn location_of_room(&self, room_id: u64) -> Option<&Location> {
+        let room = self.room(room_id)?;
+        let building = self.building(room.building_id)?;
 
         self.location(building.location_id)
     }
 
-    pub fn active_count_by_floor(&self) -> HashMap<u64, u64> {
+    pub fn active_count_by_room(&self) -> HashMap<u64, u64> {
         let mut counts = HashMap::new();
 
         for seat in self.seats.iter().filter(|seat| seat.is_active) {
-            *counts.entry(seat.floor_id).or_insert(0) += 1;
+            *counts.entry(seat.room_id).or_insert(0) += 1;
         }
 
         counts
     }
 
-    /// How many seat-days the given bookings occupy on each floor. A half-day booking
+    /// How many seat-days the given bookings occupy in each room. A half-day booking
     /// counts as half a seat, so two halves on one seat add up to one.
-    pub fn weighted_count_by_floor(&self, bookings: impl IntoIterator<Item = (u64, f64)>) -> HashMap<u64, f64> {
+    pub fn weighted_count_by_room(&self, bookings: impl IntoIterator<Item = (u64, f64)>) -> HashMap<u64, f64> {
         let mut counts = HashMap::new();
 
         for (seat_id, weight) in bookings {
             if let Some(seat) = self.seat(seat_id) {
-                *counts.entry(seat.floor_id).or_insert(0.0) += weight;
+                *counts.entry(seat.room_id).or_insert(0.0) += weight;
             }
         }
 
@@ -210,33 +207,33 @@ impl CompanyOffice {
             .or_else(|| self.locations.first())
     }
 
-    /// Floors of one location, ordered by building name and then level.
-    pub fn floors_in_location(&self, location_id: u64) -> Vec<&Floor> {
-        // `self.floors` holds only floors in use, so archived ones drop out here.
-        let ids = self.floor_ids_in_location(location_id);
-        let mut floors: Vec<&Floor> = self.floors.iter().filter(|floor| ids.contains(&floor.id)).collect();
-        floors.sort_by(|a, b| {
-            let building = |floor: &Floor| self.building(floor.building_id).map(|building| building.name.clone());
+    /// Rooms of one location, ordered by building name and then level.
+    pub fn rooms_in_location(&self, location_id: u64) -> Vec<&Room> {
+        // `self.rooms` holds only rooms in use, so archived ones drop out here.
+        let ids = self.room_ids_in_location(location_id);
+        let mut rooms: Vec<&Room> = self.rooms.iter().filter(|room| ids.contains(&room.id)).collect();
+        rooms.sort_by(|a, b| {
+            let building = |room: &Room| self.building(room.building_id).map(|building| building.name.clone());
             building(a).cmp(&building(b)).then(a.level.cmp(&b.level))
         });
 
-        floors
+        rooms
     }
 
-    /// Every seat (active, inactive or archived) on the floors of one location.
+    /// Every seat (active, inactive or archived) in the rooms of one location.
     pub fn seat_ids_in_location(&self, location_id: u64) -> Vec<u64> {
-        let floor_ids = self.floor_ids_in_location(location_id);
+        let room_ids = self.room_ids_in_location(location_id);
 
         self.seats
             .iter()
             .chain(&self.archived.seats)
-            .filter(|seat| floor_ids.contains(&seat.floor_id))
+            .filter(|seat| room_ids.contains(&seat.room_id))
             .map(|seat| seat.id)
             .collect()
     }
 
-    /// Every floor of one location, archived ones included, so reports keep their history.
-    pub fn floor_ids_in_location(&self, location_id: u64) -> Vec<u64> {
+    /// Every room of one location, archived ones included, so reports keep their history.
+    pub fn room_ids_in_location(&self, location_id: u64) -> Vec<u64> {
         let building_ids: Vec<u64> = self
             .buildings
             .iter()
@@ -245,19 +242,19 @@ impl CompanyOffice {
             .map(|building| building.id)
             .collect();
 
-        self.floors
+        self.rooms
             .iter()
-            .chain(&self.archived.floors)
-            .filter(|floor| building_ids.contains(&floor.building_id))
-            .map(|floor| floor.id)
+            .chain(&self.archived.rooms)
+            .filter(|room| building_ids.contains(&room.building_id))
+            .map(|room| room.id)
             .collect()
     }
 }
 
-/// Rejects a floor from another company with a 404 so its existence never leaks.
-pub async fn ensure_floor(current: &CurrentCompany, floor: &Floor) -> laravel::Result<()> {
-    laravel::abort_if(floor.archived_at.is_some(), 404)?;
-    let building = Building::find_or_fail(floor.building_id).await?;
+/// Rejects a room from another company with a 404 so its existence never leaks.
+pub async fn ensure_room(current: &CurrentCompany, room: &Room) -> laravel::Result<()> {
+    laravel::abort_if(room.archived_at.is_some(), 404)?;
+    let building = Building::find_or_fail(room.building_id).await?;
     let location = Location::find_or_fail(building.location_id).await?;
 
     laravel::abort_unless(location.company_id == current.company.id, 404)

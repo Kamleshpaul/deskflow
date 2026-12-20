@@ -408,7 +408,7 @@ async fn another_companys_records_are_not_found(app: Application) -> laravel::Re
         .expect("demo location");
     let booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
 
-    app.get(format!("/floors/{}", demo.floor.id))
+    app.get(format!("/rooms/{}", demo.room.id))
         .acting_as(&globex_admin)
         .await
         .assert_not_found();

@@ -39,15 +39,15 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>
         })
         .collect();
 
-    let floors: Vec<_> = office
-        .floors
+    let rooms: Vec<_> = office
+        .rooms
         .iter()
-        .map(|floor| {
+        .map(|room| {
             json!({
-                "id": floor.id,
-                "name": floor.name,
-                "buildingId": floor.building_id,
-                "locationId": office.building(floor.building_id).map(|building| building.location_id),
+                "id": room.id,
+                "name": room.name,
+                "buildingId": room.building_id,
+                "locationId": office.building(room.building_id).map(|building| building.location_id),
             })
         })
         .collect();
@@ -61,20 +61,20 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>
                 "to": range.end,
                 "locationId": filters.location_id,
                 "buildingId": filters.building_id,
-                "floorId": filters.floor_id,
+                "roomId": filters.room_id,
                 "weekdaysOnly": range.weekdays_only,
             }),
             options => json!({
                 "locations": locations,
                 "buildings": buildings,
-                "floors": floors,
+                "rooms": rooms,
             }),
             report => json!({
                 "summary": &report.summary,
                 "daily": &report.daily,
                 "bucket": if range.bucket_weeks() { "week" } else { "day" },
                 "weekdayPattern": &report.weekday_pattern,
-                "floors": &report.floors,
+                "rooms": &report.rooms,
                 "topSeats": report.top_seats(10),
                 "leastSeats": report.least_used_seats(10),
                 "people": &report.people,
@@ -83,7 +83,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>
     ))
 }
 
-/// The same report as a CSV download: `type=daily|floors|seats|people`.
+/// The same report as a CSV download: `type=daily|rooms|seats|people`.
 pub async fn export(current: CurrentCompany, Query(filters): Query<ReportFilters>) -> laravel::Result<Download> {
     let range = filters.range(current.today())?;
     let kind = ExportType::parse(filters.export_type.as_deref())?;

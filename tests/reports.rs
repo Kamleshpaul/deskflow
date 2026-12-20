@@ -1,6 +1,6 @@
 mod support;
 
-use app::models::{Booking, BookingSlot, BookingStatus, Building, Company, Floor, Location, Seat, SeatKind, User};
+use app::models::{Booking, BookingSlot, BookingStatus, Building, Company, Location, Room, Seat, SeatKind, User};
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -68,8 +68,8 @@ async fn office_with_bookings() -> laravel::Result<support::Demo> {
     Ok(demo)
 }
 
-/// A second location, building, floor and active seat in the same company.
-async fn add_london_office(demo: &support::Demo) -> laravel::Result<(Location, Floor, Seat)> {
+/// A second location, building, room and active seat in the same company.
+async fn add_london_office(demo: &support::Demo) -> laravel::Result<(Location, Room, Seat)> {
     let location = create!(Location {
         company: &demo.company,
         name: "London",
@@ -80,16 +80,16 @@ async fn add_london_office(demo: &support::Demo) -> laravel::Result<(Location, F
         name: "London HQ",
     })
     .await?;
-    let floor = create!(Floor {
+    let room = create!(Room {
         building: &building,
-        name: "First floor",
+        name: "Project room",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
     let seat = create!(Seat {
-        floor: &floor,
+        room: &room,
         label: "L-01",
         kind: SeatKind::Desk,
         x: 10.0,
@@ -100,7 +100,7 @@ async fn add_london_office(demo: &support::Demo) -> laravel::Result<(Location, F
     })
     .await?;
 
-    Ok((location, floor, seat))
+    Ok((location, room, seat))
 }
 
 #[laravel::test]
@@ -228,9 +228,9 @@ async fn the_date_range_filters_bookings(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn location_and_floor_filters_scope_the_numbers(app: Application) -> laravel::Result<()> {
+async fn location_and_room_filters_scope_the_numbers(app: Application) -> laravel::Result<()> {
     let demo = office_with_bookings().await?;
-    let (london, london_floor, london_seat) = add_london_office(&demo).await?;
+    let (london, london_room, london_seat) = add_london_office(&demo).await?;
     let london_user = User::factory().create().await?;
     book_in(
         &demo.company,
@@ -261,8 +261,8 @@ async fn location_and_floor_filters_scope_the_numbers(app: Application) -> larav
     .equals("report.summary.activeSeats", json!(1));
 
     app.get(format!(
-        "/admin/reports?from=2026-12-07&to=2026-12-09&floor_id={}",
-        london_floor.id
+        "/admin/reports?from=2026-12-07&to=2026-12-09&room_id={}",
+        london_room.id
     ))
     .acting_as(&demo.admin)
     .await
@@ -321,16 +321,16 @@ async fn another_companys_data_never_reaches_a_report(app: Application) -> larav
         name: "Tower",
     })
     .await?;
-    let globex_floor = create!(Floor {
+    let globex_room = create!(Room {
         building: &globex_building,
-        name: "Floor 1",
+        name: "Room 1",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
     let globex_seat = create!(Seat {
-        floor: &globex_floor,
+        room: &globex_room,
         label: "G-01",
         kind: SeatKind::Desk,
         x: 10.0,
@@ -353,7 +353,7 @@ async fn another_companys_data_never_reaches_a_report(app: Application) -> larav
         .equals("report.summary.activeSeats", json!(3));
 
     // And another tenant's IDs are rejected like any other unknown record.
-    app.get(format!("/admin/reports?floor_id={}", globex_floor.id))
+    app.get(format!("/admin/reports?room_id={}", globex_room.id))
         .acting_as(&demo.admin)
         .await
         .assert_not_found();
@@ -386,7 +386,7 @@ async fn csv_exports_have_download_headers_and_escaped_fields(app: Application) 
     assert!(body.contains("\"Doe, Jane \"\"JJ\"\"\""), "{body}");
 
     // The other export kinds render too.
-    for kind in ["daily", "floors", "seats"] {
+    for kind in ["daily", "rooms", "seats"] {
         app.get(format!(
             "/admin/reports/export?from=2026-12-07&to=2026-12-09&type={kind}"
         ))

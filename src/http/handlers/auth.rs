@@ -4,10 +4,10 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 
-use crate::http::handlers::companies;
-use crate::models::User;
+use crate::http::handlers::{companies, social};
+use crate::models::{Membership, User};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -35,7 +35,7 @@ pub struct Register {
 
 #[laravel::auth::page(login)]
 pub async fn show_login() -> Page {
-    inertia::render("Auth/Login", props! {})
+    inertia::render("Auth/Login", props! { socialProviders => social::enabled_providers() })
 }
 
 pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
@@ -44,22 +44,27 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 
     rate_limit::check(&key, limit).await??;
 
-    if let Err(error) = auth
-        .attempt(&login.email, &login.password)
-        .remember(login.remember)
-        .await
-    {
+    let Some(user) = auth.validate(&login.email, &login.password).await? else {
         rate_limit::hit(&key, limit).await?;
-        return Err(error);
-    }
+        invalid!(email => "These credentials do not match our records.");
+    };
 
     rate_limit::clear(&key).await?;
+
+    if let Some(company) = Membership::company_refusing(&user).await? {
+        invalid!(email => company.domain_refusal());
+    }
+
+    auth.login(&user).remember(login.remember).await?;
 
     Ok(Redirect::intended(companies::show, ()))
 }
 
 pub async fn show_register() -> Page {
-    inertia::render("Auth/Register", props! {})
+    inertia::render(
+        "Auth/Register",
+        props! { socialProviders => social::enabled_providers() },
+    )
 }
 
 pub async fn register(auth: Auth<User>, Valid(form): Valid<Register>) -> laravel::Result<Redirect> {

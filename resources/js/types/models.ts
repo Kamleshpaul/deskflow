@@ -15,6 +15,8 @@ export interface CompanySummary {
     name: string;
     slug: string;
     role: CompanyRole;
+    /** The uploaded logo, or null to show DeskFlow's own mark. */
+    logoUrl: string | null;
 }
 
 export interface Flash {

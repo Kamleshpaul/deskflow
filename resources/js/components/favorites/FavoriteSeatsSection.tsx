@@ -45,7 +45,7 @@ export default function FavoriteSeatsSection({ favorites, date, canBook, hasBook
                         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <MapPin className="size-3.5 shrink-0" aria-hidden />
                             <span className="truncate">
-                                {favorite.locationName} · {favorite.buildingName} · {favorite.floorName}
+                                {favorite.locationName} · {favorite.buildingName} · {favorite.roomName}
                             </span>
                         </p>
                         <FavoriteSlotAvailability slots={favorite.slots} />
@@ -57,7 +57,7 @@ export default function FavoriteSeatsSection({ favorites, date, canBook, hasBook
                                 hasBooking={hasBooking}
                             />
                             <Button asChild size="sm" variant="outline">
-                                <Link href={`/floors/${favorite.floorId}?date=${date}`}>View on map</Link>
+                                <Link href={`/rooms/${favorite.roomId}?date=${date}`}>View on map</Link>
                             </Button>
                         </div>
                     </div>

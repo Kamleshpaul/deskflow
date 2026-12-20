@@ -46,6 +46,14 @@ impl Membership {
             .await
     }
 
+    /// The user's company, when its allowed email domains keep them out.
+    pub async fn company_refusing(user: &User) -> laravel::Result<Option<Company>> {
+        Ok(Membership::of_user(user.id)
+            .await?
+            .map(|membership| (*membership.company).clone())
+            .filter(|company| !company.allows_email(&user.email)))
+    }
+
     pub async fn find_for(user_id: u64, company_id: u64) -> laravel::Result<Option<Membership>> {
         Membership::query()
             .filter(Membership::user_id.eq(user_id) & Membership::company_id.eq(company_id))

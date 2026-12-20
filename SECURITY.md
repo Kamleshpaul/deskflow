@@ -47,7 +47,7 @@ In scope:
   channel.
 - Authorization bypasses (admin routes, booking cancellation policies, member management).
 - Booking integrity: double-booking, booking-rule bypasses, manipulating another user's bookings.
-- File upload handling for floor plans.
+- File upload handling for room plans.
 - CSRF, XSS, SQL injection and WebSocket channel authorization.
 
 Out of scope:

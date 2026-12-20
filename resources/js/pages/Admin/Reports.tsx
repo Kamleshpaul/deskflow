@@ -48,7 +48,7 @@ interface BuildingOption extends Option {
     locationId: number;
 }
 
-interface FloorOption extends Option {
+interface RoomOption extends Option {
     buildingId: number;
     locationId: number | null;
 }
@@ -58,7 +58,7 @@ interface Filters {
     to: string;
     locationId: number | null;
     buildingId: number | null;
-    floorId: number | null;
+    roomId: number | null;
     weekdaysOnly: boolean;
 }
 
@@ -75,7 +75,7 @@ interface Summary {
     includedDays: number;
 }
 
-interface FloorRow {
+interface RoomRow {
     id: number;
     name: string;
     buildingName: string;
@@ -89,7 +89,7 @@ interface FloorRow {
 interface SeatRow {
     id: number;
     label: string;
-    floorName: string;
+    roomName: string;
     buildingName: string;
     locationName: string;
     active: boolean;
@@ -111,14 +111,14 @@ interface Props {
     options: {
         locations: Option[];
         buildings: BuildingOption[];
-        floors: FloorOption[];
+        rooms: RoomOption[];
     };
     report: {
         summary: Summary;
         daily: DailyPoint[];
         bucket: 'day' | 'week';
         weekdayPattern: WeekdayPoint[];
-        floors: FloorRow[];
+        rooms: RoomRow[];
         topSeats: SeatRow[];
         leastSeats: SeatRow[];
         people: PersonRow[];
@@ -132,11 +132,11 @@ function number(value: number): string {
 }
 
 function ExportMenu({ filters }: { filters: Filters }) {
-    function href(type: 'daily' | 'floors' | 'seats' | 'people'): string {
+    function href(type: 'daily' | 'rooms' | 'seats' | 'people'): string {
         const params = new URLSearchParams({ from: filters.from, to: filters.to, type });
         if (filters.locationId) params.set('location_id', String(filters.locationId));
         if (filters.buildingId) params.set('building_id', String(filters.buildingId));
-        if (filters.floorId) params.set('floor_id', String(filters.floorId));
+        if (filters.roomId) params.set('room_id', String(filters.roomId));
         if (filters.weekdaysOnly) params.set('weekdays_only', '1');
 
         return `/admin/reports/export?${params.toString()}`;
@@ -155,7 +155,7 @@ function ExportMenu({ filters }: { filters: Filters }) {
                 {(
                     [
                         ['daily', 'Daily occupancy'],
-                        ['floors', 'By floor'],
+                        ['rooms', 'By room'],
                         ['seats', 'By seat'],
                         ['people', 'By person'],
                     ] as const
@@ -176,7 +176,7 @@ export default function Reports({ today, filters, options, report }: Props) {
     const [to, setTo] = useState(filters.to);
     const [locationId, setLocationId] = useState(filters.locationId ? String(filters.locationId) : ALL);
     const [buildingId, setBuildingId] = useState(filters.buildingId ? String(filters.buildingId) : ALL);
-    const [floorId, setFloorId] = useState(filters.floorId ? String(filters.floorId) : ALL);
+    const [roomId, setRoomId] = useState(filters.roomId ? String(filters.roomId) : ALL);
     const [weekdaysOnly, setWeekdaysOnly] = useState(filters.weekdaysOnly);
 
     useEffect(() => {
@@ -184,7 +184,7 @@ export default function Reports({ today, filters, options, report }: Props) {
         setTo(filters.to);
         setLocationId(filters.locationId ? String(filters.locationId) : ALL);
         setBuildingId(filters.buildingId ? String(filters.buildingId) : ALL);
-        setFloorId(filters.floorId ? String(filters.floorId) : ALL);
+        setRoomId(filters.roomId ? String(filters.roomId) : ALL);
         setWeekdaysOnly(filters.weekdaysOnly);
     }, [filters]);
 
@@ -196,7 +196,7 @@ export default function Reports({ today, filters, options, report }: Props) {
         if (to) values.to = to;
         if (locationId !== ALL) values.location_id = locationId;
         if (buildingId !== ALL) values.building_id = buildingId;
-        if (floorId !== ALL) values.floor_id = floorId;
+        if (roomId !== ALL) values.room_id = roomId;
         if (weekdaysOnly) values.weekdays_only = '1';
 
         return values;
@@ -223,10 +223,10 @@ export default function Reports({ today, filters, options, report }: Props) {
 
     const visibleBuildings =
         locationId === ALL ? options.buildings : options.buildings.filter((b) => String(b.locationId) === locationId);
-    const visibleFloors = options.floors.filter(
-        (floor) =>
-            (buildingId === ALL || String(floor.buildingId) === buildingId) &&
-            (locationId === ALL || String(floor.locationId) === locationId),
+    const visibleRooms = options.rooms.filter(
+        (room) =>
+            (buildingId === ALL || String(room.buildingId) === buildingId) &&
+            (locationId === ALL || String(room.locationId) === locationId),
     );
 
     const tiles = [
@@ -274,7 +274,7 @@ export default function Reports({ today, filters, options, report }: Props) {
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
                 <PageHeader
                     title="Utilization reports"
-                    description="How full your office is across a date range. Occupancy divides booked seat-days by today's active seats on the selected floors, so a seat added mid-range counts for every day."
+                    description="How full your office is across a date range. Occupancy divides booked seat-days by today's active seats in the selected rooms, so a seat added mid-range counts for every day."
                     actions={<ExportMenu filters={filters} />}
                 />
 
@@ -338,7 +338,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                     onValueChange={(value) => {
                                         setLocationId(value);
                                         setBuildingId(ALL);
-                                        setFloorId(ALL);
+                                        setRoomId(ALL);
                                     }}
                                 >
                                     <SelectTrigger id="report-location" className="w-full">
@@ -360,7 +360,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                     value={buildingId}
                                     onValueChange={(value) => {
                                         setBuildingId(value);
-                                        setFloorId(ALL);
+                                        setRoomId(ALL);
                                     }}
                                 >
                                     <SelectTrigger id="report-building" className="w-full">
@@ -377,16 +377,16 @@ export default function Reports({ today, filters, options, report }: Props) {
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label htmlFor="report-floor">Floor</Label>
-                                <Select value={floorId} onValueChange={setFloorId}>
-                                    <SelectTrigger id="report-floor" className="w-full">
+                                <Label htmlFor="report-room">Room</Label>
+                                <Select value={roomId} onValueChange={setRoomId}>
+                                    <SelectTrigger id="report-room" className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value={ALL}>All floors</SelectItem>
-                                        {visibleFloors.map((floor) => (
-                                            <SelectItem key={floor.id} value={String(floor.id)}>
-                                                {floor.name}
+                                        <SelectItem value={ALL}>All rooms</SelectItem>
+                                        {visibleRooms.map((room) => (
+                                            <SelectItem key={room.id} value={String(room.id)}>
+                                                {room.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -475,21 +475,21 @@ export default function Reports({ today, filters, options, report }: Props) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Occupancy by floor</CardTitle>
+                        <CardTitle>Occupancy by room</CardTitle>
                         <CardDescription>
-                            Seat-days booked against each floor's active seats × {summary.includedDays} days.
+                            Seat-days booked against each room's active seats × {summary.includedDays} days.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {report.floors.length === 0 ? (
+                        {report.rooms.length === 0 ? (
                             <p className="py-6 text-sm text-muted-foreground">
-                                No floors match these filters. Add floors and seats first.
+                                No rooms match these filters. Add rooms and seats first.
                             </p>
                         ) : (
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Floor</TableHead>
+                                        <TableHead>Room</TableHead>
                                         <TableHead className="text-right">Active seats</TableHead>
                                         <TableHead className="text-right">Bookings</TableHead>
                                         <TableHead className="text-right">Seat-days</TableHead>
@@ -497,25 +497,25 @@ export default function Reports({ today, filters, options, report }: Props) {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {report.floors.map((floor) => (
-                                        <TableRow key={floor.id}>
+                                    {report.rooms.map((room) => (
+                                        <TableRow key={room.id}>
                                             <TableCell>
                                                 <div className="flex flex-col">
-                                                    <span className="font-medium">{floor.name}</span>
+                                                    <span className="font-medium">{room.name}</span>
                                                     <span className="text-xs text-muted-foreground">
-                                                        {floor.buildingName} · {floor.locationName}
+                                                        {room.buildingName} · {room.locationName}
                                                     </span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
-                                                {floor.activeSeats}
+                                                {room.activeSeats}
                                             </TableCell>
-                                            <TableCell className="text-right tabular-nums">{floor.bookings}</TableCell>
-                                            <TableCell className="text-right tabular-nums">{floor.seatDays}</TableCell>
+                                            <TableCell className="text-right tabular-nums">{room.bookings}</TableCell>
+                                            <TableCell className="text-right tabular-nums">{room.seatDays}</TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <span className="w-12 text-right text-xs tabular-nums">
-                                                        {floor.occupancy}%
+                                                        {room.occupancy}%
                                                     </span>
                                                     <div
                                                         className="h-2 w-24 overflow-hidden rounded-full bg-primary/12"
@@ -523,7 +523,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                                     >
                                                         <div
                                                             className="h-full rounded-full bg-primary"
-                                                            style={{ width: `${Math.min(floor.occupancy, 100)}%` }}
+                                                            style={{ width: `${Math.min(room.occupancy, 100)}%` }}
                                                         />
                                                     </div>
                                                 </div>
@@ -562,7 +562,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                             <div className="min-w-0">
                                                 <p className="truncate text-sm font-medium">{seat.label}</p>
                                                 <p className="truncate text-xs text-muted-foreground">
-                                                    {seat.floorName} · {seat.locationName}
+                                                    {seat.roomName} · {seat.locationName}
                                                 </p>
                                             </div>
                                         </div>
@@ -596,7 +596,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         <div className="min-w-0">
                                             <p className="truncate text-sm font-medium">{seat.label}</p>
                                             <p className="truncate text-xs text-muted-foreground">
-                                                {seat.floorName} · {seat.locationName}
+                                                {seat.roomName} · {seat.locationName}
                                             </p>
                                         </div>
                                         <Badge

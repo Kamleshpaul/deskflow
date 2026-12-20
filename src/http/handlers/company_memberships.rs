@@ -30,6 +30,10 @@ pub async fn store(
         invalid!(invite_code => "This invite code is not valid.");
     };
 
+    if !company.allows_email(&user.email) {
+        invalid!(invite_code => company.domain_refusal());
+    }
+
     create!(Membership {
         company: &company,
         user: &user,

@@ -32,7 +32,7 @@ interface AdminBookingRow {
     createdAt: string;
     user: { id: number; name: string; email: string };
     seat: { id: number; label: string };
-    floor: { id: number; name: string } | null;
+    room: { id: number; name: string } | null;
     location: { id: number; name: string } | null;
 }
 
@@ -41,7 +41,7 @@ interface Option {
     name: string;
 }
 
-interface FloorOption extends Option {
+interface RoomOption extends Option {
     locationId: number | null;
 }
 
@@ -49,7 +49,7 @@ interface Filters {
     from: string | null;
     to: string | null;
     locationId: number | null;
-    floorId: number | null;
+    roomId: number | null;
     slot: BookingSlot | null;
     user: string | null;
 }
@@ -57,20 +57,20 @@ interface Filters {
 interface Props {
     bookings: Paginator<AdminBookingRow>;
     locations: Option[];
-    floors: FloorOption[];
+    rooms: RoomOption[];
     filters: Filters;
 }
 
 const ALL = 'all';
 
-export default function AdminBookings({ bookings, locations, floors, filters }: Props) {
+export default function AdminBookings({ bookings, locations, rooms, filters }: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
 
     const [from, setFrom] = useState(filters.from ?? '');
     const [to, setTo] = useState(filters.to ?? '');
     const [locationId, setLocationId] = useState(filters.locationId ? String(filters.locationId) : ALL);
-    const [floorId, setFloorId] = useState(filters.floorId ? String(filters.floorId) : ALL);
+    const [roomId, setRoomId] = useState(filters.roomId ? String(filters.roomId) : ALL);
     const [slot, setSlot] = useState(filters.slot ?? ALL);
     const [user, setUser] = useState(filters.user ?? '');
 
@@ -81,7 +81,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         setFrom(filters.from ?? '');
         setTo(filters.to ?? '');
         setLocationId(filters.locationId ? String(filters.locationId) : ALL);
-        setFloorId(filters.floorId ? String(filters.floorId) : ALL);
+        setRoomId(filters.roomId ? String(filters.roomId) : ALL);
         setSlot(filters.slot ?? ALL);
         setUser(filters.user ?? '');
     }, [filters]);
@@ -110,8 +110,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         SeatLayoutUpdated: scheduleReload,
     });
 
-    const visibleFloors =
-        locationId === ALL ? floors : floors.filter((floor) => String(floor.locationId) === locationId);
+    const visibleRooms = locationId === ALL ? rooms : rooms.filter((room) => String(room.locationId) === locationId);
 
     const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -126,7 +125,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         if (start) params.from = start;
         if (end) params.to = end;
         if (locationId !== ALL) params.location_id = locationId;
-        if (floorId !== ALL) params.floor_id = floorId;
+        if (roomId !== ALL) params.room_id = roomId;
         if (slot !== ALL) params.slot = slot;
         if (user.trim()) params.user = user.trim();
 
@@ -137,7 +136,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
         setFrom('');
         setTo('');
         setLocationId(ALL);
-        setFloorId(ALL);
+        setRoomId(ALL);
         setSlot(ALL);
         setUser('');
         router.get('/admin/bookings', {}, { preserveState: true, preserveScroll: true });
@@ -173,7 +172,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                         <CardTitle className="flex items-center gap-2">
                             <Filter className="size-4" /> Filters
                         </CardTitle>
-                        <CardDescription>Narrow by date range, office, floor or person.</CardDescription>
+                        <CardDescription>Narrow by date range, office, room or person.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
@@ -203,7 +202,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                     value={locationId}
                                     onValueChange={(value) => {
                                         setLocationId(value);
-                                        setFloorId(ALL);
+                                        setRoomId(ALL);
                                     }}
                                 >
                                     <SelectTrigger id="location-filter">
@@ -220,16 +219,16 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                 </Select>
                             </div>
                             <div className="grid gap-1.5">
-                                <Label htmlFor="floor-filter">Floor</Label>
-                                <Select value={floorId} onValueChange={setFloorId}>
-                                    <SelectTrigger id="floor-filter">
+                                <Label htmlFor="room-filter">Room</Label>
+                                <Select value={roomId} onValueChange={setRoomId}>
+                                    <SelectTrigger id="room-filter">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value={ALL}>All floors</SelectItem>
-                                        {visibleFloors.map((floor) => (
-                                            <SelectItem key={floor.id} value={String(floor.id)}>
-                                                {floor.name}
+                                        <SelectItem value={ALL}>All rooms</SelectItem>
+                                        {visibleRooms.map((room) => (
+                                            <SelectItem key={room.id} value={String(room.id)}>
+                                                {room.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -296,7 +295,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                     <TableHead>Person</TableHead>
                                     <TableHead>Seat</TableHead>
                                     <TableHead>Slot</TableHead>
-                                    <TableHead>Floor</TableHead>
+                                    <TableHead>Room</TableHead>
                                     <TableHead>Location</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead>Booked</TableHead>
@@ -334,7 +333,7 @@ export default function AdminBookings({ bookings, locations, floors, filters }: 
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
-                                            {booking.floor?.name ?? '—'}
+                                            {booking.room?.name ?? '—'}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {booking.location?.name ?? '—'}

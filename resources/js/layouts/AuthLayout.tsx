@@ -1,8 +1,11 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { LogoMark } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import type { SharedProps } from '@/types/auth';
 
 interface Props {
     title: string;
@@ -39,7 +42,7 @@ function BrandPanel() {
                 <LogoMark className="size-10" />
                 <div className="flex max-w-md flex-col gap-4">
                     <p className="text-3xl font-medium tracking-tight text-balance">
-                        Every desk, floor and booking in one calm place.
+                        Every desk, room and booking in one calm place.
                     </p>
                     <p className="text-sm text-muted-foreground">
                         Find a free seat, reserve it for the day and keep your office running without spreadsheets.
@@ -52,6 +55,8 @@ function BrandPanel() {
 }
 
 export default function AuthLayout({ title, description, children }: Props) {
+    const { flash } = usePage<SharedProps>().props;
+
     return (
         <div className="grid min-h-svh bg-background lg:grid-cols-2">
             <div className="flex min-h-svh flex-col">
@@ -68,6 +73,12 @@ export default function AuthLayout({ title, description, children }: Props) {
                             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
                             {description && <p className="text-sm text-muted-foreground">{description}</p>}
                         </div>
+                        {flash.error && (
+                            <Alert variant="destructive" className="mb-5">
+                                <CircleAlert />
+                                <AlertDescription>{flash.error}</AlertDescription>
+                            </Alert>
+                        )}
                         {children}
                     </div>
                 </main>

@@ -34,11 +34,11 @@ export default function FavoritesTodayCard({ favorites, date, canBook, hasBookin
                         <div className="flex flex-col gap-1">
                             <p className="text-sm font-medium">No favorite seats yet</p>
                             <p className="max-w-sm text-sm text-muted-foreground">
-                                Star a seat on any floor map and it shows up here with today&apos;s availability.
+                                Star a seat on any room map and it shows up here with today&apos;s availability.
                             </p>
                         </div>
                         <Button asChild size="sm" variant="outline">
-                            <Link href="/book">Find a floor</Link>
+                            <Link href="/book">Find a room</Link>
                         </Button>
                     </div>
                 ) : (
@@ -58,7 +58,7 @@ export default function FavoritesTodayCard({ favorites, date, canBook, hasBookin
                                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                     <MapPin className="size-3.5 shrink-0" aria-hidden />
                                     <span className="truncate">
-                                        {favorite.buildingName} · {favorite.floorName}
+                                        {favorite.buildingName} · {favorite.roomName}
                                     </span>
                                 </p>
                                 <FavoriteSlotAvailability slots={favorite.slots} />
@@ -70,7 +70,7 @@ export default function FavoritesTodayCard({ favorites, date, canBook, hasBookin
                                         hasBooking={hasBooking}
                                     />
                                     <Button asChild size="sm" variant="ghost">
-                                        <Link href={`/floors/${favorite.floorId}?date=${date}`}>View on map</Link>
+                                        <Link href={`/rooms/${favorite.roomId}?date=${date}`}>View on map</Link>
                                     </Button>
                                 </div>
                             </li>

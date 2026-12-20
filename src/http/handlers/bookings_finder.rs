@@ -16,7 +16,7 @@ pub struct BookFilters {
     pub date: Option<Date>,
 }
 
-/// Picks a date and then a floor: the booking entry point from the sidebar and "Book a seat".
+/// Picks a date and then a room: the booking entry point from the sidebar and "Book a seat".
 pub async fn index(
     current: CurrentCompany,
     Authenticated(user): Authenticated<User>,
@@ -64,16 +64,16 @@ pub async fn index(
         .into_iter()
         .filter_map(|booking| {
             let seat = office.seat(booking.seat_id)?;
-            let floor = office.floor(seat.floor_id)?;
-            let building = office.building(floor.building_id)?;
+            let room = office.room(seat.room_id)?;
+            let building = office.building(room.building_id)?;
             let location = office.location(building.location_id)?;
 
             Some(json!({
                 "id": booking.id,
                 "seatId": seat.id,
                 "seatLabel": seat.label,
-                "floorId": floor.id,
-                "floorName": floor.name,
+                "roomId": room.id,
+                "roomName": room.name,
                 "buildingName": building.name,
                 "locationName": location.name,
                 "slot": booking.slot,
@@ -96,15 +96,15 @@ pub async fn index(
                 .iter()
                 .filter(|building| building.location_id == location.id)
                 .map(|building| {
-                    let floors: Vec<_> = office
-                        .floors
+                    let rooms: Vec<_> = office
+                        .rooms
                         .iter()
-                        .filter(|floor| floor.building_id == building.id)
-                        .map(|floor| {
+                        .filter(|room| room.building_id == building.id)
+                        .map(|room| {
                             let seats: Vec<_> = office
                                 .seats
                                 .iter()
-                                .filter(|seat| seat.floor_id == floor.id && seat.is_active)
+                                .filter(|seat| seat.room_id == room.id && seat.is_active)
                                 .collect();
                             let total = seats.len() as u64;
                             let booked: f64 = seats
@@ -125,9 +125,9 @@ pub async fn index(
                                 .count() as u64;
 
                             json!({
-                                "id": floor.id,
-                                "name": floor.name,
-                                "level": floor.level,
+                                "id": room.id,
+                                "name": room.name,
+                                "level": room.level,
                                 "booked": booked,
                                 "total": total,
                                 "free": free,
@@ -141,7 +141,7 @@ pub async fn index(
                         "name": building.name,
                         "address": building.address,
                         "timezone": building.timezone,
-                        "floors": floors,
+                        "rooms": rooms,
                     })
                 })
                 .collect();

@@ -1,5 +1,5 @@
 use app::models::{
-    Booking, BookingSlot, Building, Company, CompanySettings, FavoriteSeat, Floor, Location, Role, Seat, User, weekdays,
+    Booking, BookingSlot, Building, Company, CompanySettings, FavoriteSeat, Location, Role, Room, Seat, User, weekdays,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -71,7 +71,7 @@ async fn a_taken_seat_can_still_be_starred(app: Application) -> laravel::Result<
     let date = support::next_weekday(1);
     Booking::book(&demo.admin, &demo.seats[0], date).await?;
     let url = format!("/favorites/{}", demo.seats[0].id);
-    let from = format!("/floors/{}?date={date}", demo.floor.id);
+    let from = format!("/rooms/{}?date={date}", demo.room.id);
 
     app.post(url.as_str())
         .acting_as(&demo.member)
@@ -260,8 +260,8 @@ async fn another_companys_seat_cannot_be_starred(app: Application) -> laravel::R
 
     let location = Location::factory().for_(Location::company, &globex).create().await?;
     let building = Building::factory().for_(Building::location, &location).create().await?;
-    let floor = Floor::factory().for_(Floor::building, &building).create().await?;
-    let globex_seat = Seat::factory().for_(Seat::floor, &floor).create().await?;
+    let room = Room::factory().for_(Room::building, &building).create().await?;
+    let globex_seat = Seat::factory().for_(Seat::room, &room).create().await?;
 
     app.post(format!("/favorites/{}", globex_seat.id))
         .acting_as(&demo.member)
@@ -285,14 +285,10 @@ async fn another_companys_seat_cannot_be_starred(app: Application) -> laravel::R
 async fn favorites_are_capped_per_user(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
-    Seat::factory()
-        .count(18)
-        .for_(Seat::floor, &demo.floor)
-        .create()
-        .await?;
+    Seat::factory().count(18).for_(Seat::room, &demo.room).create().await?;
 
     let seats = Seat::query()
-        .filter(Seat::floor_id.eq(demo.floor.id))
+        .filter(Seat::room_id.eq(demo.room.id))
         .order_by(Seat::id)
         .get()
         .await?;
@@ -320,7 +316,7 @@ async fn favorites_are_capped_per_user(app: Application) -> laravel::Result<()> 
 async fn the_book_page_lists_favorites_with_their_status(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let date = support::next_weekday(1);
-    let mut extra = Seat::factory().for_(Seat::floor, &demo.floor).create().await?;
+    let mut extra = Seat::factory().for_(Seat::room, &demo.room).create().await?;
 
     create!(FavoriteSeat {
         user: &demo.member,
@@ -365,7 +361,7 @@ async fn the_book_page_lists_favorites_with_their_status(app: Application) -> la
         .equals("favoriteSeats.0.slots", json!(null))
         .equals("favoriteSeats.0.locationName", "Berlin")
         .equals("favoriteSeats.0.buildingName", "HQ")
-        .equals("favoriteSeats.0.floorName", "Ground floor")
+        .equals("favoriteSeats.0.roomName", "Main room")
         .equals("favoriteSeats.1.status", "taken")
         .equals("favoriteSeats.2.status", "yours")
         .equals("favoriteSeats.3.status", "inactive");
@@ -414,7 +410,7 @@ async fn the_dashboard_lists_favorites_for_today(app: Application) -> laravel::R
 }
 
 #[laravel::test]
-async fn the_floor_map_marks_your_favorites(app: Application) -> laravel::Result<()> {
+async fn the_room_map_marks_your_favorites(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
     create!(FavoriteSeat {
@@ -423,12 +419,12 @@ async fn the_floor_map_marks_your_favorites(app: Application) -> laravel::Result
     })
     .await?;
 
-    app.get(format!("/floors/{}", demo.floor.id))
+    app.get(format!("/rooms/{}", demo.room.id))
         .acting_as(&demo.member)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Floors/Show")
+        .component("Rooms/Show")
         .equals("favoriteSeatIds", json!([demo.seats[1].id]));
 
     Ok(())

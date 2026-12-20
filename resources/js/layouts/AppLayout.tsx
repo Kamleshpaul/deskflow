@@ -11,11 +11,12 @@ import {
     MapPin,
     Settings,
     Users,
+    UserRound,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
-import { LogoMark } from '@/components/logo';
+import CompanyLogo from '@/components/company-logo';
 import LocationPicker from '@/components/location-picker';
 import { PageTitleContext } from '@/components/page-header';
 import { AppearanceMenuItems } from '@/components/theme-toggle';
@@ -59,7 +60,7 @@ const sectionLabels: Record<string, string> = {
     admin: 'Admin',
     locations: 'Locations',
     buildings: 'Buildings',
-    floors: 'Floors',
+    rooms: 'Rooms',
     seats: 'Seat builder',
     members: 'Members',
     settings: 'Settings',
@@ -145,7 +146,7 @@ export default function AppLayout({ children }: Props) {
             return true;
         }
 
-        return href === '/book' && path.startsWith('/floors');
+        return href === '/book' && path.startsWith('/rooms');
     }
 
     useEffect(() => {
@@ -184,7 +185,7 @@ export default function AppLayout({ children }: Props) {
                             <SidebarMenuItem>
                                 <SidebarMenuButton size="lg" asChild tooltip={currentCompany?.name ?? 'DeskFlow'}>
                                     <Link href="/dashboard">
-                                        <LogoMark className="size-8! shrink-0" />
+                                        <CompanyLogo url={currentCompany?.logoUrl} className="size-8!" />
                                         <div className="grid flex-1 text-left text-sm leading-tight">
                                             <span className="truncate font-medium">
                                                 {currentCompany?.name ?? 'DeskFlow'}
@@ -284,6 +285,12 @@ export default function AppLayout({ children }: Props) {
                                         className="w-(--radix-dropdown-menu-trigger-width)"
                                     >
                                         <DropdownMenuLabel>My account</DropdownMenuLabel>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem asChild>
+                                            <Link href="/profile">
+                                                <UserRound /> Profile
+                                            </Link>
+                                        </DropdownMenuItem>
                                         <DropdownMenuSeparator />
                                         <AppearanceMenuItems />
                                         <DropdownMenuSeparator />

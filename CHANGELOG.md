@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Sign in with Google or Microsoft, through `laravel-rust-socialite-providers`. Each button appears
+  once its credentials are set. Microsoft needs `AZURE_TENANT` set to your own tenant.
+- Allowed email domains in **Admin → Settings**. When set, only those addresses can join the company
+  or sign in to it; members on other domains are signed out.
+- A profile page (account menu → Profile) to change your name and password.
+- A company logo, uploaded in **Admin → Settings** and shown in the sidebar.
+
+### Changed
+
+- Floors are now rooms, so one storey can hold several of them. Each room records the floor it is on,
+  and existing floors, seats, plans and bookings carry over. `/floors/…` URLs are now `/rooms/…`, the
+  `floor` filters are `room`, and the `floors` report export is `rooms`.
+- The "room" kind of seat is labelled "Meeting room".
+- Upgraded to `laravel-rust` 0.4. Its new SQLite driver replaces `sqlx`, whose connection threads could
+  crash. People who chose "remember me" sign in once more when their current session ends.
+- `users.password` is nullable, for people who sign up through a provider.
+- The first Google or Microsoft sign-in to an existing account whose email was never verified removes
+  its password, so whoever registered the address can't keep access to the real owner's account.
+
 ## [0.3.0] - 2026-12-17
 
 A release about time and history: every building runs on its own clock, bookings record their exact

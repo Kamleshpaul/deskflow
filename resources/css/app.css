@@ -199,6 +199,15 @@
     body {
         @apply bg-background text-foreground;
     }
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    label:has([role='checkbox']:not(:disabled)),
+    [role='checkbox']:not(:disabled) ~ label,
+    [role='checkbox']:not(:disabled) ~ * label,
+    ::file-selector-button,
+    ::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+    }
     ::selection {
         background-color: color-mix(in oklab, var(--primary) 25%, transparent);
     }

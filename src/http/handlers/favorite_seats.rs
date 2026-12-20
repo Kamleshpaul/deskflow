@@ -120,8 +120,8 @@ pub async fn summaries(
             let seat = office
                 .seat(favorite.seat_id)
                 .filter(|seat| seat.archived_at.is_none())?;
-            let floor = office.floor(seat.floor_id)?;
-            let building = office.building(floor.building_id)?;
+            let room = office.room(seat.room_id)?;
+            let building = office.building(room.building_id)?;
             let location = office.location(building.location_id)?;
             let bookings = by_seat.get(&seat.id).map(Vec::as_slice).unwrap_or(&[]);
             let seat_slots: Vec<BookingSlot> = bookings.iter().map(|booking| booking.slot).collect();
@@ -142,8 +142,8 @@ pub async fn summaries(
                 "id": favorite.id,
                 "seatId": seat.id,
                 "seatLabel": seat.label,
-                "floorId": floor.id,
-                "floorName": floor.name,
+                "roomId": room.id,
+                "roomName": room.name,
                 "buildingName": building.name,
                 "locationName": location.name,
                 "status": status,

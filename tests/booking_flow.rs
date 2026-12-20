@@ -1,5 +1,5 @@
 use app::events::BookingCreated;
-use app::models::{Booking, BookingStatus, Building, Company, CompanySettings, Floor, Location, Role, Seat, User};
+use app::models::{Booking, BookingStatus, Building, Company, CompanySettings, Location, Role, Room, Seat, User};
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -164,7 +164,7 @@ async fn users_cannot_cancel_someone_elses_booking_but_admins_can(app: Applicati
 }
 
 #[laravel::test]
-async fn another_companys_floor_seat_and_booking_are_not_found(app: Application) -> laravel::Result<()> {
+async fn another_companys_room_seat_and_booking_are_not_found(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
     let globex = create!(Company {
@@ -184,7 +184,7 @@ async fn another_companys_floor_seat_and_booking_are_not_found(app: Application)
         name: "HQ"
     })
     .await?;
-    let floor = create!(Floor {
+    let room = create!(Room {
         building: &building,
         name: "Ground",
         level: 0,
@@ -192,7 +192,7 @@ async fn another_companys_floor_seat_and_booking_are_not_found(app: Application)
         plan_height: 100.0,
     })
     .await?;
-    let seat = Seat::factory().for_(Seat::floor, &floor).create().await?;
+    let seat = Seat::factory().for_(Seat::room, &room).create().await?;
     let booking = Booking::factory()
         .for_(Booking::seat, &seat)
         .for_(Booking::user, &demo.member)
@@ -200,7 +200,7 @@ async fn another_companys_floor_seat_and_booking_are_not_found(app: Application)
         .create()
         .await?;
 
-    app.get(format!("/floors/{}", floor.id))
+    app.get(format!("/rooms/{}", room.id))
         .acting_as(&demo.member)
         .await
         .assert_not_found();
@@ -264,15 +264,15 @@ async fn the_dashboard_shares_today_occupancy_and_activity(app: Application) -> 
         .equals("today.myBooking.seatLabel", "A-01")
         .has("today.occupancy")
         .has_count("occupancy", 14)
-        .has_count("floors", 1)
-        .equals("floors.0.total", 3)
+        .has_count("rooms", 1)
+        .equals("rooms.0.total", 3)
         .has("activity");
 
     Ok(())
 }
 
 #[laravel::test]
-async fn the_book_page_lists_floors_with_availability(app: Application) -> laravel::Result<()> {
+async fn the_book_page_lists_rooms_with_availability(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let date = support::next_weekday(1);
     let date_value = date.to_string();
@@ -286,13 +286,13 @@ async fn the_book_page_lists_floors_with_availability(app: Application) -> larav
         .equals("date", date_value)
         .equals("canBook", true)
         .equals("locations.0.name", "Berlin")
-        .equals("locations.0.buildings.0.floors.0.free", 3);
+        .equals("locations.0.buildings.0.rooms.0.free", 3);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn the_floor_map_marks_booked_seats(app: Application) -> laravel::Result<()> {
+async fn the_room_map_marks_booked_seats(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let date = support::next_weekday(1);
     let booking = Booking::book(&demo.member, &demo.seats[0], date).await?;
@@ -300,12 +300,12 @@ async fn the_floor_map_marks_booked_seats(app: Application) -> laravel::Result<(
 
     let seat_key = demo.seats[0].id.to_string();
 
-    app.get(format!("/floors/{}?date={date_value}", demo.floor.id))
+    app.get(format!("/rooms/{}?date={date_value}", demo.room.id))
         .acting_as(&demo.member)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Floors/Show")
+        .component("Rooms/Show")
         .equals("date", date_value)
         .equals("currentUserId", demo.member.id)
         .equals(&format!("bookings.{seat_key}.userName"), demo.member.name.as_str())
@@ -336,7 +336,7 @@ async fn admins_see_every_booking_and_can_filter_by_person(app: Application) -> 
         .component("Admin/Bookings")
         .equals("bookings.total", 2)
         .has_count("locations", 1)
-        .has_count("floors", 1);
+        .has_count("rooms", 1);
 
     app.get(format!("/admin/bookings?user={}", demo.member.email))
         .acting_as(&demo.admin)

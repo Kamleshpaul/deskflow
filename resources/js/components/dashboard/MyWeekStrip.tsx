@@ -9,8 +9,8 @@ export interface WeekBooking {
     id: number;
     date: string;
     seatLabel: string;
-    floorId: number | null;
-    floorName: string;
+    roomId: number | null;
+    roomName: string;
     slot: BookingSlot;
 }
 
@@ -22,7 +22,7 @@ interface Props {
     bookings: WeekBooking[];
     rules: BookingRules | null;
     canBook: boolean;
-    onSelect: (date: string, floorId: number | null) => void;
+    onSelect: (date: string, roomId: number | null) => void;
 }
 
 /**
@@ -61,7 +61,7 @@ export default function MyWeekStrip({ today, selected, bookings, rules, canBook,
                         <li key={date} className="w-32 shrink-0 snap-start sm:w-auto">
                             <button
                                 type="button"
-                                onClick={() => onSelect(date, mine[0]?.floorId ?? null)}
+                                onClick={() => onSelect(date, mine[0]?.roomId ?? null)}
                                 aria-current={isSelected ? 'date' : undefined}
                                 className={cn(
                                     'flex h-full w-full flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -82,7 +82,7 @@ export default function MyWeekStrip({ today, selected, bookings, rules, canBook,
                                                 )}
                                             </span>
                                             <span className="truncate pl-4 text-muted-foreground">
-                                                {booking.floorName}
+                                                {booking.roomName}
                                             </span>
                                         </span>
                                     ))

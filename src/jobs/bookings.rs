@@ -2,7 +2,7 @@ use laravel::mail::{self, Message};
 use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 
-use crate::models::{Booking, BookingError, Floor, Seat, User};
+use crate::models::{Booking, BookingError, Room, Seat, User};
 
 /// Emails the person who booked a seat a confirmation. The log mailer keeps local development
 /// quiet while still exercising the real mailable pipeline.
@@ -16,7 +16,7 @@ impl SendBookingConfirmation {
     async fn handle(self) -> laravel::Result<()> {
         let user = User::find_or_fail(self.booking.user_id).await?;
         let seat = Seat::find_or_fail(self.booking.seat_id).await?;
-        let floor = Floor::find_or_fail(seat.floor_id).await?;
+        let room = Room::find_or_fail(seat.room_id).await?;
 
         tracing::info!(
             booking_id = self.booking.id,
@@ -36,7 +36,7 @@ impl SendBookingConfirmation {
                         "Hi {},\n\nYour seat {} on {} is booked for {} ({}).\n\nSee you there!",
                         user.name,
                         seat.label,
-                        floor.name,
+                        room.name,
                         self.booking.date,
                         self.booking.slot.label(),
                     )),

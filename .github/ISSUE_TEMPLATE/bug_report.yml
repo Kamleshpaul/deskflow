@@ -21,7 +21,7 @@ body:
       attributes:
           label: What happened?
           description: A clear description of the bug, including the page, route or command involved.
-          placeholder: When I open /admin/bookings and filter by floor, ...
+          placeholder: When I open /admin/bookings and filter by room, ...
       validations:
           required: true
     - type: textarea
@@ -55,7 +55,7 @@ body:
           multiple: true
           options:
               - Booking
-              - Seat builder / floor plans
+              - Seat builder / room plans
               - Admin
               - Realtime / queue
               - Auth / onboarding

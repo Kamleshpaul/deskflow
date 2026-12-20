@@ -1,7 +1,7 @@
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil::Date, tz::TimeZone};
 
-use crate::models::{Floor, Location};
+use crate::models::{Location, Room};
 
 #[model]
 pub struct Building {
@@ -20,7 +20,7 @@ pub struct Building {
     #[belongs_to]
     pub location: BelongsTo<Location>,
     #[has_many]
-    pub floors: HasMany<Floor>,
+    pub rooms: HasMany<Room>,
 }
 
 impl Building {

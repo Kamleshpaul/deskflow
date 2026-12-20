@@ -1,4 +1,4 @@
-use app::models::{Booking, Building, Floor, Location, Seat, SeatKind};
+use app::models::{Booking, Building, Location, Room, Seat, SeatKind};
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -9,7 +9,7 @@ mod support;
 use support::Demo;
 
 async fn parents(demo: &Demo) -> laravel::Result<(Location, Building)> {
-    let building = Building::find_or_fail(demo.floor.building_id).await?;
+    let building = Building::find_or_fail(demo.room.building_id).await?;
     let location = Location::find_or_fail(building.location_id).await?;
 
     Ok((location, building))
@@ -95,7 +95,7 @@ async fn admins_can_manage_locations(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Result<()> {
+async fn admins_can_manage_buildings_and_rooms(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let (location, _) = parents(&demo).await?;
 
@@ -109,7 +109,7 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
         .await?
         .expect("building created");
     created.assert_redirect_to(format!(
-        "/admin/locations/{}/buildings/{}/floors/create",
+        "/admin/locations/{}/buildings/{}/rooms/create",
         location.id, annex.id
     ));
     assert_eq!(annex.location_id, location.id);
@@ -131,62 +131,56 @@ async fn admins_can_manage_buildings_and_floors(app: Application) -> laravel::Re
         .component("Admin/Locations/Buildings/Form");
 
     let created = app
-        .post(format!(
-            "/admin/locations/{}/buildings/{}/floors",
-            location.id, annex.id
-        ))
+        .post(format!("/admin/locations/{}/buildings/{}/rooms", location.id, annex.id))
         .acting_as(&demo.admin)
-        .form([("name", "Second floor"), ("level", "2")])
+        .form([("name", "Second room"), ("level", "2")])
         .await;
 
-    let floor = Floor::first_where(Floor::name.eq("Second floor"))
+    let room = Room::first_where(Room::name.eq("Second room"))
         .await?
-        .expect("floor created");
-    created.assert_redirect_to(format!("/admin/floors/{}/seats", floor.id));
-    assert_eq!(floor.building_id, annex.id);
-    assert_eq!(floor.level, 2);
+        .expect("room created");
+    created.assert_redirect_to(format!("/admin/rooms/{}/seats", room.id));
+    assert_eq!(room.building_id, annex.id);
+    assert_eq!(room.level, 2);
+
+    app.get(format!("/admin/locations/{}/buildings/{}/rooms", location.id, annex.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Locations/Buildings/Rooms/Index")
+        .has("rooms");
 
     app.get(format!(
-        "/admin/locations/{}/buildings/{}/floors",
-        location.id, annex.id
+        "/admin/locations/{}/buildings/{}/rooms/{}/edit",
+        location.id, annex.id, room.id
     ))
     .acting_as(&demo.admin)
     .await
     .assert_ok()
     .assert_inertia()
-    .component("Admin/Locations/Buildings/Floors/Index")
-    .has("floors");
-
-    app.get(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}/edit",
-        location.id, annex.id, floor.id
-    ))
-    .acting_as(&demo.admin)
-    .await
-    .assert_ok()
-    .assert_inertia()
-    .component("Admin/Locations/Buildings/Floors/Form");
+    .component("Admin/Locations/Buildings/Rooms/Form");
 
     app.put(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}",
-        location.id, annex.id, floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        location.id, annex.id, room.id
     ))
     .acting_as(&demo.admin)
     .form([("name", "Level 2"), ("level", "2")])
     .await
     .assert_redirect();
 
-    assert_eq!(Floor::find_or_fail(floor.id).await?.name, "Level 2");
+    assert_eq!(Room::find_or_fail(room.id).await?.name, "Level 2");
 
     app.delete(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}",
-        location.id, annex.id, floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        location.id, annex.id, room.id
     ))
     .acting_as(&demo.admin)
     .await
     .assert_redirect();
 
-    assert!(Floor::find(floor.id).await?.is_none());
+    assert!(Room::find(room.id).await?.is_none());
 
     Ok(())
 }
@@ -206,7 +200,7 @@ async fn members_cannot_manage_the_office_hierarchy(app: Application) -> laravel
         .await
         .assert_forbidden();
 
-    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.get(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.member)
         .await
         .assert_forbidden();
@@ -224,7 +218,7 @@ async fn another_companys_hierarchy_is_not_found(app: Application) -> laravel::R
         .for_(Building::location, &other_location)
         .create()
         .await?;
-    let other_floor = Floor::factory().for_(Floor::building, &other_building).create().await?;
+    let other_room = Room::factory().for_(Room::building, &other_building).create().await?;
 
     app.get(format!("/admin/locations/{}/edit", other_location.id))
         .acting_as(&demo.admin)
@@ -236,20 +230,20 @@ async fn another_companys_hierarchy_is_not_found(app: Application) -> laravel::R
         .await
         .assert_not_found();
 
-    app.get(format!("/admin/floors/{}/seats", other_floor.id))
+    app.get(format!("/admin/rooms/{}/seats", other_room.id))
         .acting_as(&demo.admin)
         .await
         .assert_not_found();
 
-    app.put(format!("/admin/floors/{}/seats", other_floor.id))
+    app.put(format!("/admin/rooms/{}/seats", other_room.id))
         .acting_as(&demo.admin)
         .json(json!({ "seats": [seat_payload(json!(null), "X-01", 10.0)] }))
         .await
         .assert_not_found();
 
     app.get(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}/edit",
-        location.id, building.id, other_floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}/edit",
+        location.id, building.id, other_room.id
     ))
     .acting_as(&demo.admin)
     .await
@@ -265,7 +259,7 @@ async fn saving_the_layout_creates_updates_and_deletes_seats(app: Application) -
     let second = &demo.seats[1];
     let third = &demo.seats[2];
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [
@@ -282,12 +276,12 @@ async fn saving_the_layout_creates_updates_and_deletes_seats(app: Application) -
     let created = Seat::first_where(Seat::label.eq("B-01"))
         .await?
         .expect("new seat saved");
-    assert_eq!(created.floor_id, demo.floor.id);
+    assert_eq!(created.room_id, demo.room.id);
     assert_eq!(created.kind, SeatKind::Desk);
 
     assert!(Seat::find(second.id).await?.is_none());
     assert!(Seat::find(third.id).await?.is_none());
-    assert_eq!(Seat::query().filter(Seat::floor_id.eq(demo.floor.id)).count().await?, 2);
+    assert_eq!(Seat::query().filter(Seat::room_id.eq(demo.room.id)).count().await?, 2);
 
     Ok(())
 }
@@ -299,7 +293,7 @@ async fn removing_a_seat_with_a_future_booking_deactivates_it(app: Application) 
 
     Booking::book(&demo.member, &demo.seats[0], date).await?;
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [
@@ -324,7 +318,7 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
     let demo = support::demo().await?;
     let first = &demo.seats[0];
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [seat_payload(json!(first.id), "A-01", 120.0)],
@@ -332,7 +326,7 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
         .await
         .assert_invalid(&["seats.0.x"]);
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [
@@ -343,7 +337,7 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
         .await
         .assert_invalid(&["seats.1.label"]);
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [{
@@ -362,9 +356,9 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
         .await
         .assert_invalid(&["seats.0.w"]);
 
-    // A seat id that belongs to another floor is rejected instead of being updated.
+    // A seat id that belongs to another room is rejected instead of being updated.
     let other_seat = Seat::factory().create().await?;
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [seat_payload(json!(other_seat.id), "X-01", 10.0)],
@@ -379,29 +373,29 @@ async fn invalid_seat_geometry_and_labels_are_rejected(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn admins_can_upload_a_floor_plan(app: Application) -> laravel::Result<()> {
+async fn admins_can_upload_a_room_plan(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let disk = storage::fake("public")?;
 
-    app.post(format!("/admin/floors/{}/plan", demo.floor.id))
+    app.post(format!("/admin/rooms/{}/plan", demo.room.id))
         .acting_as(&demo.admin)
         .attach("plan", Attachment::fake_image("plan.png", 640, 480))
         .form([("plan_width", "640"), ("plan_height", "480")])
         .await
         .assert_redirect();
 
-    let floor = Floor::find_or_fail(demo.floor.id).await?;
-    let path = floor.plan_path.expect("plan path saved");
-    assert_eq!(floor.plan_width, 640.0);
-    assert_eq!(floor.plan_height, 480.0);
+    let room = Room::find_or_fail(demo.room.id).await?;
+    let path = room.plan_path.expect("plan path saved");
+    assert_eq!(room.plan_width, 640.0);
+    assert_eq!(room.plan_height, 480.0);
     disk.assert_exists(&path).await;
 
-    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.get(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Admin/Floors/Seats")
+        .component("Admin/Rooms/Seats")
         .has("planUrl")
         .has_count("seats", 3);
 
@@ -409,10 +403,10 @@ async fn admins_can_upload_a_floor_plan(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<()> {
+async fn room_plan_uploads_are_validated(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
-    app.post(format!("/admin/floors/{}/plan", demo.floor.id))
+    app.post(format!("/admin/rooms/{}/plan", demo.room.id))
         .acting_as(&demo.admin)
         .attach("plan", Attachment::fake("plan.txt", 4))
         .form([("plan_width", "640"), ("plan_height", "480")])
@@ -420,7 +414,7 @@ async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<(
         .assert_redirect()
         .assert_invalid(&["plan"]);
 
-    app.post(format!("/admin/floors/{}/plan", demo.floor.id))
+    app.post(format!("/admin/rooms/{}/plan", demo.room.id))
         .acting_as(&demo.admin)
         .attach("plan", Attachment::fake_image("plan.png", 640, 480))
         .form([("plan_width", "50"), ("plan_height", "480")])
@@ -428,7 +422,7 @@ async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<(
         .assert_redirect()
         .assert_invalid(&["plan_width"]);
 
-    app.post(format!("/admin/floors/{}/plan", demo.floor.id))
+    app.post(format!("/admin/rooms/{}/plan", demo.room.id))
         .acting_as(&demo.admin)
         .attach("plan", Attachment::fake_image("plan.png", 640, 480))
         .form([("plan_width", "640"), ("plan_height", "20000")])
@@ -440,7 +434,7 @@ async fn floor_plan_uploads_are_validated(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
-async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_history_is_archived(
+async fn rooms_and_locations_with_upcoming_bookings_cannot_be_deleted_and_history_is_archived(
     app: Application,
 ) -> laravel::Result<()> {
     let demo = support::demo().await?;
@@ -448,8 +442,8 @@ async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_histo
     let booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
 
     app.delete(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}",
-        location.id, building.id, demo.floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        location.id, building.id, demo.room.id
     ))
     .acting_as(&demo.admin)
     .follow_redirects()
@@ -457,7 +451,7 @@ async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_histo
     .assert_ok()
     .assert_inertia()
     .has_flash("error");
-    assert!(Floor::find(demo.floor.id).await?.is_some());
+    assert!(Room::find(demo.room.id).await?.is_some());
 
     app.delete(format!("/admin/locations/{}", location.id))
         .acting_as(&demo.admin)
@@ -472,23 +466,23 @@ async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_histo
     booking.cancel().await?;
 
     app.delete(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}",
-        location.id, building.id, demo.floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        location.id, building.id, demo.room.id
     ))
     .acting_as(&demo.admin)
     .await
     .assert_redirect();
 
-    // The floor had a booking (now cancelled), so it is archived with its seats rather than
+    // The room had a booking (now cancelled), so it is archived with its seats rather than
     // deleted: the booking keeps its seat for history and reports.
-    let floor = Floor::find_or_fail(demo.floor.id).await?;
-    assert!(floor.archived_at.is_some());
+    let room = Room::find_or_fail(demo.room.id).await?;
+    assert!(room.archived_at.is_some());
     let seat = Seat::find_or_fail(demo.seats[0].id).await?;
     assert!(seat.archived_at.is_some() && !seat.is_active);
     assert!(Booking::find(booking.id).await?.is_some());
 
-    // An archived floor is gone from the admin screens.
-    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+    // An archived room is gone from the admin screens.
+    app.get(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .await
         .assert_not_found();
@@ -497,19 +491,19 @@ async fn floors_and_locations_with_upcoming_bookings_cannot_be_deleted_and_histo
 }
 
 #[laravel::test]
-async fn deleting_a_floor_that_was_never_booked_removes_it(app: Application) -> laravel::Result<()> {
+async fn deleting_a_room_that_was_never_booked_removes_it(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     let (location, building) = parents(&demo).await?;
 
     app.delete(format!(
-        "/admin/locations/{}/buildings/{}/floors/{}",
-        location.id, building.id, demo.floor.id
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        location.id, building.id, demo.room.id
     ))
     .acting_as(&demo.admin)
     .await
     .assert_redirect();
 
-    assert!(Floor::find(demo.floor.id).await?.is_none());
+    assert!(Room::find(demo.room.id).await?.is_none());
 
     Ok(())
 }
@@ -532,7 +526,7 @@ async fn deleting_a_location_with_past_bookings_keeps_its_history(app: Applicati
     let location = Location::find_or_fail(location.id).await?;
     assert!(location.archived_at.is_some());
     assert!(
-        Building::find_or_fail(demo.floor.building_id)
+        Building::find_or_fail(demo.room.building_id)
             .await?
             .archived_at
             .is_some()
@@ -556,7 +550,7 @@ async fn removing_a_seat_with_only_past_bookings_archives_it(app: Application) -
     let mut booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
     booking.cancel().await?;
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [
@@ -572,7 +566,7 @@ async fn removing_a_seat_with_only_past_bookings_archives_it(app: Application) -
     assert!(Booking::find(booking.id).await?.is_some(), "the booking keeps its seat");
 
     // The editor no longer shows it, and its label is free for a new seat.
-    app.get(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.get(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .await
         .assert_ok()

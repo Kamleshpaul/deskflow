@@ -98,7 +98,7 @@ On the first run, `start`:
    `storage/app/database.sqlite`. An existing `.env` is never overwritten.
 2. Creates the `storage/` directories.
 3. Runs the database migrations.
-4. With `--demo`, seeds the demo companies, users, floor plans and bookings, but only when the
+4. With `--demo`, seeds the demo companies, users, room plans and bookings, but only when the
    database has no company yet. Running it again does not duplicate or reseed anything.
 5. Starts the web server, the queue worker (`queue:work --queue=bookings,default`) and Reverb.
    DeskFlow registers no scheduled tasks, so no scheduler process is started.
@@ -178,7 +178,7 @@ Releases ship the client-side Inertia build only (`npm run build`, not `build:ss
 | Path | Contents |
 | --- | --- |
 | `storage/app/database.sqlite` | SQLite database (users, companies, bookings) |
-| `storage/app/public/` | Uploaded floor-plan images |
+| `storage/app/public/` | Uploaded room-plan images and company logos |
 | `storage/logs/` | Log files |
 | `.env` | Keys and settings, including `APP_KEY` and `REVERB_APP_SECRET` |
 

@@ -34,7 +34,7 @@ import { isBookableDay, SLOT_LABELS } from '@/lib/booking';
 import type { BookingRules, BookingSlot } from '@/types/models';
 import type { FavoriteSeatSummary } from '@/types/favorites';
 
-interface FloorSummary {
+interface RoomSummary {
     id: number;
     name: string;
     level: number;
@@ -56,7 +56,7 @@ interface BuildingSummary {
     id: number;
     name: string;
     address: string | null;
-    floors: FloorSummary[];
+    rooms: RoomSummary[];
 }
 
 interface LocationSummary {
@@ -71,8 +71,8 @@ interface MyBooking {
     id: number;
     seatId: number;
     seatLabel: string;
-    floorId: number;
-    floorName: string;
+    roomId: number;
+    roomName: string;
     buildingName: string;
     locationName: string;
     slot: BookingSlot;
@@ -131,7 +131,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
     const prevDay = stepDay(-1);
     const nextDay = stepDay(1);
 
-    const hasFloors = locations.some((location) => location.buildings.some((building) => building.floors.length > 0));
+    const hasRooms = locations.some((location) => location.buildings.some((building) => building.rooms.length > 0));
 
     return (
         <AppLayout>
@@ -139,7 +139,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
             <div className="flex flex-col gap-6">
                 <PageHeader
                     title="Book a seat"
-                    description="Pick a day, then a floor to see which seats are free."
+                    description="Pick a day, then a room to see which seats are free."
                     actions={
                         <div className="flex items-center gap-1">
                             <Button
@@ -206,13 +206,13 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                         </span>
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        {myBooking.locationName} · {myBooking.buildingName} · {myBooking.floorName}
+                                        {myBooking.locationName} · {myBooking.buildingName} · {myBooking.roomName}
                                     </p>
                                 </div>
                             </div>
                             <div className="flex gap-2">
                                 <Button asChild variant="outline">
-                                    <Link href={`/floors/${myBooking.floorId}?date=${date}`}>View on map</Link>
+                                    <Link href={`/rooms/${myBooking.roomId}?date=${date}`}>View on map</Link>
                                 </Button>
                                 <Dialog>
                                     <DialogTrigger asChild>
@@ -224,7 +224,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                         <DialogHeader>
                                             <DialogTitle>Cancel your booking?</DialogTitle>
                                             <DialogDescription>
-                                                Seat {myBooking.seatLabel} on {myBooking.floorName} (
+                                                Seat {myBooking.seatLabel} in {myBooking.roomName} (
                                                 {SLOT_LABELS[myBooking.slot].toLowerCase()}) will be freed for{' '}
                                                 {format(selected, 'EEEE d MMMM')}.
                                             </DialogDescription>
@@ -255,12 +255,12 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                     </Card>
                 )}
 
-                {!hasFloors ? (
+                {!hasRooms ? (
                     <Card>
                         <CardHeader>
                             <CardTitle>No seats to book yet</CardTitle>
                             <CardDescription>
-                                An admin still needs to add floors and seats before anyone can book.
+                                An admin still needs to add rooms and seats before anyone can book.
                             </CardDescription>
                         </CardHeader>
                     </Card>
@@ -282,44 +282,45 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                         <p className="flex items-center gap-1.5 text-sm font-medium">
                                             <Building2 className="size-4 text-muted-foreground" /> {building.name}
                                         </p>
-                                        {building.floors.length === 0 ? (
-                                            <p className="text-sm text-muted-foreground">No floors yet.</p>
+                                        {building.rooms.length === 0 ? (
+                                            <p className="text-sm text-muted-foreground">No rooms yet.</p>
                                         ) : (
                                             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                                                {building.floors.map((floor) => {
-                                                    const total = floor.total;
+                                                {building.rooms.map((room) => {
+                                                    const total = room.total;
                                                     const bookedPercent =
-                                                        total === 0 ? 0 : Math.round((floor.booked / total) * 100);
+                                                        total === 0 ? 0 : Math.round((room.booked / total) * 100);
                                                     const freePercent = total === 0 ? 0 : 100 - bookedPercent;
-                                                    const mine = myBooking?.floorId === floor.id;
+                                                    const mine = myBooking?.roomId === room.id;
                                                     return (
                                                         <Link
-                                                            key={floor.id}
-                                                            href={`/floors/${floor.id}?date=${date}`}
+                                                            key={room.id}
+                                                            href={`/rooms/${room.id}?date=${date}`}
                                                             className={`group flex flex-col gap-2 rounded-lg border p-3 transition hover:border-primary hover:bg-muted/40 ${
                                                                 mine ? 'border-seat-mine/60 bg-seat-mine/5' : ''
                                                             }`}
                                                         >
                                                             <span className="flex items-center justify-between gap-2">
                                                                 <span className="flex items-center gap-1.5 text-sm font-medium">
-                                                                    <Layers className="size-4" /> {floor.name}
+                                                                    <Layers className="size-4" /> {room.name}
                                                                 </span>
                                                                 <Badge
                                                                     variant={
-                                                                        floor.free > 0 || floor.partly > 0
+                                                                        room.free > 0 || room.partly > 0
                                                                             ? 'secondary'
                                                                             : 'outline'
                                                                     }
                                                                 >
-                                                                    {floor.free} free
+                                                                    {room.free} free
                                                                 </Badge>
                                                             </span>
                                                             <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                                                                 <span>
-                                                                    {seatDays(floor.booked)} of {total}{' '}
-                                                                    {rules.halfDaySlots ? 'seat-days' : 'seats'} booked
-                                                                    {floor.partly > 0 &&
-                                                                        ` · ${floor.partly} partly booked`}
+                                                                    Floor {room.level} · {seatDays(room.booked)} of{' '}
+                                                                    {total} {rules.halfDaySlots ? 'seat-days' : 'seats'}{' '}
+                                                                    booked
+                                                                    {room.partly > 0 &&
+                                                                        ` · ${room.partly} partly booked`}
                                                                 </span>
                                                                 {mine && (
                                                                     <span className="flex shrink-0 items-center gap-1 font-medium text-seat-mine">
@@ -331,7 +332,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                             <span
                                                                 className="flex h-1.5 overflow-hidden rounded-full bg-muted"
                                                                 role="img"
-                                                                aria-label={`${seatDays(floor.booked)} seat-days booked, ${floor.free} seats free`}
+                                                                aria-label={`${seatDays(room.booked)} seat-days booked, ${room.free} seats free`}
                                                             >
                                                                 <span
                                                                     className="h-full bg-seat-taken transition-all"

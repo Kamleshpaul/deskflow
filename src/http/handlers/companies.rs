@@ -9,7 +9,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
-use crate::http::handlers::{favorite_seats, floor_maps};
+use crate::http::handlers::{favorite_seats, room_maps};
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Booking, BookingSlot, BookingStatus, Company, CompanySettings, Membership, Role, User, today_in};
 
@@ -25,11 +25,11 @@ pub struct DashboardFilters {
     /// The day and slot shown on the dashboard's booking map.
     pub date: Option<Date>,
     pub slot: Option<BookingSlot>,
-    /// The floor shown on the map, when the location has more than one.
-    pub floor: Option<u64>,
+    /// The room shown on the map, when the location has more than one.
+    pub room: Option<u64>,
 }
 
-/// The home page: book a seat on the member's location straight from its floor map, with that
+/// The home page: book a seat on the member's location straight from its room map, with that
 /// location's numbers for today below it.
 #[laravel::auth::page(home)]
 pub async fn show(
@@ -56,18 +56,18 @@ pub async fn show(
         .await?;
 
     let location_id = location.map(|location| location.id);
-    let location_floors = location_id.map(|id| office.floors_in_location(id)).unwrap_or_default();
-    let location_floor_ids: HashSet<u64> = location_floors.iter().map(|floor| floor.id).collect();
+    let location_rooms = location_id.map(|id| office.rooms_in_location(id)).unwrap_or_default();
+    let location_room_ids: HashSet<u64> = location_rooms.iter().map(|room| room.id).collect();
     let location_seat_ids: HashSet<u64> = location_id
         .map(|id| office.seat_ids_in_location(id))
         .unwrap_or_default()
         .into_iter()
         .collect();
 
-    let active_by_floor = office.active_count_by_floor();
-    let active_seats: u64 = active_by_floor
+    let active_by_room = office.active_count_by_room();
+    let active_seats: u64 = active_by_room
         .iter()
-        .filter(|(floor_id, _)| location_floor_ids.contains(floor_id))
+        .filter(|(room_id, _)| location_room_ids.contains(room_id))
         .map(|(_, count)| count)
         .sum();
 
@@ -76,7 +76,7 @@ pub async fn show(
         .filter(|booking| location_seat_ids.contains(&booking.seat_id))
         .collect();
 
-    let booked_by_floor = office.weighted_count_by_floor(
+    let booked_by_room = office.weighted_count_by_room(
         todays_here
             .iter()
             .map(|booking| (booking.seat_id, booking.slot.weight())),
@@ -95,10 +95,10 @@ pub async fn show(
                 "id": booking.id,
                 "seatId": booking.seat_id,
                 "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
-                "floorId": seat.map(|seat| seat.floor_id),
-                "floorName": seat
-                    .and_then(|seat| office.floor(seat.floor_id))
-                    .map(|floor| floor.name.clone())
+                "roomId": seat.map(|seat| seat.room_id),
+                "roomName": seat
+                    .and_then(|seat| office.room(seat.room_id))
+                    .map(|room| room.name.clone())
                     .unwrap_or_default(),
                 "slot": booking.slot,
             })
@@ -106,17 +106,17 @@ pub async fn show(
 
     let can_book_today = Booking::validate_date(today, today, &rules).is_ok();
 
-    let floors: Vec<_> = location_floors
+    let rooms: Vec<_> = location_rooms
         .iter()
-        .map(|floor| {
-            let total = active_by_floor.get(&floor.id).copied().unwrap_or(0);
-            let booked = booked_by_floor.get(&floor.id).copied().unwrap_or(0.0);
+        .map(|room| {
+            let total = active_by_room.get(&room.id).copied().unwrap_or(0);
+            let booked = booked_by_room.get(&room.id).copied().unwrap_or(0.0);
 
             json!({
-                "id": floor.id,
-                "name": floor.name,
+                "id": room.id,
+                "name": room.name,
                 "buildingName": office
-                    .building(floor.building_id)
+                    .building(room.building_id)
                     .map(|building| building.name.clone())
                     .unwrap_or_default(),
                 "locationName": location.map(|location| location.name.clone()).unwrap_or_default(),
@@ -127,20 +127,20 @@ pub async fn show(
         })
         .collect();
 
-    // Today's free seats per floor, so the map can open where there is room.
-    let free_today: HashMap<u64, f64> = location_floors
+    // Today's free seats per room, so the map can open where the most seats are free.
+    let free_today: HashMap<u64, f64> = location_rooms
         .iter()
-        .map(|floor| {
-            let total = active_by_floor.get(&floor.id).copied().unwrap_or(0) as f64;
-            let booked = booked_by_floor.get(&floor.id).copied().unwrap_or(0.0);
-            (floor.id, total - booked)
+        .map(|room| {
+            let total = active_by_room.get(&room.id).copied().unwrap_or(0) as f64;
+            let booked = booked_by_room.get(&room.id).copied().unwrap_or(0.0);
+            (room.id, total - booked)
         })
         .collect();
 
     // The booking map, for members only: admins run the office and don't book. It opens on the
-    // floor asked for, else the floor of your booking that day here, else (for today) the floor
-    // with the most free seats, else the location's first floor.
-    let floor_map = async {
+    // room asked for, else the room of your booking that day here, else (for today) the room
+    // with the most free seats, else the location's first room.
+    let room_map = async {
         if current.is_admin() {
             return Ok(None);
         }
@@ -148,7 +148,7 @@ pub async fn show(
         let map_date = filters
             .date
             .unwrap_or_else(|| company_scope::next_bookable_date(&rules, today));
-        let my_floor_that_day = Booking::query()
+        let my_room_that_day = Booking::query()
             .filter(
                 Booking::company_id.eq(company_id)
                     & Booking::user_id.eq(user.id)
@@ -158,47 +158,47 @@ pub async fn show(
             .get()
             .await?
             .iter()
-            .filter_map(|booking| office.seat(booking.seat_id).map(|seat| seat.floor_id))
-            .find(|floor_id| location_floor_ids.contains(floor_id));
-        let map_floor = filters
-            .floor
-            .filter(|id| location_floor_ids.contains(id))
-            .or(my_floor_that_day)
-            .and_then(|id| location_floors.iter().find(|floor| floor.id == id).copied())
+            .filter_map(|booking| office.seat(booking.seat_id).map(|seat| seat.room_id))
+            .find(|room_id| location_room_ids.contains(room_id));
+        let map_room = filters
+            .room
+            .filter(|id| location_room_ids.contains(id))
+            .or(my_room_that_day)
+            .and_then(|id| location_rooms.iter().find(|room| room.id == id).copied())
             .or_else(|| {
-                // Ties keep the location's own floor order.
+                // Ties keep the location's own room order.
                 (map_date == today)
                     .then(|| {
-                        location_floors.iter().copied().reduce(|best, floor| {
+                        location_rooms.iter().copied().reduce(|best, room| {
                             let free = |id| free_today.get(&id).copied().unwrap_or(0.0);
-                            if free(floor.id) > free(best.id) { floor } else { best }
+                            if free(room.id) > free(best.id) { room } else { best }
                         })
                     })
                     .flatten()
             })
-            .or_else(|| location_floors.first().copied());
-        match map_floor {
-            Some(floor) => Ok(Some(
-                floor_maps::floor_map(&current, &user, floor, Some(map_date), filters.slot).await?,
+            .or_else(|| location_rooms.first().copied());
+        match map_room {
+            Some(room) => Ok(Some(
+                room_maps::room_map(&current, &user, room, Some(map_date), filters.slot).await?,
             )),
             None => Ok::<_, laravel::Error>(None),
         }
     };
-    let (occupancy, upcoming, activity, favorites, floor_map) = tokio::try_join!(
+    let (occupancy, upcoming, activity, favorites, room_map) = tokio::try_join!(
         occupancy_history(company_id, &location_seat_ids, active_seats, today),
         upcoming_bookings(&user, company_id, &office),
         recent_activity(company_id, &office, &location_seat_ids),
         favorite_seats::summaries(company_id, user.id, today, &office, &rules),
-        floor_map,
+        room_map,
     )?;
-    let map_floors: Vec<_> = location_floors
+    let map_rooms: Vec<_> = location_rooms
         .iter()
-        .map(|floor| {
+        .map(|room| {
             json!({
-                "id": floor.id,
-                "name": floor.name,
+                "id": room.id,
+                "name": room.name,
                 "buildingName": office
-                    .building(floor.building_id)
+                    .building(room.building_id)
                     .map(|building| building.name.clone())
                     .unwrap_or_default(),
             })
@@ -219,11 +219,11 @@ pub async fn show(
             }),
             occupancy,
             upcoming,
-            floors,
+            rooms,
             activity,
             favoriteSeats => favorites,
-            floorMap => floor_map,
-            mapFloors => map_floors,
+            roomMap => room_map,
+            mapRooms => map_rooms,
         },
     ))
 }
@@ -297,13 +297,13 @@ async fn upcoming_bookings(
                 "timezone": office.timezone_of_seat(booking.seat_id, "UTC"),
                 "seatId": booking.seat_id,
                 "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
-                "floorId": seat.map(|seat| seat.floor_id),
-                "floorName": seat
-                    .and_then(|seat| office.floor(seat.floor_id))
-                    .map(|floor| floor.name.clone())
+                "roomId": seat.map(|seat| seat.room_id),
+                "roomName": seat
+                    .and_then(|seat| office.room(seat.room_id))
+                    .map(|room| room.name.clone())
                     .unwrap_or_default(),
                 "locationName": seat
-                    .and_then(|seat| office.location_of_floor(seat.floor_id))
+                    .and_then(|seat| office.location_of_room(seat.room_id))
                     .map(|location| location.name.clone())
                     .unwrap_or_default(),
             })
@@ -345,9 +345,9 @@ async fn recent_activity(
                 "type": if cancelled { "cancelled" } else { "created" },
                 "userName": names.get(&booking.user_id).cloned().unwrap_or_default(),
                 "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
-                "floorName": seat
-                    .and_then(|seat| office.floor(seat.floor_id))
-                    .map(|floor| floor.name.clone())
+                "roomName": seat
+                    .and_then(|seat| office.room(seat.room_id))
+                    .map(|room| room.name.clone())
                     .unwrap_or_default(),
                 "date": booking.date,
                 "slot": booking.slot,

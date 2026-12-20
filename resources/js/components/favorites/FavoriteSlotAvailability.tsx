@@ -20,7 +20,7 @@ const STATE_STYLES: Record<FavoriteSlotState, string> = {
     yours: 'bg-seat-mine/15 text-seat-mine ring-seat-mine/30',
 };
 
-/** Morning/afternoon chips for a favorite seat, mirroring the floor map's half-day view. */
+/** Morning/afternoon chips for a favorite seat, mirroring the room map's half-day view. */
 export default function FavoriteSlotAvailability({
     slots,
     className,

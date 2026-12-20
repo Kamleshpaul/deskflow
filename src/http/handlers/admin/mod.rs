@@ -1,9 +1,10 @@
 pub mod bookings;
-pub mod floor_plans;
-pub mod floor_seats;
+pub mod company_logo;
 pub mod invite_code;
 pub mod locations;
 pub mod members;
 pub mod reports;
+pub mod room_plans;
+pub mod room_seats;
 mod scope;
 pub mod settings;

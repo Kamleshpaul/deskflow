@@ -1,10 +1,13 @@
+use laravel::auth::Authenticated;
+use laravel::db::Json;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::middleware::CurrentCompany;
-use crate::models::{CompanySettings, weekdays};
+use crate::models::{Company, CompanySettings, Membership, User, domains_allow, weekdays};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -13,6 +16,20 @@ pub struct UpdateSettings {
     pub name: String,
     #[validate(required, timezone)]
     pub timezone: String,
+    /// Left out, the saved domains stay as they are; an empty list removes the restriction.
+    #[transform(lowercase)]
+    #[validate(
+        max_items(50),
+        distinct,
+        each(
+            required,
+            max_length(253),
+            regex(r"\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z")
+                .message("Enter domains like acme.com, without @ or https://."),
+        )
+        .label("domain")
+    )]
+    pub allowed_email_domains: Option<Vec<String>>,
     #[validate(required, min_value(1), max_value(365))]
     pub max_days_ahead: i64,
     #[serde(default)]
@@ -62,6 +79,7 @@ pub async fn edit(current: CurrentCompany) -> laravel::Result<Page> {
             company => json!({
                 "name": current.company.name,
                 "timezone": current.company.timezone,
+                "allowedEmailDomains": current.company.allowed_email_domains,
             }),
             settings => json!({
                 "maxDaysAhead": rules.max_days_ahead,
@@ -73,7 +91,11 @@ pub async fn edit(current: CurrentCompany) -> laravel::Result<Page> {
     ))
 }
 
-pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>) -> laravel::Result<Redirect> {
+pub async fn update(
+    current: CurrentCompany,
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<UpdateSettings>,
+) -> laravel::Result<Redirect> {
     // With no weekday allowed nobody could book at all, so refuse it instead of saving it.
     if form.allowed_weekdays() == 0 {
         inertia::flash("error", "Pick at least one weekday people can book.")?;
@@ -81,9 +103,24 @@ pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>)
     }
 
     let mut company = current.company;
+    let domains = form
+        .allowed_email_domains
+        .clone()
+        .unwrap_or_else(|| company.allowed_email_domains.0.clone());
+    let domains_changed = domains != company.allowed_email_domains.0;
+
+    if !domains_allow(&domains, &user.email) {
+        let own_domain = user.email.rsplit('@').next().unwrap_or_default();
+        invalid!(allowed_email_domains => format!(
+            "You're signed in as {}. Add {own_domain} to the list too, or you would lock yourself out.",
+            user.email
+        ));
+    }
+
     update!(company {
         name: &form.name,
-        timezone: &form.timezone
+        timezone: &form.timezone,
+        allowed_email_domains: Json(domains),
     })
     .await?;
 
@@ -111,7 +148,31 @@ pub async fn update(current: CurrentCompany, Valid(form): Valid<UpdateSettings>)
         }
     }
 
-    inertia::flash("success", "Company settings saved.")?;
+    let refused = if domains_changed {
+        refused_members(&company).await?
+    } else {
+        0
+    };
+    let message = match refused {
+        0 => "Company settings saved.".to_owned(),
+        1 => "Company settings saved. 1 member outside the allowed domains can no longer sign in.".to_owned(),
+        count => format!("Company settings saved. {count} members outside the allowed domains can no longer sign in."),
+    };
+    inertia::flash("success", message)?;
 
     Ok(Redirect::back())
+}
+
+/// How many current members the company's allowed email domains keep out.
+async fn refused_members(company: &Company) -> laravel::Result<usize> {
+    let memberships = Membership::query()
+        .filter(Membership::company_id.eq(company.id))
+        .with(Membership::user)
+        .get()
+        .await?;
+
+    Ok(memberships
+        .iter()
+        .filter(|membership| !company.allows_email(&membership.user.email))
+        .count())
 }

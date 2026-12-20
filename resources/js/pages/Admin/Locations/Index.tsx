@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout';
 
-interface FloorSummary {
+interface RoomSummary {
     id: number;
     name: string;
     level: number;
@@ -23,7 +23,7 @@ interface BuildingSummary {
     name: string;
     address: string | null;
     timezone: string;
-    floors: FloorSummary[];
+    rooms: RoomSummary[];
 }
 
 interface LocationSummary {
@@ -48,7 +48,7 @@ export default function LocationsIndex({ locations }: Props) {
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
                 <PageHeader
                     title="Locations"
-                    description="Offices, their buildings and floors. Each floor holds the seats people book."
+                    description="Offices, their buildings and rooms. Each room holds the seats people book."
                     breadcrumbs={[{ label: 'Locations' }]}
                     actions={
                         <Button asChild>
@@ -63,7 +63,7 @@ export default function LocationsIndex({ locations }: Props) {
                     <EmptyState
                         icon={<MapPin className="size-5" />}
                         title="No locations yet"
-                        description="Add your first office location to start laying out buildings, floors and seats."
+                        description="Add your first office location to start laying out buildings, rooms and seats."
                         action={
                             <Button asChild>
                                 <Link href={`/admin/locations/create`}>
@@ -85,7 +85,7 @@ export default function LocationsIndex({ locations }: Props) {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Location</TableHead>
-                                        <TableHead>Buildings &amp; floors</TableHead>
+                                        <TableHead>Buildings &amp; rooms</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -118,36 +118,36 @@ export default function LocationsIndex({ locations }: Props) {
                                                             <div key={building.id} className="rounded-lg border p-3">
                                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                                     <Link
-                                                                        href={`/admin/locations/${location.id}/buildings/${building.id}/floors`}
+                                                                        href={`/admin/locations/${location.id}/buildings/${building.id}/rooms`}
                                                                         className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-primary hover:underline"
                                                                     >
                                                                         <Building2 className="size-3.5" />
                                                                         {building.name}
                                                                     </Link>
                                                                     <span className="text-xs text-muted-foreground">
-                                                                        {building.timezone} · {building.floors.length}{' '}
-                                                                        floor
-                                                                        {building.floors.length === 1 ? '' : 's'}
+                                                                        {building.timezone} · {building.rooms.length}{' '}
+                                                                        room
+                                                                        {building.rooms.length === 1 ? '' : 's'}
                                                                     </span>
                                                                 </div>
                                                                 <div className="mt-2 flex flex-wrap gap-1.5">
-                                                                    {building.floors.length === 0 && (
+                                                                    {building.rooms.length === 0 && (
                                                                         <span className="text-xs text-muted-foreground">
-                                                                            No floors yet.
+                                                                            No rooms yet.
                                                                         </span>
                                                                     )}
-                                                                    {building.floors.map((floor) => (
+                                                                    {building.rooms.map((room) => (
                                                                         <Link
-                                                                            key={floor.id}
-                                                                            href={`/admin/floors/${floor.id}/seats`}
+                                                                            key={room.id}
+                                                                            href={`/admin/rooms/${room.id}/seats`}
                                                                             className="inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 text-xs transition hover:bg-muted"
                                                                         >
                                                                             <Layers className="size-3" />
-                                                                            {floor.name}
+                                                                            {room.name}
                                                                             <span className="text-muted-foreground">
-                                                                                · {floor.seatCount} seats
+                                                                                · {room.seatCount} seats
                                                                             </span>
-                                                                            {floor.hasPlan && (
+                                                                            {room.hasPlan && (
                                                                                 <Badge
                                                                                     variant="secondary"
                                                                                     className="ml-1 px-1 py-0 text-[10px]"
@@ -177,7 +177,7 @@ export default function LocationsIndex({ locations }: Props) {
                                                     </Button>
                                                     <ConfirmDelete
                                                         title={`Delete ${location.name}?`}
-                                                        description="This also deletes its buildings, floors, seats and their bookings. This cannot be undone."
+                                                        description="This also deletes its buildings, rooms, seats and their bookings. This cannot be undone."
                                                         onConfirm={() => deleteLocation(location)}
                                                     >
                                                         <Button

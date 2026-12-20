@@ -1,9 +1,9 @@
-use laravel::db::{self, AnyTransaction};
+use laravel::db::{self, Transaction};
 use laravel::time::civil::Date;
 
 use crate::models::BookingSlot;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // Every booking also stores the exact UTC moments it starts and ends, worked out from its
     // date and slot in the building's timezone. "Upcoming" then means `ends_at` is still ahead,
     // the same wherever the server or the viewer is.

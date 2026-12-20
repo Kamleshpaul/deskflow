@@ -3,13 +3,14 @@ import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
 import PasswordInput from '@/components/password-input';
+import SocialLogin, { type SocialProvider } from '@/components/social-login';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout';
 
-export default function Login() {
+export default function Login({ socialProviders }: { socialProviders: SocialProvider[] }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -24,6 +25,7 @@ export default function Login() {
     return (
         <AuthLayout title="Welcome back" description="Sign in to your DeskFlow account">
             <Head title="Log in" />
+            <SocialLogin providers={socialProviders} />
             <form onSubmit={submit} className="flex flex-col gap-5">
                 <div className="grid gap-2">
                     <Label htmlFor="email">Email</Label>

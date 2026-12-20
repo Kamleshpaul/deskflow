@@ -27,8 +27,8 @@ interface BookingRow {
     seriesId: number | null;
     repeatsWeekly: boolean;
     seatLabel: string;
-    floorId: number | null;
-    floorName: string;
+    roomId: number | null;
+    roomName: string;
     locationName: string;
     canCancel: boolean;
 }
@@ -178,7 +178,7 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                             </Badge>
                                                         </p>
                                                         <p className="truncate text-xs text-muted-foreground">
-                                                            {booking.floorName} · {booking.locationName}
+                                                            {booking.roomName} · {booking.locationName}
                                                         </p>
                                                         {viewerWindow(
                                                             booking.startsAt,
@@ -198,10 +198,10 @@ export default function MyBookings({ tab, bookings }: Props) {
                                                         )}
                                                     </div>
                                                     <div className="flex items-center gap-2">
-                                                        {booking.floorId !== null && (
+                                                        {booking.roomId !== null && (
                                                             <Button asChild variant="outline" size="sm">
                                                                 <Link
-                                                                    href={`/floors/${booking.floorId}?date=${booking.date}`}
+                                                                    href={`/rooms/${booking.roomId}?date=${booking.date}`}
                                                                 >
                                                                     View
                                                                 </Link>

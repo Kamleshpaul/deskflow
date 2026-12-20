@@ -1,5 +1,5 @@
 use app::models::{
-    Booking, BookingPolicy, Building, Company, CompanyPolicy, Floor, Location, Membership, Seat, User, weekdays,
+    Booking, BookingPolicy, Building, Company, CompanyPolicy, Location, Membership, Room, Seat, User, weekdays,
 };
 use laravel::testing::prelude::*;
 use laravel::time::Weekday;
@@ -36,12 +36,12 @@ async fn the_office_hierarchy_loads(_app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
     let seat = Seat::query()
-        .with(Seat::floor.with(Floor::building.with(Building::location)))
+        .with(Seat::room.with(Room::building.with(Building::location)))
         .find_or_fail(demo.seats[0].id)
         .await?;
 
-    assert_eq!(seat.floor.id, demo.floor.id);
-    assert_eq!(seat.floor.building.location.company_id, demo.company.id);
+    assert_eq!(seat.room.id, demo.room.id);
+    assert_eq!(seat.room.building.location.company_id, demo.company.id);
 
     Ok(())
 }

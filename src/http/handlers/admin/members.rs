@@ -9,7 +9,7 @@ use crate::models::{Membership, Role};
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateMember {
-    #[validate(required, one_of("admin", "user"))]
+    #[validate(required, one_of(["admin", "user"]))]
     pub role: Role,
 }
 

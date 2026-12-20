@@ -74,7 +74,7 @@ export default function BuildingForm({ location, building, defaultTimezone }: Pr
                     <Card>
                         <CardHeader>
                             <CardTitle>Building details</CardTitle>
-                            <CardDescription>Floors and seats live inside a building.</CardDescription>
+                            <CardDescription>Rooms and seats live inside a building.</CardDescription>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
                             <div className="grid gap-2">

@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::axum::extract::FromRequestParts;
 use laravel::axum::http::request::Parts;
 use laravel::http::{Next, middleware};
@@ -50,11 +51,10 @@ impl FromRequestParts<()> for CurrentCompany {
 }
 
 /// Resolves the signed-in user's single company from their membership and sends users without
-/// one to onboarding.
+/// one to onboarding. Someone the company's allowed email domains no longer cover is signed out.
 #[middleware]
-pub async fn ensure_company_member(mut request: Request, next: Next) -> laravel::Result<Response> {
-    let user: Option<User> = request.user().await?;
-    let Some(user) = user else {
+pub async fn ensure_company_member(auth: Auth<User>, mut request: Request, next: Next) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
         return Err(laravel::abort(403));
     };
 
@@ -63,6 +63,15 @@ pub async fn ensure_company_member(mut request: Request, next: Next) -> laravel:
     };
 
     let company = (*membership.company).clone();
+
+    if !company.allows_email(&user.email) {
+        auth.logout().await?;
+
+        return Ok(Redirect::to("/login")
+            .with("error", company.domain_refusal())
+            .into_response());
+    }
+
     request.extensions_mut().insert(CurrentCompany { company, membership });
 
     Ok(next.run(request).await)

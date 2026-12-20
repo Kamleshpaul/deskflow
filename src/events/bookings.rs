@@ -3,15 +3,15 @@ use laravel::time::civil::Date;
 
 use crate::models::BookingSlot;
 
-/// A booking was created. Broadcast to everyone in the company so dashboards and floor maps update.
+/// A booking was created. Broadcast to everyone in the company so dashboards and room maps update.
 #[derive(Event)]
 #[event(broadcast(private = "company.{company_id}"))]
 pub struct BookingCreated {
     pub booking_id: u64,
     pub seat_id: u64,
     pub seat_label: String,
-    pub floor_id: u64,
-    pub floor_name: String,
+    pub room_id: u64,
+    pub room_name: String,
     pub user_name: String,
     pub date: Date,
     pub slot: BookingSlot,
@@ -25,19 +25,19 @@ pub struct BookingCancelled {
     pub booking_id: u64,
     pub seat_id: u64,
     pub seat_label: String,
-    pub floor_id: u64,
-    pub floor_name: String,
+    pub room_id: u64,
+    pub room_name: String,
     pub user_name: String,
     pub date: Date,
     pub slot: BookingSlot,
     pub company_id: u64,
 }
 
-/// Seats were added, moved, or removed on a floor.
+/// Seats were added, moved, or removed in a room.
 #[derive(Event)]
 #[event(broadcast(private = "company.{company_id}"))]
 pub struct SeatLayoutUpdated {
-    pub floor_id: u64,
+    pub room_id: u64,
     pub company_id: u64,
 }
 

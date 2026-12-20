@@ -1,5 +1,5 @@
 /**
- * Seat colours shared by the floor map, its legend, the builder and the booking
+ * Seat colours shared by the room map, its legend, the builder and the booking
  * pages. Values are CSS variables so light and dark themes both work; the
  * fallbacks keep the map readable before the design tokens are installed.
  */

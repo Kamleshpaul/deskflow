@@ -93,7 +93,7 @@ pub async fn simulate_bookings(
         });
     }
 
-    // Random picks can miss the last few combinations on a nearly full floor, so fill the
+    // Random picks can miss the last few combinations on a nearly full room, so fill the
     // remainder from the first free slots to keep the requested count.
     if jobs.len() < count {
         'fill: for date in &dates {

@@ -15,8 +15,8 @@ export interface FavoriteSeatSummary {
     id: number;
     seatId: number;
     seatLabel: string;
-    floorId: number;
-    floorName: string;
+    roomId: number;
+    roomName: string;
     buildingName: string;
     locationName: string;
     status: FavoriteSeatStatus;

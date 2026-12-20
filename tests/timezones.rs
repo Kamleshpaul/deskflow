@@ -8,7 +8,7 @@ mod support;
 
 /// Moves the demo's only building to `timezone`.
 async fn building_in(demo: &support::Demo, timezone: &str) -> laravel::Result<Building> {
-    let mut building = Building::find_or_fail(demo.floor.building_id).await?;
+    let mut building = Building::find_or_fail(demo.room.building_id).await?;
     update!(building { timezone }).await?;
 
     Ok(building)
@@ -116,7 +116,7 @@ async fn removing_a_seat_booked_for_today_keeps_it_behind_utc(app: Application) 
     // 17:00 in Los Angeles is 01:00 UTC on the 16th.
     app.travel_to(utc(2026, 1, 16, 1)?);
 
-    app.put(format!("/admin/floors/{}/seats", demo.floor.id))
+    app.put(format!("/admin/rooms/{}/seats", demo.room.id))
         .acting_as(&demo.admin)
         .json(json!({
             "seats": [

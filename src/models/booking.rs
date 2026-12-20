@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::events::{BookingCancelled, BookingCreated};
 use crate::models::company::{BookingRules, weekdays};
-use crate::models::{BookingSeries, Building, Company, CompanySettings, Floor, Location, Membership, Seat, User, zone};
+use crate::models::{BookingSeries, Building, Company, CompanySettings, Location, Membership, Room, Seat, User, zone};
 
 #[model(hooks)]
 pub struct Booking {
@@ -163,8 +163,8 @@ impl Booking {
         series_id: Option<u64>,
     ) -> laravel::Result<Booking> {
         db::transaction_with_attempts(3, async |_| {
-            let floor = Floor::find_or_fail(seat.floor_id).await?;
-            let building = Building::find_or_fail(floor.building_id).await?;
+            let room = Room::find_or_fail(seat.room_id).await?;
+            let building = Building::find_or_fail(room.building_id).await?;
             let location = Location::find_or_fail(building.location_id).await?;
             let company_id = location.company_id;
             let rules = CompanySettings::rules_for(company_id).await?;
@@ -201,8 +201,8 @@ impl Booking {
                 booking_id: booking.id,
                 seat_id: seat.id,
                 seat_label: seat.label.clone(),
-                floor_id: floor.id,
-                floor_name: floor.name.clone(),
+                room_id: room.id,
+                room_name: room.name.clone(),
                 user_name: user.name.clone(),
                 date,
                 slot,
@@ -228,15 +228,15 @@ impl Booking {
             .await?;
 
             let seat = Seat::find_or_fail(self.seat_id).await?;
-            let floor = Floor::find_or_fail(seat.floor_id).await?;
+            let room = Room::find_or_fail(seat.room_id).await?;
             let user = User::find_or_fail(self.user_id).await?;
 
             BookingCancelled {
                 booking_id: self.id,
                 seat_id: seat.id,
                 seat_label: seat.label.clone(),
-                floor_id: floor.id,
-                floor_name: floor.name.clone(),
+                room_id: room.id,
+                room_name: room.name.clone(),
                 user_name: user.name.clone(),
                 date: self.date,
                 slot: self.slot,

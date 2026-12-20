@@ -3,12 +3,13 @@ import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
 import PasswordInput from '@/components/password-input';
+import SocialLogin, { type SocialProvider } from '@/components/social-login';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout';
 
-export default function Register() {
+export default function Register({ socialProviders }: { socialProviders: SocialProvider[] }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
@@ -24,6 +25,7 @@ export default function Register() {
     return (
         <AuthLayout title="Create an account" description="Start booking desks with DeskFlow">
             <Head title="Create account" />
+            <SocialLogin providers={socialProviders} />
             <form onSubmit={submit} className="flex flex-col gap-5">
                 <div className="grid gap-2">
                     <Label htmlFor="name">Name</Label>

@@ -3,7 +3,7 @@
 <h1>DeskFlow</h1>
 
 <p><strong>Desk booking for modern teams.</strong><br />
-Model your offices as locations, buildings, floors and seats, then let people book a desk in seconds.</p>
+Model your offices as locations, buildings, rooms and seats, then let people book a desk in seconds.</p>
 
 <p>
   <a href="https://github.com/Kamleshpaul/deskflow/actions/workflows/ci.yml"><img src="https://github.com/Kamleshpaul/deskflow/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -38,6 +38,7 @@ Model your offices as locations, buildings, floors and seats, then let people bo
   - [Troubleshooting](#troubleshooting)
 - [Download a release](#download-a-release)
 - [Configuration](#configuration)
+  - [Social login](#social-login)
 - [Usage](#usage)
   - [As an admin](#as-an-admin)
   - [As a user](#as-a-user)
@@ -57,7 +58,7 @@ Model your offices as locations, buildings, floors and seats, then let people bo
 ## About
 
 DeskFlow is an open-source desk-booking app for hybrid offices. Companies model their offices as
-**Location → Building → Floor → Seats**. Admins draw seats on a floor-plan image with a visual
+**Location → Building → Room → Seats**. Admins draw seats on a room-plan image with a visual
 builder, members book a seat for a day, and availability updates live over WebSockets.
 
 It is inspired by [workplacify](https://github.com/igeligel/workplacify), an open-source workplace
@@ -76,19 +77,19 @@ The project is early (0.x) and actively developed.
   and backed by partial unique indexes on `(seat, date, slot)` and `(user, date, slot)`.
 - **Recurring bookings.** Repeat a booking weekly on chosen weekdays up to the booking window. Dates
   that clash or break a rule are skipped and listed; cancel a single day or the rest of the series.
-- **Favorite seats.** Star seats on the floor map, then see them with today's availability on the
+- **Favorite seats.** Star seats on the room map, then see them with today's availability on the
   dashboard and the Book page and book them in one click.
 - **Company booking rules.** Admins set how many days ahead people can book, which weekdays are
   allowed, and whether past dates are allowed.
 - **Your location, your dashboard.** Each member picks their office in the top bar. The dashboard
   opens on that location with a "Your next 7 days" strip (your seat, or a one-tap "Book a seat"),
-  the floor map for the chosen day, your upcoming bookings and your favorite seats.
+  the room map for the chosen day, your upcoming bookings and your favorite seats.
 - **Date-first flow.** Pick a day (arrows skip closed days), see availability per
-  location/building/floor, then open an interactive floor map and tap a free seat. The map opens on
-  the floor with the most free seats.
+  location/building/room, then open an interactive room map and tap a free seat. The map opens on
+  the room with the most free seats.
 - **Move a booking.** Already booked that day? Tap another free seat and choose "Move here". The
   move is atomic: if the new seat was taken in the meantime, you keep your old one.
-- **Map or list.** Every floor has a Map/List switch. Phones open on a list of full-width seat rows
+- **Map or list.** Every room has a Map/List switch. Phones open on a list of full-width seat rows
   (free first, favorites starred, who holds the taken seats); the choice is remembered.
 - **Building timezones.** Every building has its own IANA timezone. "Today" and booking-rule checks
   use the building's local day, and every booking also stores its exact start and end in UTC, so
@@ -96,52 +97,52 @@ The project is early (0.x) and actively developed.
   time in your own timezone when you are somewhere else.
 - **My bookings.** Upcoming and past reservations, grouped by week and paginated; past days read
   "Done".
-- **Cancel anywhere.** Cancel your own booking from the dashboard, floor map or my-bookings page;
+- **Cancel anywhere.** Cancel your own booking from the dashboard, room map or my-bookings page;
   admins can cancel anyone's booking from the admin bookings list.
 
-### Seat builder & floor plans
+### Seat builder & room plans
 
-- **Visual seat builder** on top of the floor-plan image: place, move, resize and rotate seats,
+- **Visual seat builder** on top of the room-plan image: place, move, resize and rotate seats,
   Shift-click or marquee to multi-select, duplicate, delete, nudge with the arrow keys, or add a row
   of N seats with a configurable gap.
 - **Snap to a 1% grid**, auto labels (`A-01`, `A-02`, …), duplicate-label warnings, an inspector for
-  label, kind (desk/standing/room), amenities and active state, plus 100-step undo/redo.
+  label, kind (desk/standing/meeting room), amenities and active state, plus 100-step undo/redo.
 - **Bulk save** of the whole layout in one transaction. Unsaved changes are guarded both when you
-  close the tab and when you navigate elsewhere in the app, and an empty floor shows how to start.
-- **Floor-plan upload** per floor: PNG, JPG or WebP up to 5 MB, with the image's pixel width and
-  height. Images are stored on the `public` disk and served from `/storage/floor-plans/…`.
+  close the tab and when you navigate elsewhere in the app, and an empty room shows how to start.
+- **Room-plan upload** per room: PNG, JPG or WebP up to 5 MB, with the image's pixel width and
+  height. Images are stored on the `public` disk and served from `/storage/room-plans/…`.
 - **Percentage geometry.** Seat coordinates are stored as percentages of the plan, so a layout scales
   to any screen size.
-- **Six demo floor plans** ship with the seed data: L-shaped, wide strip, U around a courtyard,
+- **Six demo room plans** ship with the seed data: L-shaped, wide strip, U around a courtyard,
   open core, tall tower and a very long 1:4 strip for scroll/zoom testing. They are drawn by
-  [`scripts/floor-plans/generate.py`](scripts/floor-plans/generate.py).
+  [`scripts/room-plans/generate.py`](scripts/room-plans/generate.py).
 - **Booking map** reuses the same canvas in read-only mode with free/taken/mine/inactive colours,
   hover tooltips showing who booked a seat, and zoom/pan/pinch.
 - **Safe deletes.** Removing a seat that has upcoming bookings deactivates it instead of deleting it,
   and one with only past bookings is archived so history and reports stay intact. Locations,
-  buildings and floors with upcoming bookings cannot be removed, and ones with only past bookings
+  buildings and rooms with upcoming bookings cannot be removed, and ones with only past bookings
   are archived.
 
 ### Admin
 
 - **Admins run the office, they don't book.** The admin dashboard is an office overview (stat tiles
-  against the same day last week, occupancy around today, occupancy by floor and live activity) with
+  against the same day last week, occupancy around today, occupancy by room and live activity) with
   no booking map or personal booking links.
 - **Guided setup.** Creating a location takes you straight to adding its first building, then its
-  first floor, then the seat builder.
-- **Office hierarchy CRUD** for locations, buildings and floors. Timezone fields suggest every IANA
+  first room, then the seat builder.
+- **Office hierarchy CRUD** for locations, buildings and rooms. Timezone fields suggest every IANA
   zone, and new buildings default to a sibling building's timezone (or the company default).
-  Removing a seat, floor, building or location with past bookings archives it, so booking history
+  Removing a seat, room, building or location with past bookings archives it, so booking history
   and reports stay intact; offices with upcoming bookings can't be removed.
 - **Member management:** search by name or email, copy or regenerate the invite code (with a
   confirmation, since the old code stops working), promote/demote admins and remove members. The
   last admin gets a clear message instead of an error page, and stepping down asks first.
 - **Company settings:** company name, default timezone and booking rules, with one save bar. Saving with no
   bookable weekday is blocked.
-- **All bookings:** filter by date range ("Today" and "Next 7 days" shortcuts), location, floor,
+- **All bookings:** filter by date range ("Today" and "Next 7 days" shortcuts), location, room,
   person or slot; paginated; cancel any upcoming booking or a whole recurring series. The cancel
   dialog names whose booking it is.
-- **Utilization reports:** occupancy over time, weekday pattern, per-floor breakdown, most- and
+- **Utilization reports:** occupancy over time, weekday pattern, per-room breakdown, most- and
   least-used seats and top bookers for any date range and office, with CSV export. Half-day bookings
   count as half a seat-day.
 
@@ -152,7 +153,7 @@ The project is early (0.x) and actively developed.
 - **Events:** `BookingCreated`, `BookingCancelled`, `SeatLayoutUpdated` and `DashboardStatsUpdated`.
 - **Database queue:** booking confirmation mail (log mailer locally), debounced daily-stats
   recalculation (2 s debounce, 30 s max wait) and simulated bookings.
-- **Live UI:** dashboard occupancy, activity feed, floor maps and the admin bookings table update as
+- **Live UI:** dashboard occupancy, activity feed, room maps and the admin bookings table update as
   other people book or cancel. A connection badge/dot shows the WebSocket state.
 - **Load simulator:** `simulate:bookings` pushes hundreds of bookings through the queue.
 
@@ -163,6 +164,11 @@ The project is early (0.x) and actively developed.
 - **Two roles:** admin and user, enforced by middleware (`EnsureCompanyMember`,
   `EnsureCompanyAdmin`) and policies.
 - **Invite codes** to join a company; creating a company makes you its first admin.
+- **Google and Microsoft sign-in**, with state and PKCE checks. Accounts are linked by email only when
+  the provider is an authority on that address. See [Social login](#social-login).
+- **Profile page** to change your name and password. Changing the password signs out your other devices.
+- **Allowed email domains.** A company can limit joining and signing in to its own email domains, for
+  password and social logins alike. Members outside them lose access on their next request.
 - **Tenant-scoped queries.** Every resource is checked against the signed-in user's company, and
   cross-tenant IDs return 404 instead of leaking existence.
 - **Session authentication**, CSRF protection, server-side validation with typed input structs, and
@@ -173,9 +179,9 @@ The project is early (0.x) and actively developed.
 - **Dark mode:** light, dark or follow the system, persisted in `localStorage`.
 - **Charts:** Recharts through shadcn's chart component: trend lines with a crosshair tooltip,
   sparklines, thin rounded columns and meter lists, each with an accessible data table.
-- **Fast pages:** independent queries on the dashboard, floor map, book page, my bookings and reports
+- **Fast pages:** independent queries on the dashboard, room map, book page, my bookings and reports
   run in parallel.
-- **Responsive:** collapsible sidebar with an icon rail on desktop and a sheet on mobile; floor maps
+- **Responsive:** collapsible sidebar with an icon rail on desktop and a sheet on mobile; room maps
   support pinch zoom on touch screens.
 - **Accessibility:** skip-to-content link, ARIA labels and roles on controls, keyboard shortcuts in
   the seat builder, focus-visible rings, semantic tables and navigation landmarks.
@@ -187,7 +193,7 @@ The project is early (0.x) and actively developed.
     <td width="50%" align="center">
       <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="Dashboard with occupancy, upcoming bookings and live activity" /></a>
       <br />
-      <sub><b>Dashboard</b> — your next 7 days, the floor map for your location and today's occupancy.</sub>
+      <sub><b>Dashboard</b> — your next 7 days, the room map for your location and today's occupancy.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/dashboard-dark.png"><img src="docs/screenshots/dashboard-dark.png" alt="Admin dashboard in dark mode with occupancy charts" /></a>
@@ -197,21 +203,21 @@ The project is early (0.x) and actively developed.
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/book.png"><img src="docs/screenshots/book.png" alt="Book a seat page with a date picker and floor availability" /></a>
+      <a href="docs/screenshots/book.png"><img src="docs/screenshots/book.png" alt="Book a seat page with a date picker and room availability" /></a>
       <br />
-      <sub><b>Book a seat</b> — favorite seats first, then every floor with free seats for the day.</sub>
+      <sub><b>Book a seat</b> — favorite seats first, then every room with free seats for the day.</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/floor-map.png"><img src="docs/screenshots/floor-map.png" alt="Interactive floor map with seats coloured free, taken, mine or inactive" /></a>
+      <a href="docs/screenshots/room-map.png"><img src="docs/screenshots/room-map.png" alt="Interactive room map with seats coloured free, taken, mine or inactive" /></a>
       <br />
-      <sub><b>Floor map</b> — tap a free seat to book it, or to move the booking you already have.</sub>
+      <sub><b>Room map</b> — tap a free seat to book it, or to move the booking you already have.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/floor-map-tall-mobile.png"><img src="docs/screenshots/floor-map-tall-mobile.png" alt="A very long floor plan on a mobile screen" /></a>
+      <a href="docs/screenshots/room-map-tall-mobile.png"><img src="docs/screenshots/room-map-tall-mobile.png" alt="A very long room plan on a mobile screen" /></a>
       <br />
-      <sub><b>Long floors on mobile</b> — the 1:4 tower plan with pinch zoom, or switch to the list.</sub>
+      <sub><b>Long rooms on mobile</b> — the 1:4 tower plan with pinch zoom, or switch to the list.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/my-bookings.png"><img src="docs/screenshots/my-bookings.png" alt="My bookings page grouped by week" /></a>
@@ -221,14 +227,14 @@ The project is early (0.x) and actively developed.
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/seat-builder.png"><img src="docs/screenshots/seat-builder.png" alt="Seat builder with seats placed over a floor plan" /></a>
+      <a href="docs/screenshots/seat-builder.png"><img src="docs/screenshots/seat-builder.png" alt="Seat builder with seats placed over a room plan" /></a>
       <br />
       <sub><b>Seat builder</b> — place, move, resize, rotate and label seats on the plan.</sub>
     </td>
     <td width="50%" align="center">
       <a href="docs/screenshots/admin-locations.png"><img src="docs/screenshots/admin-locations.png" alt="Admin locations page showing the office hierarchy" /></a>
       <br />
-      <sub><b>Locations</b> — locations, buildings and floors in one hierarchy.</sub>
+      <sub><b>Locations</b> — locations, buildings and rooms in one hierarchy.</sub>
     </td>
   </tr>
   <tr>
@@ -270,7 +276,7 @@ The project is early (0.x) and actively developed.
 | Layer          | Choice                                                                      |
 | -------------- | --------------------------------------------------------------------------- |
 | Language       | Rust (edition 2024, rustc 1.99+)                                             |
-| Backend        | [Laravel for Rust](https://laravel.com/rust/docs) 0.2 (Axum + Tokio)         |
+| Backend        | [Laravel for Rust](https://laravel.com/rust/docs) 0.4 (Axum + Tokio)         |
 | Database       | SQLite in WAL mode (`storage/app/database.sqlite`)                           |
 | Frontend       | Inertia v3 · React 19 · TypeScript 5.9                                       |
 | Styling        | Tailwind CSS v4 · shadcn/ui (Radix) · lucide-react                           |
@@ -293,7 +299,7 @@ The project is early (0.x) and actively developed.
   curl -fsSL https://laravel.com/install.sh | sh
   ```
   Without it, run commands as `cargo run -- <command>` (for example `cargo run -- migrate:fresh --seed`).
-- **Python 3 with `cairosvg` and Pillow** only if you want to regenerate the demo floor plans.
+- **Python 3 with `cairosvg` and Pillow** only if you want to regenerate the demo room plans.
 
 ### Installation
 
@@ -345,24 +351,24 @@ New users can join Acme with the invite code `ACME-DEMO` (Globex: `GLOBEX-DEMO`)
 
 The seed is deterministic and takes about a second:
 
-- **Acme:** Berlin and London, 4 floors, 120 active seats plus 3 inactive, 42 members (3 admins) and
+- **Acme:** Berlin and London, 4 rooms, 120 active seats plus 3 inactive, 42 members (3 admins) and
   about 590 bookings from two weeks ago to two weeks ahead (weekdays busier). Invite code `ACME-DEMO`.
-- **Globex:** 2 floors, 90 seats (87 active plus 3 inactive), 3 members and 31–33 bookings (depending
+- **Globex:** 2 rooms, 90 seats (87 active plus 3 inactive), 3 members and 31–33 bookings (depending
   on the day of the week). A second tenant for checking isolation. Invite code `GLOBEX-DEMO`.
 
 It inserts rows directly, so it doesn't fill the queue with broadcasts.
 
-The six demo floors ship with architectural plan images and seat markers placed on exactly the desks
-and rooms drawn in them:
+The six demo rooms ship with architectural plan images and seat markers placed on exactly the desks
+and meeting rooms drawn in them:
 
-| Floor                         | Shape                           | Plan size (px) | Seats          |
-| ----------------------------- | ------------------------------- | -------------- | -------------- |
-| Berlin · HQ · Ground floor    | L-shaped office                 | 2600 × 2000    | 18 (17 active) |
-| Berlin · HQ · First floor     | Wide strip                      | 2600 × 1000    | 17 (17 active) |
-| London · Canary Wharf · Ground | U around a courtyard            | 2800 × 1866    | 44 (43 active) |
-| London · Canary Wharf · First  | Open plan with a central core   | 2700 × 2454    | 44 (43 active) |
-| New York · Globex HQ · Ground floor | Tall narrow tower            | 2000 × 3334    | 20 (18 active) |
-| New York · Globex HQ · Tower floor  | Very long 1:4 strip (scroll test) | 2000 × 8000 | 70 (69 active) |
+| Room                                 | Shape                             | Plan size (px) | Seats          |
+| ------------------------------------ | --------------------------------- | -------------- | -------------- |
+| Berlin · HQ · Main room              | L-shaped office                   | 2600 × 2000    | 18 (17 active) |
+| Berlin · HQ · Project room           | Wide strip                        | 2600 × 1000    | 17 (17 active) |
+| London · Canary Wharf · Main room    | U around a courtyard              | 2800 × 1866    | 44 (43 active) |
+| London · Canary Wharf · Project room | Open plan with a central core     | 2700 × 2454    | 44 (43 active) |
+| New York · Globex HQ · Main room     | Tall narrow tower                 | 2000 × 3334    | 20 (18 active) |
+| New York · Globex HQ · Tower room    | Very long 1:4 strip (scroll test) | 2000 × 8000    | 70 (69 active) |
 
 ### Troubleshooting
 
@@ -370,7 +376,7 @@ and rooms drawn in them:
 default). Find the process with `lsof -nP -iTCP:8000 -sTCP:LISTEN` (or `:8080`, `:5173`) and stop it,
 or start the app on another port with `cargo run -- serve --port 8001` (and update `APP_URL`).
 
-**Realtime never connects.** The dashboard badge and the floor-map dot show the Echo connection state
+**Realtime never connects.** The dashboard badge and the room-map dot show the Echo connection state
 (green when connected, red when disconnected, pulsing while connecting). Check that the Reverb
 process is running (`npm run dev` includes it, or `cargo run -- reverb:start`), that `REVERB_*` is
 set, and that port 8080 is free. Restart the app after changing `.env`, and check the browser
@@ -385,8 +391,8 @@ stale or locked, stop every process first, then remove `database.sqlite`, `datab
 `database.sqlite-shm` and run `laravel migrate:fresh --seed`. Only one writer is allowed at a time;
 `busy_timeout=5000` makes a second writer wait up to five seconds instead of failing immediately.
 
-**Floor plans are missing.** Re-run `laravel migrate:fresh --seed`; the seeder copies the bundled
-plan images onto the `public` disk (`storage/app/public/floor-plans`).
+**Room plans are missing.** Re-run `laravel migrate:fresh --seed`; the seeder copies the bundled
+plan images onto the `public` disk (`storage/app/public/room-plans`).
 
 ## Download a release
 
@@ -434,7 +440,7 @@ development:
 | `REVERB_HOST`           | `localhost`                                             | Reverb host; `localhost` makes the browser use the page's host |
 | `REVERB_PORT`           | `8080`                                                  | Reverb port                                                    |
 | `REVERB_SCHEME`         | `http`                                                  | `http` locally, `https` behind TLS                              |
-| `FILESYSTEM_DISK`       | `local`                                                 | Default disk; floor plans use the `public` disk                |
+| `FILESYSTEM_DISK`       | `local`                                                 | Default disk; room plans use the `public` disk                |
 | `MAIL_MAILER`           | `log`                                                   | Booking confirmations are written to the log locally           |
 | `INERTIA_SSR`           | `false`                                                 | Server-side rendering toggle                                   |
 
@@ -445,6 +451,24 @@ There are no build-time `VITE_REVERB_*` variables to keep in sync.
 `.env.example` also has placeholders for optional integrations (Redis, Resend, Telnyx, Slack,
 AWS/SQS). They are not required to run the app.
 
+### Social login
+
+Create an OAuth client with each provider you want, register its callback URL, and set its values in
+`.env`. A button appears on the login and register pages once a provider's values are all set.
+
+| Provider  | Variables                                                  | Callback URL                              |
+| --------- | ---------------------------------------------------------- | ----------------------------------------- |
+| Google    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | `{APP_URL}/login/service/google/callback` |
+| Microsoft | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT`   | `{APP_URL}/login/service/azure/callback`  |
+
+- `APP_URL` must be the address people open DeskFlow on, since the provider sends them back there.
+- `AZURE_TENANT` must be your own Microsoft Entra tenant; `common`, `organizations` and `consumers`
+  are not accepted, because other organizations' email addresses can't be trusted.
+- New Google accounts must be Gmail or Google Workspace accounts.
+
+Password sign-ups don't verify the email address, so someone with your invite code could register an
+address on an allowed domain that isn't theirs. Keep the invite code private.
+
 ## Usage
 
 ### As an admin
@@ -452,13 +476,13 @@ AWS/SQS). They are not required to run the app.
 1. **Register** at `/register`, then create a company on the onboarding page (you become its first
    admin) or join one with an invite code.
 2. Open **Admin → Locations** and add a location (name, address). DeskFlow then walks you
-   through its first building (with its timezone) and first floor, where you can **upload a floor plan** (PNG/JPG/WebP
+   through its first building (with its timezone) and first room, where you can **upload a room plan** (PNG/JPG/WebP
    up to 5 MB plus its pixel dimensions), and lands you in the **seat builder** to place, move,
    resize, rotate and label seats. Save the layout.
 3. Use **Admin → Members** to find people, copy or regenerate the invite code, promote/demote admins
    or remove members. The last admin cannot be demoted or removed.
-4. Use **Admin → Settings** to set the company default timezone and booking rules (days ahead, allowed
-   weekdays, past dates, half-day slots).
+4. Use **Admin → Settings** to upload a company logo and set the default timezone, the allowed email
+   domains and booking rules (days ahead, allowed weekdays, past dates, half-day slots).
 5. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
 6. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
 
@@ -466,13 +490,13 @@ AWS/SQS). They are not required to run the app.
 
 1. **Register** or log in, then join a company with an invite code if you are not a member yet.
 2. Pick your office in the top bar. Book straight from the **dashboard**: choose a day in "Your next
-   7 days" and tap a free seat on the map (or use **Book a seat** for every floor). Pick full day,
+   7 days" and tap a free seat on the map (or use **Book a seat** for every room). Pick full day,
    morning or afternoon if your company uses half-day slots, optionally repeat it weekly, and
    confirm. Star seats you like to find them again on the dashboard and Book page.
 3. Changed your mind? Tap another free seat that day to move your booking. See your reservations on
    the **dashboard** or **My bookings** (upcoming/past tabs) and cancel from any of them, or from the
-   floor map.
-4. Watch the dashboard activity feed and the floor map update live as other people book and cancel.
+   room map.
+4. Watch the dashboard activity feed and the room map update live as other people book and cancel.
 
 ## Architecture
 
@@ -487,9 +511,9 @@ src/
     api.rs                  Small JSON API (currently /api/version)
     channels.rs             Broadcast channel authorization (private company.{id})
   http/
-    handlers/               Resource handlers: auth, onboarding, dashboard, bookings, floors, admin/*
+    handlers/               Resource handlers: auth, onboarding, dashboard, bookings, rooms, admin/*
     middleware/             Inertia shared props, company member/admin guards, CurrentCompany
-  models/                   Company, Membership, Location, Building, Floor, Seat, Booking
+  models/                   Company, Membership, Location, Building, Room, Seat, Booking
                             (models, factories and policies together)
   events/                   Broadcast events (booking created/cancelled, seat layout, stats)
   jobs/                     Queued jobs (stats recalculation, confirmation mail, simulator)
@@ -498,23 +522,23 @@ src/
   config/                   Database, CORS, realtime and service configuration sections
 database/
   migrations/               Forward-only Rust migrations (tables, indexes, partial unique indexes)
-  seeders/                  Demo data, two tenants, six architectural floor plans + seat layouts
+  seeders/                  Demo data, two tenants, six architectural room plans + seat layouts
 resources/js/
   app.tsx                   Inertia entry point
-  pages/                    Inertia pages: Auth, Onboarding, Dashboard, Book, Floors, MyBookings,
+  pages/                    Inertia pages: Auth, Onboarding, Dashboard, Book, Rooms, MyBookings,
                             Error, Welcome, Admin/*
   layouts/                  AppLayout (sidebar + company header), AuthLayout
-  components/floor/         FloorBooker, FloorCanvas, SeatShape, SeatBuilder, Inspector,
+  components/room/          RoomBooker, RoomCanvas, SeatShape, SeatBuilder, Inspector,
                             BuilderToolbar, geometry, useBuilderState
   components/ui/            shadcn/ui primitives
   hooks/                    Echo channel subscription, appearance (dark mode), mobile detection
   lib/                      Echo setup, seat colours, booking helpers
-  types/                    Shared TypeScript types (models, realtime, floor, pagination, auth)
+  types/                    Shared TypeScript types (models, realtime, room, pagination, auth)
 resources/css/app.css       Tailwind v4 theme, light/dark tokens, seat colours
-scripts/floor-plans/        Python generator for the demo floor plans (PNG + JSON)
+scripts/room-plans/         Python generator for the demo room plans (PNG + JSON)
 tests/                      cargo feature tests
 public/                     Static assets and the built Vite bundle
-storage/                    SQLite database, logs, public floor-plan images
+storage/                    SQLite database, logs, public room-plan images
 ```
 
 ### Request flow
@@ -551,7 +575,7 @@ sequenceDiagram
     Q->>DB: recount booked seats for the day
     Q->>R: broadcast DashboardStatsUpdated on company.{id}
     R-->>B: WebSocket event
-    B->>B: update dashboard, activity feed and floor map
+    B->>B: update dashboard, activity feed and room map
 ```
 
 The `company.{id}` channel is private and authorized in `src/routes/channels.rs`: only members of
@@ -569,8 +593,8 @@ erDiagram
     companies ||--o{ bookings : records
     users ||--o{ bookings : makes
     locations ||--o{ buildings : contains
-    buildings ||--o{ floors : contains
-    floors ||--o{ seats : holds
+    buildings ||--o{ rooms : contains
+    rooms ||--o{ seats : holds
     seats ||--o{ bookings : reserved_in
     users ||--o{ booking_series : repeats
     booking_series ||--o{ bookings : generates
@@ -583,12 +607,16 @@ erDiagram
         string slug UK
         string invite_code UK
         string timezone
+        json allowed_email_domains
+        string logo_path "nullable"
     }
     users {
         int id PK
         string name
         string email UK
-        string password
+        string password "nullable"
+        string provider "nullable"
+        string provider_id "nullable"
     }
     memberships {
         int id PK
@@ -612,7 +640,7 @@ erDiagram
         string timezone
         datetime archived_at "nullable"
     }
-    floors {
+    rooms {
         int id PK
         int building_id FK
         string name
@@ -624,7 +652,7 @@ erDiagram
     }
     seats {
         int id PK
-        int floor_id FK
+        int room_id FK
         string label
         string kind "desk | standing | room"
         float x
@@ -678,8 +706,10 @@ Booking integrity is enforced at two levels: a transaction that re-checks confli
 inserting (a full day blocks both halves), and two partial unique indexes on `bookings`
 (`(seat_id, date, slot)` and `(user_id, date, slot)`, both `WHERE status = 'booked'`). Foreign keys
 cascade on delete, except `bookings.series_id` and `memberships.location_id`, which use
-`ON DELETE SET NULL`. Removing a seat, floor, building or location with booking history sets
+`ON DELETE SET NULL`. Removing a seat, room, building or location with booking history sets
 `archived_at` instead of deleting the row, so past bookings and reports are preserved.
+
+The first level matters more on other databases: see [If you move off SQLite](#if-you-move-off-sqlite).
 
 ## Commands
 
@@ -709,7 +739,7 @@ Everything is run from the repository root.
 | Frontend lint/format      | `npm run check` (`npm run check:fix` to apply)                  |
 | Build frontend assets      | `npm run build` (or `npm run build:ssr`)                        |
 | Production binary          | `cargo build --release`                                        |
-| Regenerate demo floor plans | `python3 scripts/floor-plans/generate.py` (needs cairosvg + Pillow) |
+| Regenerate demo room plans | `python3 scripts/room-plans/generate.py` (needs cairosvg + Pillow) |
 
 ## Testing & quality
 
@@ -717,7 +747,7 @@ The suite has 145 feature tests in 17 files under `tests/` plus 16 unit tests in
 covering authentication, tenancy isolation and member roles, the location picker, the office
 hierarchy and guided setup, the seat builder save path, booking rules and conflicts, the booking flow
 (including moving a booking), the book page, half-day slots, recurring bookings, favorite seats,
-floor plans, realtime events/jobs, reports, timezones, the welcome redirect, the `/api/version`
+room plans, realtime events/jobs, reports, timezones, the welcome redirect, the `/api/version`
 endpoint and the models.
 
 ```bash
@@ -752,12 +782,21 @@ The app is a single Rust binary plus the built frontend assets.
      Pusher-compatible service).
 4. **Health check.** `GET /up` is registered as a health endpoint.
 5. **Persist and back up** the SQLite database (including its WAL/SHM files while running) and
-   `storage/app/public` with the uploaded floor plans.
+   `storage/app/public` with the uploaded room plans.
 
 SQLite in WAL mode handles a small team well: readers keep working while the queue writes, and only
 one writer runs at a time. Keep the database on local disk (not a network filesystem). For heavier
 write traffic, switch to Postgres or MySQL (enable the matching `laravel-rust` Cargo feature) with
 the Redis queue driver (the `redis` feature is already enabled).
+
+### If you move off SQLite
+
+The unique indexes on `bookings` can't catch a half-day booking clashing with a full day on the same
+seat, or for the same person. That case relies on the conflict check inside the booking transaction
+alone. It is safe on SQLite, which allows only one write at a time. On PostgreSQL or MySQL two
+transactions can both pass the check, so first add a lock on the seat and the person (for example,
+lock both rows before checking for conflicts). MySQL also has no partial indexes, so the two
+`WHERE status = 'booked'` indexes would need another design there.
 
 ### Cutting a release
 
@@ -775,8 +814,8 @@ the Redis queue driver (the `redis` feature is already enabled).
 - [x] Seat builder components
 - [x] Tenancy: companies, onboarding, roles, members, settings
 - [x] Realtime (Reverb), queued jobs, load simulator, dummy data seed, SQLite WAL
-- [x] Admin CRUD for locations, buildings and floors, plus floor-plan upload and builder save
-- [x] Booking flow, live dashboard, live floor map, my bookings, admin bookings view
+- [x] Admin CRUD for locations, buildings and rooms, plus room-plan upload and builder save
+- [x] Booking flow, live dashboard, live room map, my bookings, admin bookings view
 - [x] Time slots, recurring bookings, favorite seats, utilization reports
 - [x] Location picker, personal dashboard, moving bookings, seat list view, Recharts charts
 - [x] Admin polish: guided setup, member search, safer settings and member changes
@@ -802,4 +841,4 @@ DeskFlow is released under the [MIT License](LICENSE.md).
   [shadcn/ui](https://ui.shadcn.com), with icons from [lucide](https://lucide.dev).
 - Realtime by [Laravel Reverb](https://laravel.com/rust/docs/websockets) and
   [Laravel Echo](https://laravel.com/docs/broadcasting).
-- Demo floor plans drawn by the Python generator in [`scripts/floor-plans/`](scripts/floor-plans).
+- Demo room plans drawn by the Python generator in [`scripts/room-plans/`](scripts/room-plans).

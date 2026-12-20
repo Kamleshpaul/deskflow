@@ -1,14 +1,14 @@
 use laravel::model::{Faker, create, row};
 use laravel::time::{Dates, ToSpan};
 
-use super::floor_layouts::{self, Layout};
+use super::room_layouts::{self, Layout};
 use crate::models::{
-    Booking, BookingSlot, BookingStatus, Building, Company, CompanySettings, FavoriteSeat, Floor, Location, Membership,
-    Role, Seat, User, weekdays,
+    Booking, BookingSlot, BookingStatus, Building, Company, CompanySettings, FavoriteSeat, Location, Membership, Role,
+    Room, Seat, User, weekdays,
 };
 
 /// Adds the data the realtime demo needs on top of the base Acme company: extra members, a
-/// second office, enough seats for a busy floor plan, and two weeks of bookings on either side
+/// second office, enough seats for a busy room plan, and two weeks of bookings on either side
 /// of today. Rows go in through factories and bulk inserts, never `Booking::book`, so seeding
 /// dispatches no events or broadcasts.
 pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel::Result<()> {
@@ -40,26 +40,26 @@ pub async fn seed_extras(acme: &Company, admin: &User, member: &User) -> laravel
     })
     .await?;
 
-    let mut london_ground = create!(Floor {
+    let mut london_ground = create!(Room {
         building: &canary_wharf,
-        name: "Ground floor",
+        name: "Main room",
         level: 0,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    let mut london_upper = create!(Floor {
+    let mut london_upper = create!(Room {
         building: &canary_wharf,
-        name: "First floor",
+        name: "Project room",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    floor_layouts::seed(&mut london_ground, Layout::UShape).await?;
-    floor_layouts::seed(&mut london_upper, Layout::OpenCore).await?;
+    room_layouts::seed(&mut london_ground, Layout::UShape).await?;
+    room_layouts::seed(&mut london_upper, Layout::OpenCore).await?;
 
     let users: Vec<User> = std::iter::once(admin.clone())
         .chain(std::iter::once(member.clone()))
@@ -166,28 +166,28 @@ async fn seed_globex() -> laravel::Result<()> {
     })
     .await?;
 
-    let mut floor = create!(Floor {
+    let mut room = create!(Room {
         building: &building,
-        name: "Ground floor",
+        name: "Main room",
         level: 0,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    floor_layouts::seed(&mut floor, Layout::Vertical).await?;
+    room_layouts::seed(&mut room, Layout::Vertical).await?;
 
-    // A very long 1:4 floor, kept in the demo to check how long plans scroll and zoom.
-    let mut tower = create!(Floor {
+    // A very long 1:4 room, kept in the demo to check how long plans scroll and zoom.
+    let mut tower = create!(Room {
         building: &building,
-        name: "Tower floor",
+        name: "Tower room",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    floor_layouts::seed(&mut tower, Layout::Tall).await?;
+    room_layouts::seed(&mut tower, Layout::Tall).await?;
 
     let users: Vec<User> = std::iter::once(admin).chain(members).collect();
     let seats = Seat::active_for_company(company.id).await?;

@@ -2,7 +2,7 @@
 //!
 //! Every query starts from `bookings` filtered by company, status and the report window,
 //! so one tenant's rows can never reach another tenant's numbers. The database groups by
-//! date, floor, seat or person (plus slot); slot weights are then applied once in Rust
+//! date, room, seat or person (plus slot); slot weights are then applied once in Rust
 //! through [`BookingSlot::weight`].
 
 use std::collections::HashMap;
@@ -30,11 +30,11 @@ pub struct ReportFilters {
     pub to: Option<Date>,
     pub location_id: Option<u64>,
     pub building_id: Option<u64>,
-    pub floor_id: Option<u64>,
+    pub room_id: Option<u64>,
     /// `1`/`true` counts weekdays only. Kept numeric because query strings decode
     /// `1` more reliably than `true` across clients.
     pub weekdays_only: Option<u8>,
-    /// CSV export kind: `daily`, `floors`, `seats` or `people` (export route only).
+    /// CSV export kind: `daily`, `rooms`, `seats` or `people` (export route only).
     #[serde(rename = "type")]
     pub export_type: Option<String>,
 }
@@ -116,9 +116,9 @@ impl ReportRange {
 
 /// The part of a company's office a report covers, resolved from the cascade filters.
 pub struct ReportScope {
-    /// `None` means every floor of the company.
-    pub floor_ids: Option<Vec<u64>>,
-    pub active_by_floor: HashMap<u64, u64>,
+    /// `None` means every room of the company.
+    pub room_ids: Option<Vec<u64>>,
+    pub active_by_room: HashMap<u64, u64>,
     pub active_seats: u64,
 }
 
@@ -130,11 +130,11 @@ impl ReportScope {
         if let Some(building_id) = filters.building_id {
             laravel::abort_unless(office.building(building_id).is_some(), 404)?;
         }
-        if let Some(floor_id) = filters.floor_id {
-            laravel::abort_unless(office.floor(floor_id).is_some(), 404)?;
+        if let Some(room_id) = filters.room_id {
+            laravel::abort_unless(office.room(room_id).is_some(), 404)?;
         }
 
-        // A combination that can't exist (a floor outside the chosen building) is a
+        // A combination that can't exist (a room outside the chosen building) is a
         // stale or hand-edited URL, not a different company's record: 404 keeps it opaque.
         if let (Some(location_id), Some(building_id)) = (filters.location_id, filters.building_id) {
             let matches = office
@@ -142,54 +142,52 @@ impl ReportScope {
                 .is_some_and(|building| building.location_id == location_id);
             laravel::abort_unless(matches, 404)?;
         }
-        if let (Some(building_id), Some(floor_id)) = (filters.building_id, filters.floor_id) {
-            let matches = office
-                .floor(floor_id)
-                .is_some_and(|floor| floor.building_id == building_id);
+        if let (Some(building_id), Some(room_id)) = (filters.building_id, filters.room_id) {
+            let matches = office.room(room_id).is_some_and(|room| room.building_id == building_id);
             laravel::abort_unless(matches, 404)?;
         }
-        if let (Some(location_id), Some(floor_id)) = (filters.location_id, filters.floor_id) {
+        if let (Some(location_id), Some(room_id)) = (filters.location_id, filters.room_id) {
             let matches = office
-                .location_of_floor(floor_id)
+                .location_of_room(room_id)
                 .is_some_and(|location| location.id == location_id);
             laravel::abort_unless(matches, 404)?;
         }
 
-        let floor_ids = if let Some(floor_id) = filters.floor_id {
-            Some(vec![floor_id])
+        let room_ids = if let Some(room_id) = filters.room_id {
+            Some(vec![room_id])
         } else if let Some(building_id) = filters.building_id {
             Some(
                 office
-                    .floors
+                    .rooms
                     .iter()
-                    .filter(|floor| floor.building_id == building_id)
-                    .map(|floor| floor.id)
+                    .filter(|room| room.building_id == building_id)
+                    .map(|room| room.id)
                     .collect(),
             )
         } else {
             filters
                 .location_id
-                .map(|location_id| office.floor_ids_in_location(location_id))
+                .map(|location_id| office.room_ids_in_location(location_id))
         };
-        let mut active_by_floor = HashMap::new();
+        let mut active_by_room = HashMap::new();
 
         for seat in office.seats.iter().filter(|seat| seat.is_active) {
-            if floor_ids.as_ref().is_none_or(|ids| ids.contains(&seat.floor_id)) {
-                *active_by_floor.entry(seat.floor_id).or_insert(0u64) += 1;
+            if room_ids.as_ref().is_none_or(|ids| ids.contains(&seat.room_id)) {
+                *active_by_room.entry(seat.room_id).or_insert(0u64) += 1;
             }
         }
 
-        let active_seats = active_by_floor.values().sum();
+        let active_seats = active_by_room.values().sum();
 
         Ok(Self {
-            floor_ids,
-            active_by_floor,
+            room_ids,
+            active_by_room,
             active_seats,
         })
     }
 
-    pub fn includes_floor(&self, floor_id: u64) -> bool {
-        self.floor_ids.as_ref().is_none_or(|ids| ids.contains(&floor_id))
+    pub fn includes_room(&self, room_id: u64) -> bool {
+        self.room_ids.as_ref().is_none_or(|ids| ids.contains(&room_id))
     }
 }
 
@@ -216,10 +214,10 @@ pub struct WeekdayPoint {
     pub occupancy: f64,
 }
 
-/// One floor's line in the breakdown table.
+/// One room's line in the breakdown table.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FloorReport {
+pub struct RoomReport {
     pub id: u64,
     pub name: String,
     pub building_name: String,
@@ -236,7 +234,7 @@ pub struct FloorReport {
 pub struct SeatUsage {
     pub id: u64,
     pub label: String,
-    pub floor_name: String,
+    pub room_name: String,
     pub building_name: String,
     pub location_name: String,
     pub active: bool,
@@ -285,7 +283,7 @@ pub struct Report {
     pub summary: Summary,
     pub daily: Vec<DailyPoint>,
     pub weekday_pattern: Vec<WeekdayPoint>,
-    pub floors: Vec<FloorReport>,
+    pub rooms: Vec<RoomReport>,
     /// Every seat in scope, busiest first.
     pub seats: Vec<SeatUsage>,
     pub people: Vec<PersonUsage>,
@@ -300,11 +298,11 @@ impl Report {
         people_limit: Option<u64>,
     ) -> laravel::Result<Report> {
         // Each section is its own query, so they all run at once.
-        let (daily, unique_people, cancellations, floors, seats, people) = tokio::try_join!(
+        let (daily, unique_people, cancellations, rooms, seats, people) = tokio::try_join!(
             daily(company_id, range, scope),
             unique_people(company_id, range, scope),
             cancellations(company_id, range, scope),
-            floors(company_id, range, scope, office),
+            rooms(company_id, range, scope, office),
             seats(company_id, range, scope, office),
             people(company_id, range, scope, people_limit),
         )?;
@@ -344,7 +342,7 @@ impl Report {
         Ok(Report {
             summary,
             weekday_pattern: weekday_pattern(&daily, range, scope),
-            floors,
+            rooms,
             seats,
             people,
             daily,
@@ -384,12 +382,12 @@ fn base(company_id: u64, range: &ReportRange, status: &str) -> db::Builder {
         .filter(col("bookings.company_id").eq(company_id) & col("bookings.status").eq(status) & range.date_condition())
 }
 
-/// Narrows a query to the chosen floors. Joining `seats` keeps this to one statement.
-fn floor_filter(query: db::Builder, floor_ids: Option<&[u64]>) -> db::Builder {
-    match floor_ids {
+/// Narrows a query to the chosen rooms. Joining `seats` keeps this to one statement.
+fn room_filter(query: db::Builder, room_ids: Option<&[u64]>) -> db::Builder {
+    match room_ids {
         Some(ids) => query
             .join("seats", col("seats.id").eq(col("bookings.seat_id")))
-            .filter(col("seats.floor_id").is_in(ids)),
+            .filter(col("seats.room_id").is_in(ids)),
         None => query,
     }
 }
@@ -403,7 +401,7 @@ struct DailyRow {
 
 /// Bookings per date and slot, grouped by the database.
 async fn daily_rows(company_id: u64, range: &ReportRange, scope: &ReportScope) -> laravel::Result<Vec<DailyRow>> {
-    floor_filter(base(company_id, range, BOOKED), scope.floor_ids.as_deref())
+    room_filter(base(company_id, range, BOOKED), scope.room_ids.as_deref())
         .select(("bookings.date", "bookings.slot", col("*").count().alias("bookings")))
         .group_by(["bookings.date", "bookings.slot"])
         .get()
@@ -467,33 +465,33 @@ fn weekday_pattern(daily: &[DailyPoint], range: &ReportRange, scope: &ReportScop
 }
 
 #[derive(db::FromRow)]
-struct FloorRow {
-    floor_id: u64,
+struct RoomRow {
+    room_id: u64,
     slot: BookingSlot,
     bookings: u64,
 }
 
-async fn floors(
+async fn rooms(
     company_id: u64,
     range: &ReportRange,
     scope: &ReportScope,
     office: &CompanyOffice,
-) -> laravel::Result<Vec<FloorReport>> {
+) -> laravel::Result<Vec<RoomReport>> {
     let mut query = base(company_id, range, BOOKED).join("seats", col("seats.id").eq(col("bookings.seat_id")));
 
-    if let Some(ids) = scope.floor_ids.as_deref() {
-        query = query.filter(col("seats.floor_id").is_in(ids));
+    if let Some(ids) = scope.room_ids.as_deref() {
+        query = query.filter(col("seats.room_id").is_in(ids));
     }
 
-    let rows: Vec<FloorRow> = query
-        .select(("seats.floor_id", "bookings.slot", col("*").count().alias("bookings")))
-        .group_by(["seats.floor_id", "bookings.slot"])
+    let rows: Vec<RoomRow> = query
+        .select(("seats.room_id", "bookings.slot", col("*").count().alias("bookings")))
+        .group_by(["seats.room_id", "bookings.slot"])
         .get()
         .await?;
 
     let mut totals: HashMap<u64, (u64, f64)> = HashMap::new();
     for row in rows {
-        let entry = totals.entry(row.floor_id).or_insert((0, 0.0));
+        let entry = totals.entry(row.room_id).or_insert((0, 0.0));
         entry.0 += row.bookings;
         entry.1 += row.slot.weight() * row.bookings as f64;
     }
@@ -501,22 +499,22 @@ async fn floors(
     let included_days = range.included_day_count() as f64;
 
     Ok(office
-        .floors
+        .rooms
         .iter()
-        .filter(|floor| scope.includes_floor(floor.id))
-        .map(|floor| {
-            let (bookings, seat_days) = totals.get(&floor.id).copied().unwrap_or((0, 0.0));
-            let active_seats = scope.active_by_floor.get(&floor.id).copied().unwrap_or(0);
+        .filter(|room| scope.includes_room(room.id))
+        .map(|room| {
+            let (bookings, seat_days) = totals.get(&room.id).copied().unwrap_or((0, 0.0));
+            let active_seats = scope.active_by_room.get(&room.id).copied().unwrap_or(0);
 
-            FloorReport {
-                id: floor.id,
-                name: floor.name.clone(),
+            RoomReport {
+                id: room.id,
+                name: room.name.clone(),
                 building_name: office
-                    .building(floor.building_id)
+                    .building(room.building_id)
                     .map(|building| building.name.clone())
                     .unwrap_or_default(),
                 location_name: office
-                    .location_of_floor(floor.id)
+                    .location_of_room(room.id)
                     .map(|location| location.name.clone())
                     .unwrap_or_default(),
                 active_seats,
@@ -543,8 +541,8 @@ async fn seats(
 ) -> laravel::Result<Vec<SeatUsage>> {
     let mut query = base(company_id, range, BOOKED).join("seats", col("seats.id").eq(col("bookings.seat_id")));
 
-    if let Some(ids) = scope.floor_ids.as_deref() {
-        query = query.filter(col("seats.floor_id").is_in(ids));
+    if let Some(ids) = scope.room_ids.as_deref() {
+        query = query.filter(col("seats.room_id").is_in(ids));
     }
 
     let rows: Vec<SeatRow> = query
@@ -563,21 +561,21 @@ async fn seats(
     let mut seats: Vec<SeatUsage> = office
         .seats
         .iter()
-        .filter(|seat| scope.includes_floor(seat.floor_id))
+        .filter(|seat| scope.includes_room(seat.room_id))
         .map(|seat| {
             let (bookings, seat_days) = totals.get(&seat.id).copied().unwrap_or((0, 0.0));
-            let floor = office.floor(seat.floor_id);
+            let room = office.room(seat.room_id);
 
             SeatUsage {
                 id: seat.id,
                 label: seat.label.clone(),
-                floor_name: floor.map(|floor| floor.name.clone()).unwrap_or_default(),
-                building_name: floor
-                    .and_then(|floor| office.building(floor.building_id))
+                room_name: room.map(|room| room.name.clone()).unwrap_or_default(),
+                building_name: room
+                    .and_then(|room| office.building(room.building_id))
                     .map(|building| building.name.clone())
                     .unwrap_or_default(),
                 location_name: office
-                    .location_of_floor(seat.floor_id)
+                    .location_of_room(seat.room_id)
                     .map(|location| location.name.clone())
                     .unwrap_or_default(),
                 active: seat.is_active,
@@ -610,7 +608,7 @@ async fn people(
     scope: &ReportScope,
     limit: Option<u64>,
 ) -> laravel::Result<Vec<PersonUsage>> {
-    let rows: Vec<PersonRow> = floor_filter(base(company_id, range, BOOKED), scope.floor_ids.as_deref())
+    let rows: Vec<PersonRow> = room_filter(base(company_id, range, BOOKED), scope.room_ids.as_deref())
         .select(("bookings.user_id", "bookings.slot", col("*").count().alias("bookings")))
         .group_by(["bookings.user_id", "bookings.slot"])
         .get()
@@ -664,7 +662,7 @@ async fn people(
 }
 
 async fn unique_people(company_id: u64, range: &ReportRange, scope: &ReportScope) -> laravel::Result<u64> {
-    floor_filter(base(company_id, range, BOOKED), scope.floor_ids.as_deref())
+    room_filter(base(company_id, range, BOOKED), scope.room_ids.as_deref())
         .select([col("bookings.user_id").count_distinct().alias("people")])
         .value::<u64>("people")
         .await
@@ -672,7 +670,7 @@ async fn unique_people(company_id: u64, range: &ReportRange, scope: &ReportScope
 }
 
 async fn cancellations(company_id: u64, range: &ReportRange, scope: &ReportScope) -> laravel::Result<u64> {
-    floor_filter(base(company_id, range, CANCELLED), scope.floor_ids.as_deref())
+    room_filter(base(company_id, range, CANCELLED), scope.room_ids.as_deref())
         .count()
         .await
 }

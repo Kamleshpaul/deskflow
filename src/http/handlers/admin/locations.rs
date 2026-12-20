@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Floor, Location, Seat};
+use crate::models::{Building, Location, Room, Seat};
 
 pub mod buildings;
 
@@ -36,15 +36,15 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
 
     let buildings = Building::query()
         .filter(Building::location_id.is_in(locations.keys()) & Building::archived_at.is_null())
-        .with_count(Building::floors.query(|floors| floors.filter(Floor::archived_at.is_null())))
+        .with_count(Building::rooms.query(|rooms| rooms.filter(Room::archived_at.is_null())))
         .order_by(Building::name)
         .get()
         .await?;
 
-    let floors = Floor::query()
-        .filter(Floor::building_id.is_in(buildings.keys()) & Floor::archived_at.is_null())
-        .with_count(Floor::seats.query(|seats| seats.filter(Seat::archived_at.is_null())))
-        .order_by(Floor::level)
+    let rooms = Room::query()
+        .filter(Room::building_id.is_in(buildings.keys()) & Room::archived_at.is_null())
+        .with_count(Room::seats.query(|seats| seats.filter(Seat::archived_at.is_null())))
+        .order_by(Room::level)
         .get()
         .await?;
 
@@ -55,16 +55,16 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
                 .iter()
                 .filter(|building| building.location_id == location.id)
                 .map(|building| {
-                    let floors: Vec<_> = floors
+                    let rooms: Vec<_> = rooms
                         .iter()
-                        .filter(|floor| floor.building_id == building.id)
-                        .map(|floor| {
+                        .filter(|room| room.building_id == building.id)
+                        .map(|room| {
                             json!({
-                                "id": floor.id,
-                                "name": floor.name,
-                                "level": floor.level,
-                                "seatCount": floor.seats.count(),
-                                "hasPlan": floor.plan_path.is_some(),
+                                "id": room.id,
+                                "name": room.name,
+                                "level": room.level,
+                                "seatCount": room.seats.count(),
+                                "hasPlan": room.plan_path.is_some(),
                             })
                         })
                         .collect();
@@ -74,7 +74,7 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
                         "name": building.name,
                         "address": building.address,
                         "timezone": building.timezone,
-                        "floors": floors,
+                        "rooms": rooms,
                     })
                 })
                 .collect();
@@ -152,8 +152,8 @@ pub async fn destroy(current: CurrentCompany, mut location: Location) -> laravel
         .filter(Building::location_id.eq(location.id))
         .pluck(Building::id)
         .await?;
-    let floor_ids = scope::floor_ids_in_buildings(&building_ids).await?;
-    let removal = scope::removal_for_floors(&floor_ids).await?;
+    let room_ids = scope::room_ids_in_buildings(&building_ids).await?;
+    let removal = scope::removal_for_rooms(&room_ids).await?;
 
     match removal {
         Removal::Blocked => {

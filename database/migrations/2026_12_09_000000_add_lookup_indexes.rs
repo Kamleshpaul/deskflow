@@ -1,6 +1,6 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // Foreign keys are not indexed automatically on SQLite, so tenant walks and filters
     // through location -> building -> floor -> seat were scanning whole tables.
     tx.schema()

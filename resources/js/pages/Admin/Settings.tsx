@@ -2,13 +2,14 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
+import CompanyLogoInput from '@/components/admin/CompanyLogoInput';
+import DomainListInput from '@/components/admin/DomainListInput';
 import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TimezoneInput from '@/components/timezone-input';
 import AppLayout from '@/layouts/AppLayout';
 
@@ -16,6 +17,7 @@ interface Props {
     company: {
         name: string;
         timezone: string;
+        allowedEmailDomains: string[];
     };
     settings: {
         maxDaysAhead: number;
@@ -39,7 +41,9 @@ export default function Settings({ company, settings }: Props) {
     const form = useForm({
         name: company.name,
         timezone: company.timezone,
-        max_days_ahead: settings.maxDaysAhead,
+        allowed_email_domains: company.allowedEmailDomains,
+        // Empty while someone clears the field to type a new number.
+        max_days_ahead: settings.maxDaysAhead as number | '',
         allow_past: settings.allowPast,
         half_day_slots: settings.halfDaySlots,
         monday: (settings.allowedWeekdays & 1) !== 0,
@@ -61,6 +65,22 @@ export default function Settings({ company, settings }: Props) {
         form.data.sunday
     );
 
+    // A bad entry reports as `allowed_email_domains.2`, the list itself as `allowed_email_domains`.
+    const domainError = Object.entries(form.errors).find(([field]) => field.startsWith('allowed_email_domains'))?.[1];
+
+    function changeDomains(domains: string[]) {
+        form.setData('allowed_email_domains', domains);
+
+        const fields = (Object.keys(form.errors) as Array<keyof typeof form.errors>).filter((field) =>
+            field.startsWith('allowed_email_domains'),
+        );
+
+        // Called without fields, clearErrors would clear the whole form's errors.
+        if (fields.length > 0) {
+            form.clearErrors(...fields);
+        }
+    }
+
     function submit(event: FormEvent) {
         event.preventDefault();
         form.patch('/admin/settings', { preserveScroll: true });
@@ -78,6 +98,7 @@ export default function Settings({ company, settings }: Props) {
                             <CardDescription>Shown across DeskFlow and used for booking dates.</CardDescription>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
+                            <CompanyLogoInput />
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Company name</Label>
                                 <Input
@@ -105,6 +126,21 @@ export default function Settings({ company, settings }: Props) {
                                     <p className="text-sm text-destructive">{form.errors.timezone}</p>
                                 )}
                             </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="allowed_email_domains">Allowed email domains</Label>
+                                <DomainListInput
+                                    id="allowed_email_domains"
+                                    domains={form.data.allowed_email_domains}
+                                    invalid={Boolean(domainError)}
+                                    onChange={changeDomains}
+                                />
+                                <p id="allowed_email_domains-help" className="text-xs text-muted-foreground">
+                                    {form.data.allowed_email_domains.length === 0
+                                        ? 'Anyone with the invite code can join. Add a domain to let only those email addresses join and sign in.'
+                                        : 'Only these email addresses can join and sign in. Members on other domains are signed out. List subdomains separately.'}
+                                </p>
+                                {domainError && <p className="text-sm text-destructive">{domainError}</p>}
+                            </div>
                         </CardContent>
                     </Card>
                     <Card>
@@ -115,21 +151,31 @@ export default function Settings({ company, settings }: Props) {
                         <CardContent className="flex flex-col gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="max_days_ahead">How many days ahead can people book?</Label>
-                                <Select
-                                    value={String(form.data.max_days_ahead)}
-                                    onValueChange={(value) => form.setData('max_days_ahead', Number(value))}
-                                >
-                                    <SelectTrigger id="max_days_ahead" className="w-48">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {[7, 14, 30, 60, 90, 180, 365].map((days) => (
-                                            <SelectItem key={days} value={String(days)}>
-                                                {days} days
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        id="max_days_ahead"
+                                        type="number"
+                                        inputMode="numeric"
+                                        required
+                                        min={1}
+                                        max={365}
+                                        step={1}
+                                        className="w-28"
+                                        value={form.data.max_days_ahead}
+                                        aria-invalid={Boolean(form.errors.max_days_ahead)}
+                                        aria-describedby="max_days_ahead-help"
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'max_days_ahead',
+                                                event.target.value === '' ? '' : Number(event.target.value),
+                                            )
+                                        }
+                                    />
+                                    <span className="text-sm text-muted-foreground">days</span>
+                                </div>
+                                <p id="max_days_ahead-help" className="text-xs text-muted-foreground">
+                                    Any number from 1 to 365.
+                                </p>
                                 {form.errors.max_days_ahead && (
                                     <p className="text-sm text-destructive">{form.errors.max_days_ahead}</p>
                                 )}

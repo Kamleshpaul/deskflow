@@ -1,4 +1,4 @@
-use app::models::{Building, Company, Floor, Location, Membership, Seat, SeatKind};
+use app::models::{Building, Company, Location, Membership, Room, Seat, SeatKind};
 use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -6,8 +6,8 @@ use serde_json::json;
 
 mod support;
 
-/// A second location for the demo company, with one floor and one desk.
-async fn munich(company: &Company) -> laravel::Result<(Location, Floor)> {
+/// A second location for the demo company, with one room and one desk.
+async fn munich(company: &Company) -> laravel::Result<(Location, Room)> {
     let location = create!(Location {
         company: company,
         name: "Munich",
@@ -18,16 +18,16 @@ async fn munich(company: &Company) -> laravel::Result<(Location, Floor)> {
         name: "Werk",
     })
     .await?;
-    let floor = create!(Floor {
+    let room = create!(Room {
         building: &building,
-        name: "First floor",
+        name: "Project room",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
     create!(Seat {
-        floor: &floor,
+        room: &room,
         label: "M-01",
         kind: SeatKind::Desk,
         x: 10.0,
@@ -38,7 +38,7 @@ async fn munich(company: &Company) -> laravel::Result<(Location, Floor)> {
     })
     .await?;
 
-    Ok((location, floor))
+    Ok((location, room))
 }
 
 #[laravel::test]
@@ -53,9 +53,9 @@ async fn the_dashboard_opens_the_booking_map_of_the_first_location(app: Applicat
         .assert_inertia()
         .component("Dashboard")
         .equals("location.name", "Berlin")
-        .equals("floorMap.floor.id", demo.floor.id)
-        .has_count("floorMap.seats", demo.seats.len())
-        .has_count("mapFloors", 1)
+        .equals("roomMap.room.id", demo.room.id)
+        .has_count("roomMap.seats", demo.seats.len())
+        .has_count("mapRooms", 1)
         .has_count("locations", 2);
 
     Ok(())
@@ -64,7 +64,7 @@ async fn the_dashboard_opens_the_booking_map_of_the_first_location(app: Applicat
 #[laravel::test]
 async fn a_member_picks_the_location_they_book_in(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
-    let (location, floor) = munich(&demo.company).await?;
+    let (location, room) = munich(&demo.company).await?;
 
     app.put("/location")
         .acting_as(&demo.member)
@@ -85,7 +85,7 @@ async fn a_member_picks_the_location_they_book_in(app: Application) -> laravel::
         .assert_inertia()
         .equals("currentLocationId", location.id)
         .equals("location.name", "Munich")
-        .equals("floorMap.floor.id", floor.id);
+        .equals("roomMap.room.id", room.id);
 
     app.get("/book")
         .acting_as(&demo.member)
@@ -134,16 +134,16 @@ async fn another_companys_location_cannot_be_picked(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn the_dashboard_ignores_a_floor_outside_your_location(app: Application) -> laravel::Result<()> {
+async fn the_dashboard_ignores_a_room_outside_your_location(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
-    let (_, munich_floor) = munich(&demo.company).await?;
+    let (_, munich_room) = munich(&demo.company).await?;
 
-    app.get(format!("/dashboard?floor={}", munich_floor.id))
+    app.get(format!("/dashboard?room={}", munich_room.id))
         .acting_as(&demo.member)
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("floorMap.floor.id", demo.floor.id);
+        .equals("roomMap.room.id", demo.room.id);
 
     Ok(())
 }
@@ -158,8 +158,8 @@ async fn admins_get_the_overview_without_a_booking_map(app: Application) -> lara
         .assert_ok()
         .assert_inertia()
         .component("Dashboard")
-        .equals("floorMap", serde_json::Value::Null)
-        .has_count("mapFloors", 1)
+        .equals("roomMap", serde_json::Value::Null)
+        .has_count("mapRooms", 1)
         .equals("location.name", "Berlin");
 
     Ok(())

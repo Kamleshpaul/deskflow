@@ -134,10 +134,10 @@ async fn the_book_page_counts_half_booked_seats(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("Book/Index")
-        .equals("locations.0.buildings.0.floors.0.booked", 1.5)
-        .equals("locations.0.buildings.0.floors.0.partly", 1)
-        .equals("locations.0.buildings.0.floors.0.free", 1)
-        .equals("locations.0.buildings.0.floors.0.total", 3);
+        .equals("locations.0.buildings.0.rooms.0.booked", 1.5)
+        .equals("locations.0.buildings.0.rooms.0.partly", 1)
+        .equals("locations.0.buildings.0.rooms.0.free", 1)
+        .equals("locations.0.buildings.0.rooms.0.total", 3);
 
     Ok(())
 }
@@ -155,10 +155,10 @@ async fn the_book_page_counts_whole_seats_when_half_days_are_off(app: Applicatio
         .assert_ok()
         .assert_inertia()
         .component("Book/Index")
-        .equals("locations.0.buildings.0.floors.0.booked", 1.0)
-        .equals("locations.0.buildings.0.floors.0.partly", 0)
-        .equals("locations.0.buildings.0.floors.0.free", 2)
-        .equals("locations.0.buildings.0.floors.0.total", 3);
+        .equals("locations.0.buildings.0.rooms.0.booked", 1.0)
+        .equals("locations.0.buildings.0.rooms.0.partly", 0)
+        .equals("locations.0.buildings.0.rooms.0.free", 2)
+        .equals("locations.0.buildings.0.rooms.0.total", 3);
 
     Ok(())
 }
@@ -185,7 +185,7 @@ async fn booking_events_carry_the_slot(_app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn the_floor_map_groups_halves_by_seat(app: Application) -> laravel::Result<()> {
+async fn the_room_map_groups_halves_by_seat(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
     enable_half_days(&demo).await?;
     let date = week(0);
@@ -195,12 +195,12 @@ async fn the_floor_map_groups_halves_by_seat(app: Application) -> laravel::Resul
 
     let seat_key = demo.seats[0].id.to_string();
 
-    app.get(format!("/floors/{}?date={date}&slot=morning", demo.floor.id))
+    app.get(format!("/rooms/{}?date={date}&slot=morning", demo.room.id))
         .acting_as(&demo.member)
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Floors/Show")
+        .component("Rooms/Show")
         .equals("slot", "morning")
         .equals("rules.halfDaySlots", true)
         .has_count(&format!("bookings.{seat_key}.entries"), 2)

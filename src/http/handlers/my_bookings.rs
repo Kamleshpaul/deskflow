@@ -80,13 +80,13 @@ pub async fn index(
             "seriesId": booking.series_id,
             "repeatsWeekly": booking.series.as_ref().is_some_and(|series| series.cancelled_at.is_none()),
             "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
-            "floorId": seat.map(|seat| seat.floor_id),
-            "floorName": seat
-                .and_then(|seat| office.floor(seat.floor_id))
-                .map(|floor| floor.name.clone())
+            "roomId": seat.map(|seat| seat.room_id),
+            "roomName": seat
+                .and_then(|seat| office.room(seat.room_id))
+                .map(|room| room.name.clone())
                 .unwrap_or_default(),
             "locationName": seat
-                .and_then(|seat| office.location_of_floor(seat.floor_id))
+                .and_then(|seat| office.location_of_room(seat.room_id))
                 .map(|location| location.name.clone())
                 .unwrap_or_default(),
             "canCancel": booking.status == BookingStatus::Booked && booking.ends_at > now,

@@ -1,5 +1,6 @@
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
+use laravel::storage;
 use serde_json::{Value, json};
 
 use crate::config::realtime::Realtime;
@@ -8,13 +9,19 @@ use crate::models::{Company, Location, Membership, Role, User};
 
 pub struct HandleInertiaRequests;
 
-fn company_prop(company: &Company, role: Role) -> Value {
-    json!({
+async fn company_prop(company: &Company, role: Role) -> laravel::Result<Value> {
+    let logo_url = match &company.logo_path {
+        Some(path) => Some(storage::disk("public")?.url(path).await?),
+        None => None,
+    };
+
+    Ok(json!({
         "id": company.id,
         "name": company.name,
         "slug": company.slug,
         "role": role,
-    })
+        "logoUrl": logo_url,
+    }))
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -42,9 +49,10 @@ impl inertia::Middleware for HandleInertiaRequests {
             },
         };
 
-        let current_company = membership
-            .as_ref()
-            .map(|membership| company_prop(&membership.company, membership.role));
+        let current_company = match &membership {
+            Some(membership) => Some(company_prop(&membership.company, membership.role).await?),
+            None => None,
+        };
 
         // The location picker in the top bar: every location of the member's company and the one
         // they book in (their pick, else the first by name, matching `CompanyOffice::current_location`).

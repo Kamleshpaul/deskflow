@@ -11,7 +11,9 @@ name = "app"
 
 [dependencies]
 fastrand = "2"
-laravel-rust = { version = "0.2", features = ["database-sqlite", "redis", "sqs", "reverb"] }
+laravel-rust = { version = "0.4", features = ["database-sqlite", "redis", "sqs", "reverb"] }
+# Each 0.x release line targets one laravel-rust release; 0.3 is for 0.4.
+laravel-rust-socialite-providers = "0.3"
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

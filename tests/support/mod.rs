@@ -1,17 +1,17 @@
 #![allow(dead_code)]
 
 use app::models::{
-    Building, Company, CompanySettings, Floor, Location, Membership, Role, Seat, SeatKind, User, weekdays,
+    Building, Company, CompanySettings, Location, Membership, Role, Room, Seat, SeatKind, User, weekdays,
 };
 use laravel::db::Json;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::time::{Dates, ToSpan, civil::Date, today};
 
 pub struct Demo {
     pub company: Company,
     pub admin: User,
     pub member: User,
-    pub floor: Floor,
+    pub room: Room,
     pub seats: Vec<Seat>,
 }
 
@@ -61,9 +61,9 @@ pub async fn demo() -> laravel::Result<Demo> {
     })
     .await?;
 
-    let floor = create!(Floor {
+    let room = create!(Room {
         building: &building,
-        name: "Ground floor",
+        name: "Main room",
         level: 0,
         plan_width: 100.0,
         plan_height: 100.0,
@@ -72,7 +72,7 @@ pub async fn demo() -> laravel::Result<Demo> {
 
     let seats = create!([
         Seat {
-            floor: &floor,
+            room: &room,
             label: "A-01",
             kind: SeatKind::Desk,
             x: 10.0,
@@ -82,7 +82,7 @@ pub async fn demo() -> laravel::Result<Demo> {
             amenities: Json(Vec::new()),
         },
         Seat {
-            floor: &floor,
+            room: &room,
             label: "A-02",
             kind: SeatKind::Desk,
             x: 28.0,
@@ -92,7 +92,7 @@ pub async fn demo() -> laravel::Result<Demo> {
             amenities: Json(Vec::new()),
         },
         Seat {
-            floor: &floor,
+            room: &room,
             label: "A-03",
             kind: SeatKind::Standing,
             x: 46.0,
@@ -108,7 +108,7 @@ pub async fn demo() -> laravel::Result<Demo> {
         company,
         admin,
         member,
-        floor,
+        room,
         seats,
     })
 }
@@ -125,4 +125,13 @@ pub fn next_weekday(offset: i64) -> Date {
 
 pub async fn join(company: &Company, user: &User, role: Role) -> laravel::Result<Membership> {
     create!(Membership { company, user, role }).await
+}
+
+pub async fn allow_domains(company: &mut Company, domains: &[&str]) -> laravel::Result<()> {
+    let domains = domains.iter().map(|domain| (*domain).to_owned()).collect();
+
+    update!(company {
+        allowed_email_domains: Json(domains)
+    })
+    .await
 }

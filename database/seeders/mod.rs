@@ -1,10 +1,10 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{Building, Company, CompanySettings, Floor, Location, Membership, Role, User, weekdays};
+use crate::models::{Building, Company, CompanySettings, Location, Membership, Role, Room, User, weekdays};
 
 mod demo;
-pub mod floor_layouts;
+pub mod room_layouts;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -65,26 +65,26 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    let mut ground = create!(Floor {
+    let mut ground = create!(Room {
         building: &building,
-        name: "Ground floor",
+        name: "Main room",
         level: 0,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    let mut upper = create!(Floor {
+    let mut upper = create!(Room {
         building: &building,
-        name: "First floor",
+        name: "Project room",
         level: 1,
         plan_width: 100.0,
         plan_height: 100.0,
     })
     .await?;
 
-    floor_layouts::seed(&mut ground, floor_layouts::Layout::LShape).await?;
-    floor_layouts::seed(&mut upper, floor_layouts::Layout::Horizontal).await?;
+    room_layouts::seed(&mut ground, room_layouts::Layout::LShape).await?;
+    room_layouts::seed(&mut upper, room_layouts::Layout::Horizontal).await?;
 
     demo::seed_extras(&company, &admin, &member).await?;
 
