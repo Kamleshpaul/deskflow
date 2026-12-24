@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use app::models::User;
 use laravel::testing::prelude::*;
 
@@ -123,6 +125,26 @@ async fn failed_logins_are_rate_limited(app: Application) -> laravel::Result<()>
         .await
         .assert_redirect_to("/dashboard")
         .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn changing_ipv6_address_does_not_reset_the_login_limit(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let attempt = async |ip: String| {
+        app.post("/login")
+            .with_ip(ip.parse::<IpAddr>().unwrap())
+            .form([("email", user.email.as_str()), ("password", "not-the-password")])
+            .await
+    };
+
+    for host in 1..=5 {
+        attempt(format!("2001:db8::{host}")).await.assert_redirect();
+    }
+
+    attempt("2001:db8::6".to_owned()).await.assert_status(429);
+    attempt("2001:db8:0:1::1".to_owned()).await.assert_redirect();
 
     Ok(())
 }

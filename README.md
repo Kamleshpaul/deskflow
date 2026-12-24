@@ -40,6 +40,7 @@ Model your offices as locations, buildings, rooms and seats, then let people boo
 - [Download a release](#download-a-release)
 - [Configuration](#configuration)
   - [Social login](#social-login)
+  - [Email](#email)
 - [Usage](#usage)
   - [As an admin](#as-an-admin)
   - [As a user](#as-a-user)
@@ -138,6 +139,12 @@ The project is early (0.x) and actively developed.
 - **Member management:** search by name or email, copy or regenerate the invite code (with a
   confirmation, since the old code stops working), promote/demote admins and remove members. The
   last admin gets a clear message instead of an error page, and stepping down asks first.
+- **Email invitations:** invite anyone by email as a member or an admin. The link works for 7 days and only
+  for that address; new people set a name and password, existing accounts log in and accept. Pending
+  invitations show whether the email went out, and can be copied, sent again or revoked.
+- **Company mail server:** add your own SMTP server in **Admin → Email**, with a test button. It sends
+  that company's invitations and booking confirmations and nobody else's. The password is stored
+  encrypted and never shown again.
 - **Company settings:** company name, logo, default timezone, allowed email domains and booking rules.
   Saving with no bookable weekday is blocked. The logo (PNG, JPG or WebP up to 2 MB) replaces
   DeskFlow's mark in the sidebar.
@@ -156,7 +163,7 @@ The project is early (0.x) and actively developed.
 - **Laravel Reverb** WebSocket server and **Laravel Echo** in the browser.
 - **Private company channel** (`company.{id}`), authorized so only members of that company can listen.
 - **Events:** `BookingCreated`, `BookingCancelled`, `SeatLayoutUpdated` and `DashboardStatsUpdated`.
-- **Database queue:** booking confirmation mail (log mailer locally), debounced daily-stats
+- **Database queue:** booking confirmation mail and email invitations, debounced daily-stats
   recalculation (2 s debounce, 30 s max wait) and simulated bookings.
 - **Live UI:** dashboard occupancy, activity feed, room maps and the admin bookings table update as
   other people book or cancel. A connection badge/dot shows the WebSocket state.
@@ -168,7 +175,7 @@ The project is early (0.x) and actively developed.
   company-less.
 - **Two roles:** admin and user, enforced by middleware (`EnsureCompanyMember`,
   `EnsureCompanyAdmin`) and policies.
-- **Invite codes** to join a company; creating a company makes you its first admin.
+- **Invite codes** and email invitations to join a company; creating a company makes you its first admin.
 - **Google and Microsoft sign-in**, with state and PKCE checks. Accounts are linked by email only when
   the provider is an authority on that address. See [Social login](#social-login).
 - **Profile page** to change your name and password. Changing the password signs out your other devices.
@@ -178,6 +185,7 @@ The project is early (0.x) and actively developed.
   cross-tenant IDs return 404 instead of leaking existence.
 - **Session authentication**, CSRF protection, server-side validation with typed input structs, and
   rate limits on login (5/min per email + IP), registration (10/min) and joining a company (10/min).
+  An IPv6 `/64` network counts as one address.
 
 ### UX
 
@@ -450,7 +458,7 @@ development:
 | `REVERB_PORT`           | `8080`                                                  | Reverb port                                                    |
 | `REVERB_SCHEME`         | `http`                                                  | `http` locally, `https` behind TLS                              |
 | `FILESYSTEM_DISK`       | `local`                                                 | Default disk; room plans use the `public` disk                |
-| `MAIL_MAILER`           | `log`                                                   | Booking confirmations are written to the log locally           |
+| `MAIL_MAILER`           | `log`                                                   | Mailer for companies without their own SMTP server; `log` sends nothing |
 | `INERTIA_SSR`           | `false`                                                 | Server-side rendering toggle                                   |
 
 The server shares `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` with the
@@ -478,6 +486,18 @@ Create an OAuth client with each provider you want, register its callback URL, a
 Password sign-ups don't verify the email address, so someone with your invite code could register an
 address on an allowed domain that isn't theirs. Keep the invite code private.
 
+### Email
+
+Each company can add its own SMTP server in **Admin → Email**; its invitations and booking
+confirmations then go through it. Companies without one use the server's `MAIL_MAILER`. The default,
+`log`, only writes email to the log, so admins copy invitation links and share them instead.
+
+- Set `APP_URL` to the address people open DeskFlow on, since invitation links use it. While it is still
+  `localhost`, links use the address the admin has open.
+- Ports are limited to 25, 465, 587, 1025, 2465 and 2525, and a username needs TLS or STARTTLS.
+- SMTP passwords are encrypted with `APP_KEY`. If you change the key, keep the old one in
+  `APP_PREVIOUS_KEYS` or enter the passwords again.
+
 ## Usage
 
 ### As an admin
@@ -488,18 +508,19 @@ address on an allowed domain that isn't theirs. Keep the invite code private.
    through its first building (with its timezone) and first room, where you can **upload a room plan** (PNG/JPG/WebP
    up to 5 MB plus its pixel dimensions), and lands you in the **seat builder** to place, move,
    resize, rotate and label seats. Save the layout.
-3. Use **Admin → Members** to find people, copy or regenerate the invite code, promote/demote admins
+3. Use **Admin → Members** to invite people by email, find people, copy or regenerate the invite code, promote/demote admins
    or remove members. The last admin cannot be demoted or removed.
 4. Use **Admin → Settings** to upload a company logo and set the default timezone, the allowed email
    domains and booking rules (days ahead, allowed weekdays, past dates, half-day slots).
-5. Use **Admin → Theme** to pick a ready-made theme, build your own colours for light and dark mode, or
+5. Use **Admin → Email** to add your company's SMTP server and send yourself a test email.
+6. Use **Admin → Theme** to pick a ready-made theme, build your own colours for light and dark mode, or
    paste a theme from [tweakcn](https://tweakcn.com). It applies to your company only.
-6. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
-7. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
+7. Use **Admin → Bookings** to filter every booking in the company and cancel any of them.
+8. Use **Admin → Reports** to see utilization for a date range and office, and export it as CSV.
 
 ### As a user
 
-1. **Register** or log in, then join a company with an invite code if you are not a member yet.
+1. Open your invitation email, or **register** and join a company with an invite code.
 2. Pick your office in the top bar. Book straight from the **dashboard**: choose a day in "Your next
    7 days" and tap a free seat on the map (or use **Book a seat** for every room). Pick full day,
    morning or afternoon if your company uses half-day slots, optionally repeat it weekly, and
@@ -516,6 +537,7 @@ address on an allowed domain that isn't theirs. Keep the invite code private.
 ```
 src/
   app.rs                    Application wiring: migrations, auth, routes, Inertia middleware
+  mail.rs                   Sends company email through its own SMTP server
   main.rs                   Binary entry point (mimalloc allocator)
   routes/
     web.rs                  Every web route, grouped by guest / auth / member / admin
@@ -550,6 +572,7 @@ resources/css/app.css       Tailwind v4 theme, light/dark tokens, seat colours
 scripts/themes/             Refreshes the bundled tweakcn presets
 scripts/room-plans/         Python generator for the demo room plans (PNG + JSON)
 tests/                      cargo feature tests
+vendor/                     laravel-rust-socialite-providers, until it has a release for laravel-rust 0.5
 public/                     Static assets and the built Vite bundle
 storage/                    SQLite database, logs, public room-plan images and company logos
 ```
@@ -832,6 +855,7 @@ lock both rows before checking for conflicts). MySQL also has no partial indexes
 - [x] Booking flow, live dashboard, live room map, my bookings, admin bookings view
 - [x] Google and Microsoft sign-in, allowed email domains, profile page
 - [x] Company logo and themes
+- [x] Email invitations and a mail server per company
 - [x] Time slots, recurring bookings, favorite seats, utilization reports
 - [x] Location picker, personal dashboard, moving bookings, seat list view, Recharts charts
 - [x] Admin polish: guided setup, member search, safer settings and member changes

@@ -4,7 +4,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::models::{Company, Membership, Role, User};
+use crate::models::{Company, Invitation, Membership, Role, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -40,6 +40,12 @@ pub async fn store(
         role: Role::User,
     })
     .await?;
+
+    // They're in, so an invitation still waiting for them has done its job.
+    Invitation::query()
+        .filter(Invitation::company_id.eq(company.id) & Invitation::email.eq(&user.email))
+        .delete()
+        .await?;
 
     inertia::flash("success", format!("You joined {}.", company.name))?;
 

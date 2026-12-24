@@ -2,7 +2,9 @@ mod booking;
 mod booking_series;
 pub(crate) mod building;
 mod company;
+mod company_mail_settings;
 mod favorite_seat;
+mod invitation;
 mod location;
 mod membership;
 mod room;
@@ -16,7 +18,9 @@ pub use company::{
     BookingRules, Company, CompanyFactory, CompanyPolicy, CompanySettings, CompanySettingsFactory, THEME_TOKENS, Theme,
     domains_allow, weekdays,
 };
+pub use company_mail_settings::{CompanyMailSettings, MailEncryption};
 pub use favorite_seat::{FavoriteSeat, FavoriteSeatFactory};
+pub use invitation::{Invitation, InvitationFactory};
 pub use location::{Location, LocationFactory};
 pub use membership::{Membership, MembershipFactory, Role};
 pub use room::{Room, RoomFactory};

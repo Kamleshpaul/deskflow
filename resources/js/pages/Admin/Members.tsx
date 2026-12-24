@@ -3,6 +3,7 @@ import { Copy, MoreHorizontal, RefreshCw, Search, ShieldCheck, Ticket, Trash2, U
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import InvitePeople from '@/components/admin/InvitePeople';
 import PageHeader from '@/components/page-header';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -28,15 +29,17 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types/auth';
-import type { CompanyRole, Member } from '@/types/models';
+import type { CompanyRole, Invitation, Member } from '@/types/models';
 
 interface Props {
     members: Member[];
+    invitations: Invitation[];
+    deliversEmail: boolean;
     inviteCode: string;
     currentMembershipId: number;
 }
 
-export default function Members({ members, inviteCode, currentMembershipId }: Props) {
+export default function Members({ members, invitations, deliversEmail, inviteCode, currentMembershipId }: Props) {
     const { currentCompany } = usePage<SharedProps>().props;
     const adminCount = members.filter((member) => member.role === 'admin').length;
     const [pendingRemoval, setPendingRemoval] = useState<Member | null>(null);
@@ -123,6 +126,8 @@ export default function Members({ members, inviteCode, currentMembershipId }: Pr
                         </Button>
                     </AlertAction>
                 </Alert>
+
+                <InvitePeople invitations={invitations} deliversEmail={deliversEmail} />
 
                 <Card>
                     <CardHeader>

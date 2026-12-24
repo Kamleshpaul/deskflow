@@ -7,13 +7,25 @@ use crate::http::handlers::admin;
 use crate::http::handlers::admin::locations;
 use crate::http::handlers::{
     auth, booking_series, bookings, bookings_finder, companies, company_memberships, current_location, favorite_seats,
-    my_bookings, onboarding, profile, profile_password, room_maps, social,
+    invitations, my_bookings, onboarding, profile, profile_password, room_maps, social,
 };
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/dashboard");
+
+    route
+        .middleware(Throttle::per_minute(30).bucket("invitations"))
+        .group(|route| {
+            route.get("/invitations/{token}", invitations::show);
+            route
+                .post("/invitations/{token}", invitations::store)
+                .middleware(RedirectIfAuthenticated);
+            route
+                .put("/invitations/{token}", invitations::update)
+                .middleware(Authenticate);
+        });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
@@ -73,6 +85,17 @@ pub fn routes(route: &mut Router) {
                 route.patch("/members/{membership}", admin::members::update);
                 route.delete("/members/{membership}", admin::members::destroy);
                 route.post("/invite-code", admin::invite_code::update);
+                route
+                    .middleware(Throttle::per_minute(20).bucket("company-mail"))
+                    .group(|route| {
+                        route.post("/invitations", admin::invitations::store);
+                        route.put("/invitations/{invitation}", admin::invitations::update);
+                        route.post("/email/test", admin::company_mail_tests::store);
+                    });
+                route.delete("/invitations/{invitation}", admin::invitations::destroy);
+                route.get("/email", admin::company_mail::edit);
+                route.put("/email", admin::company_mail::update);
+                route.delete("/email", admin::company_mail::destroy);
                 route.get("/settings", admin::settings::edit);
                 route.patch("/settings", admin::settings::update);
                 route.post("/logo", admin::company_logo::update);

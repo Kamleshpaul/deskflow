@@ -8,6 +8,7 @@ pub mod company_memberships;
 mod company_scope;
 pub mod current_location;
 pub mod favorite_seats;
+pub mod invitations;
 pub mod my_bookings;
 pub mod onboarding;
 pub mod profile;

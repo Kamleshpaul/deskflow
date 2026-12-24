@@ -1,8 +1,10 @@
+use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 use laravel_rust_socialite_providers::SocialiteServiceProvider;
 
 use crate::http::middleware::HandleInertiaRequests;
+use crate::mail::{COMPANY_MAILER, CompanySmtpTransport};
 use crate::models::User;
 use crate::routes;
 
@@ -10,6 +12,14 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_config(|config, _| {
+            config
+                .mail
+                .add_mailer(COMPANY_MAILER, MailerConfig::custom(COMPANY_MAILER));
+        })
+        .with_services(|app| {
+            app.mail().extend(COMPANY_MAILER, async |_, _| Ok(CompanySmtpTransport));
+        })
         .with_providers(|providers| {
             providers.add(SocialiteServiceProvider::new());
         })

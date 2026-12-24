@@ -1,11 +1,11 @@
-use laravel::mail::{self, Message};
+use laravel::mail::Message;
 use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 
+use crate::mail;
 use crate::models::{Booking, BookingError, Room, Seat, User};
 
-/// Emails the person who booked a seat a confirmation. The log mailer keeps local development
-/// quiet while still exercising the real mailable pipeline.
+/// Emails the person who booked a seat a confirmation, through their company's mail server if it has one.
 #[derive(Queueable)]
 pub struct SendBookingConfirmation {
     pub booking: Booking,
@@ -24,26 +24,25 @@ impl SendBookingConfirmation {
             "sending booking confirmation",
         );
 
-        mail::to(&user)
-            .send(
-                Message::new()
-                    .subject(format!(
-                        "Your desk is booked for {} ({})",
-                        self.booking.date,
-                        self.booking.slot.label()
-                    ))
-                    .text(format!(
-                        "Hi {},\n\nYour seat {} on {} is booked for {} ({}).\n\nSee you there!",
-                        user.name,
-                        seat.label,
-                        room.name,
-                        self.booking.date,
-                        self.booking.slot.label(),
-                    )),
-            )
-            .await?;
-
-        Ok(())
+        mail::send_for_company(
+            self.booking.company_id,
+            &user,
+            Message::new()
+                .subject(format!(
+                    "Your desk is booked for {} ({})",
+                    self.booking.date,
+                    self.booking.slot.label()
+                ))
+                .text(format!(
+                    "Hi {},\n\nYour seat {} on {} is booked for {} ({}).\n\nSee you there!",
+                    user.name,
+                    seat.label,
+                    room.name,
+                    self.booking.date,
+                    self.booking.slot.label(),
+                )),
+        )
+        .await
     }
 }
 

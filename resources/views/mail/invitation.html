@@ -1,0 +1,20 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Join {{ company }}</h1>
+    <p>
+        {{ inviter }} invited you to {{ company }} on DeskFlow{% if is_admin %} as an admin{% endif %}, where you can
+        {% if is_admin %}manage offices, people and bookings{% else %}see which desks are free and book one{% endif %}.
+    </p>
+
+    {{ mail.button("Accept invitation", url) }}
+
+    <p>This invitation is for {{ email }} and works for 7 days. If you didn't expect it, you can ignore this email.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        If the button doesn't work, open this link: {{ url }}
+    {% endcall %}
+{% endblock %}

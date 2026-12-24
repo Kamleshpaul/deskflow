@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Invite people by email in **Admin → Members**, as a member or an admin. The link works for 7 days and
+  only for the invited address.
+- A mail server per company in **Admin → Email**. Its invitations and booking confirmations go through
+  that SMTP server; other companies are not affected.
+
+### Changed
+
+- Upgraded to `laravel-rust` 0.5. `laravel-rust-socialite-providers` has no release for it yet, so
+  `vendor/` holds a copy of its 0.3.0 that depends on 0.5.
+- The login and registration limits count an IPv6 `/64` network as one address, so switching addresses
+  inside it no longer resets them.
+
 ## [0.4.0] - 2026-12-20
 
 A release about fitting DeskFlow into your company: people sign in with the accounts they already

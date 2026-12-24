@@ -3,8 +3,9 @@ use laravel::model::update;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::handlers::invitations;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Membership, Role};
+use crate::models::{Invitation, Membership, Role};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -13,7 +14,7 @@ pub struct UpdateMember {
     pub role: Role,
 }
 
-pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
+pub async fn index(current: CurrentCompany, request: Request) -> laravel::Result<Page> {
     let memberships = Membership::query()
         .filter(Membership::company_id.eq(current.company.id))
         .with(Membership::user)
@@ -35,10 +36,32 @@ pub async fn index(current: CurrentCompany) -> laravel::Result<Page> {
         })
         .collect();
 
+    let invitations: Vec<_> = Invitation::query()
+        .filter(Invitation::company_id.eq(current.company.id))
+        .order_by(Invitation::id.desc())
+        .get()
+        .await?
+        .iter()
+        .map(|invitation| {
+            json!({
+                "id": invitation.id,
+                "email": invitation.email,
+                "role": invitation.role,
+                "url": invitations::link(invitation, &request),
+                "expiresAt": invitation.expires_at,
+                "isExpired": invitation.expires_at <= laravel::now().timestamp(),
+                "sentAt": invitation.sent_at,
+                "sendError": invitation.send_error,
+            })
+        })
+        .collect();
+
     Ok(inertia::render(
         "Admin/Members",
         props! {
             members,
+            invitations,
+            deliversEmail => crate::mail::delivers_for(current.company.id).await?,
             inviteCode => current.company.invite_code.clone(),
             currentMembershipId => current.membership.id,
         },

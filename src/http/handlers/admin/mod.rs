@@ -1,6 +1,9 @@
 pub mod bookings;
 pub mod company_logo;
+pub mod company_mail;
+pub mod company_mail_tests;
 pub mod company_theme;
+pub mod invitations;
 pub mod invite_code;
 pub mod locations;
 pub mod members;

@@ -36,3 +36,16 @@ export interface Member {
     role: CompanyRole;
     joinedAt: string;
 }
+
+/** An emailed invitation nobody has accepted yet. */
+export interface Invitation {
+    id: number;
+    email: string;
+    role: CompanyRole;
+    url: string;
+    expiresAt: string;
+    isExpired: boolean;
+    sentAt: string | null;
+    /** Why the last attempt to email it failed. */
+    sendError: string | null;
+}

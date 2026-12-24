@@ -11,9 +11,17 @@ name = "app"
 
 [dependencies]
 fastrand = "2"
-laravel-rust = { version = "0.4", features = ["database-sqlite", "redis", "sqs", "reverb"] }
-# Each 0.x release line targets one laravel-rust release; 0.3 is for 0.4.
-laravel-rust-socialite-providers = "0.3"
+laravel-rust = { version = "0.5", features = ["database-sqlite", "redis", "sqs", "reverb"] }
+# Each release targets one laravel-rust release, and none is out for 0.5 yet: this copy of 0.3.0 is
+# built for it. Switch back to crates.io and delete vendor/ once there is one.
+laravel-rust-socialite-providers = { path = "vendor/laravel-rust-socialite-providers" }
+# Per-company SMTP, which laravel-rust has no transport for. TLS matches the framework's own HTTP client.
+lettre = { version = "0.11", default-features = false, features = [
+    "aws-lc-rs",
+    "rustls-platform-verifier",
+    "smtp-transport",
+    "tokio1-rustls",
+] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
