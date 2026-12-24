@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -5,7 +6,7 @@ use serde_json::json;
 
 use crate::http::handlers::admin::scope::{self, Removal};
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Building, Location, Room};
+use crate::models::{Booking, Building, Location, Room};
 
 pub mod rooms;
 
@@ -126,10 +127,21 @@ pub async fn update(
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
-    update!(building {
-        name: &form.name,
-        address: form.address(),
-        timezone: &form.timezone,
+    let moved_timezone = building.timezone != form.timezone;
+
+    db::transaction(async |_| {
+        update!(building {
+            name: &form.name,
+            address: form.address(),
+            timezone: &form.timezone,
+        })
+        .await?;
+
+        if moved_timezone {
+            Booking::recompute_windows(&building).await?;
+        }
+
+        Ok(())
     })
     .await?;
 
@@ -151,7 +163,11 @@ pub async fn destroy(current: CurrentCompany, location: Location, building: Buil
             return Ok(redirect!(index, location = &location));
         }
         Removal::Archived => scope::archive_buildings(&[building.id]).await?,
-        Removal::Deleted => building.delete().await?,
+        Removal::Deleted => {
+            let plans = scope::plan_paths(&room_ids).await?;
+            building.delete().await?;
+            scope::delete_plans(&plans).await?;
+        }
     }
 
     inertia::flash("success", removal.message("Building"))?;

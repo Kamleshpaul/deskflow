@@ -1,8 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, Image as ImageIcon } from 'lucide-react';
+import { AlertTriangle, Image as ImageIcon, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 
 import Breadcrumbs from '@/components/admin/Breadcrumbs';
 import SeatBuilder from '@/components/room/SeatBuilder';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types/auth';
@@ -34,7 +36,17 @@ type PageProps = SharedProps & { errors?: Record<string, string> };
 export default function Seats({ location, building, room, planUrl, seats, layoutVersion }: Props) {
     const { errors } = usePage<PageProps>().props;
     const root = `/admin/locations/${location.id}/buildings/${building.id}/rooms`;
-    const errorMessages = Object.values(errors ?? {});
+    // The layout being edited. A refused save sends newer props, and those must not replace the
+    // admin's unsaved work until they ask for them.
+    const [opened, setOpened] = useState({ version: layoutVersion, seats });
+    const [errorsHidden, setErrorsHidden] = useState(false);
+    const shownErrors = errorsHidden ? [] : Object.entries(errors ?? {});
+    const changedElsewhere = shownErrors.some(([field]) => field === 'layout_version');
+
+    function loadLatest() {
+        setOpened({ version: layoutVersion, seats });
+        setErrorsHidden(true);
+    }
 
     function save(nextSeats: Seat[]): Promise<boolean> {
         const seats = nextSeats.map((seat) => ({
@@ -53,10 +65,15 @@ export default function Seats({ location, building, room, planUrl, seats, layout
         return new Promise((resolve) => {
             router.put(
                 `/admin/rooms/${room.id}/seats`,
-                { seats },
+                { seats, layout_version: opened.version },
                 {
                     preserveScroll: true,
-                    onSuccess: () => resolve(true),
+                    onStart: () => setErrorsHidden(false),
+                    onSuccess: (page) => {
+                        const saved = page.props as unknown as Props;
+                        setOpened({ version: saved.layoutVersion, seats: saved.seats });
+                        resolve(true);
+                    },
                     onError: () => resolve(false),
                     onFinish: () => resolve(false),
                 },
@@ -86,17 +103,30 @@ export default function Seats({ location, building, room, planUrl, seats, layout
                     </div>
                 </div>
 
-                {errorMessages.length > 0 && (
+                {shownErrors.length > 0 && (
                     <Card className="border-destructive/40">
                         <CardContent className="flex flex-col gap-2">
                             <div className="flex items-center gap-2 font-medium text-destructive">
                                 <AlertTriangle className="size-4" /> The layout was not saved
                             </div>
-                            {Object.entries(errors ?? {}).map(([field, message]) => (
-                                <p key={field} className="text-sm text-destructive">
-                                    <span className="font-mono text-xs">{field}</span> {message}
-                                </p>
-                            ))}
+                            {changedElsewhere ? (
+                                <>
+                                    <p className="text-sm text-muted-foreground">
+                                        Someone else changed this layout after you opened it. Your changes are still
+                                        below, but saving them would undo theirs. Load the latest layout, then make your
+                                        changes again.
+                                    </p>
+                                    <Button variant="outline" size="sm" className="self-start" onClick={loadLatest}>
+                                        <RefreshCw /> Load the latest layout
+                                    </Button>
+                                </>
+                            ) : (
+                                shownErrors.map(([field, message]) => (
+                                    <p key={field} className="text-sm text-destructive">
+                                        <span className="font-mono text-xs">{field}</span> {message}
+                                    </p>
+                                ))
+                            )}
                         </CardContent>
                     </Card>
                 )}
@@ -118,8 +148,8 @@ export default function Seats({ location, building, room, planUrl, seats, layout
                 )}
 
                 <SeatBuilder
-                    key={layoutVersion}
-                    initialSeats={seats}
+                    key={opened.version}
+                    initialSeats={opened.seats}
                     planUrl={planUrl ?? undefined}
                     planWidth={room.planWidth}
                     planHeight={room.planHeight}

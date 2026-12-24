@@ -167,7 +167,11 @@ pub async fn destroy(current: CurrentCompany, mut location: Location) -> laravel
             })
             .await?;
         }
-        Removal::Deleted => location.delete().await?,
+        Removal::Deleted => {
+            let plans = scope::plan_paths(&room_ids).await?;
+            location.delete().await?;
+            scope::delete_plans(&plans).await?;
+        }
     }
 
     inertia::flash("success", removal.message("Location"))?;

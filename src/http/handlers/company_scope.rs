@@ -142,12 +142,12 @@ impl CompanyOffice {
 
     /// A room by id, archived or not.
     pub fn room(&self, id: u64) -> Option<&Room> {
-        self.rooms.iter().chain(&self.archived.rooms).find(|room| room.id == id)
+        self.all_rooms().find(|room| room.id == id)
     }
 
     /// A seat by id, archived or not.
     pub fn seat(&self, id: u64) -> Option<&Seat> {
-        self.seats.iter().chain(&self.archived.seats).find(|seat| seat.id == id)
+        self.all_seats().find(|seat| seat.id == id)
     }
 
     /// The timezone of the building a seat is in, falling back to `fallback`.
@@ -220,15 +220,34 @@ impl CompanyOffice {
         rooms
     }
 
+    /// Every room, archived ones last.
+    pub fn all_rooms(&self) -> impl Iterator<Item = &Room> {
+        self.rooms.iter().chain(&self.archived.rooms)
+    }
+
+    /// Every seat, archived ones last.
+    pub fn all_seats(&self) -> impl Iterator<Item = &Seat> {
+        self.seats.iter().chain(&self.archived.seats)
+    }
+
     /// Every seat (active, inactive or archived) in the rooms of one location.
     pub fn seat_ids_in_location(&self, location_id: u64) -> Vec<u64> {
-        let room_ids = self.room_ids_in_location(location_id);
+        self.seat_ids_in_rooms(&self.room_ids_in_location(location_id))
+    }
 
-        self.seats
-            .iter()
-            .chain(&self.archived.seats)
+    /// Every seat (active, inactive or archived) in these rooms.
+    pub fn seat_ids_in_rooms(&self, room_ids: &[u64]) -> Vec<u64> {
+        self.all_seats()
             .filter(|seat| room_ids.contains(&seat.room_id))
             .map(|seat| seat.id)
+            .collect()
+    }
+
+    /// Every room of one building, archived ones included.
+    pub fn room_ids_in_building(&self, building_id: u64) -> Vec<u64> {
+        self.all_rooms()
+            .filter(|room| room.building_id == building_id)
+            .map(|room| room.id)
             .collect()
     }
 
@@ -242,9 +261,7 @@ impl CompanyOffice {
             .map(|building| building.id)
             .collect();
 
-        self.rooms
-            .iter()
-            .chain(&self.archived.rooms)
+        self.all_rooms()
             .filter(|room| building_ids.contains(&room.building_id))
             .map(|room| room.id)
             .collect()

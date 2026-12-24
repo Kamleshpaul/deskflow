@@ -91,6 +91,10 @@ function distance(a: { x: number; y: number }, b: { x: number; y: number }): num
     return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+function isApple(): boolean {
+    return /Mac|iPhone|iPad/.test(navigator.userAgent);
+}
+
 /** Keeps the tooltip inside the canvas even when the seat sits at an edge. */
 function tooltipX(value: number, width: number): number {
     const margin = Math.min(112, width / 2);
@@ -130,6 +134,9 @@ export default function RoomCanvas({
     const [size, setSize] = useState({ width: 0, height: 0 });
     const [view, setView] = useState<ViewBox>({ scale: 1, x: 0, y: 0 });
     const [panning, setPanning] = useState(false);
+    /** Shown once, the first time someone scrolls over the map. */
+    const [scrollHint, setScrollHint] = useState(false);
+    const scrollHintShownRef = useRef(false);
 
     const aspect = planWidth && planHeight ? planWidth / planHeight : 4 / 3;
     const aspectRatio = String(aspect);
@@ -184,10 +191,21 @@ export default function RoomCanvas({
         const element = containerRef.current;
         if (!element || !zoomable) return;
         const handleWheel = (event: WheelEvent) => {
-            if (mode === 'edit' && !panTool) return;
+            // A plain wheel scrolls the page past the map. Browsers report a trackpad pinch as
+            // Ctrl + wheel with small steps, so those steps count for more.
+            const zoomKey = event.ctrlKey || event.metaKey;
+            if (!zoomKey && !panTool) {
+                if (mode === 'view' && !scrollHintShownRef.current) {
+                    scrollHintShownRef.current = true;
+                    setScrollHint(true);
+                    window.setTimeout(() => setScrollHint(false), 1800);
+                }
+                return;
+            }
             event.preventDefault();
             const rect = element.getBoundingClientRect();
-            zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
+            const step = zoomKey ? clamp(event.deltaY, -40, 40) * 0.01 : event.deltaY * 0.0015;
+            zoomAt(Math.exp(-step), event.clientX - rect.left, event.clientY - rect.top);
         };
         element.addEventListener('wheel', handleWheel, { passive: false });
         return () => element.removeEventListener('wheel', handleWheel);
@@ -460,6 +478,14 @@ export default function RoomCanvas({
                     )}
                 </svg>
             </div>
+
+            {scrollHint && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
+                    <span className="rounded-full border bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur">
+                        Hold {isApple() ? '⌘' : 'Ctrl'} while scrolling to zoom
+                    </span>
+                </div>
+            )}
 
             {zoomable && (
                 <div

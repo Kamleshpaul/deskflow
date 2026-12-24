@@ -20,6 +20,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `vendor/` holds a copy of its 0.3.0 that depends on 0.5.
 - The login and registration limits count an IPv6 `/64` network as one address, so switching addresses
   inside it no longer resets them.
+- Scrolling over a room map moves the page. Hold Ctrl or ⌘ while scrolling to zoom, or pinch.
+- A weekly repeat sends one confirmation email that lists its days, instead of one per day.
+- With a morning or an afternoon booked, tapping another free seat offers to move that booking or to
+  book the other half of the day.
+
+### Fixed
+
+- Two admins editing the same room no longer overwrite each other. The second save is refused, and
+  their unsaved changes stay on screen.
+- Removing a member cancels their upcoming bookings. Updating also releases seats still held by people
+  who were removed earlier.
+- Someone who changed company can book on days they had already booked at the old one.
+- Changing a building's timezone corrects the start and end of its bookings.
+- Reports and **Admin → Bookings** include rooms and seats that were removed, when filtered by location,
+  building or room as well. Removed seats count towards capacity until the day they were removed.
+- Report exports keep names that start with `=`, `+`, `-` or `@` as text, so a spreadsheet can't run
+  them as formulas.
+- A report range that is too long or the wrong way round shows a report instead of an error page.
+- The live activity feed follows the location you switch to, and "Your next 7 days" updates on its own.
+- Cancelling the last booking on a page of **My bookings** no longer shows an empty page, and bookings in
+  removed rooms no longer link to a page that doesn't exist.
+- The **Book a seat** page shows both bookings when you have a morning and an afternoon.
+- A colleague with the same name no longer has their new booking shown as yours on the room map.
+- Finished bookings can no longer be cancelled with a direct request.
+- **Add row** in the seat builder places desks in free space instead of on top of each other.
+- Moving a booking or picking a slot no longer offers half days while they are turned off.
+- The delete dialogs for locations, buildings and rooms say what really happens to bookings.
+- Deleting a building or a location deletes its uploaded room plans too.
+- `start` creates the WebSocket secret with the operating system's secure random source.
 
 ## [0.4.0] - 2026-12-20
 

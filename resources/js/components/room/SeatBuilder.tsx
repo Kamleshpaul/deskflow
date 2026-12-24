@@ -5,7 +5,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import BuilderToolbar from './BuilderToolbar';
 import RoomCanvas from './RoomCanvas';
 import Inspector from './Inspector';
-import { clamp, normalizeRect, rectsIntersect, snapValue } from './geometry';
+import { clamp, normalizeRect, rectsIntersect, seatBounds, snapValue } from './geometry';
 import { createSeat, findDuplicateLabels, nextLabel, seatKey, seatSize, useBuilderState } from './useBuilderState';
 import type { BuilderTool, Rect, ResizeHandle, Seat } from '../../types/room';
 
@@ -45,28 +45,6 @@ type DragState =
           current: { x: number; y: number };
           additive: boolean;
       };
-
-/** Axis-aligned bounds of a (possibly rotated) seat, in plan percentages. */
-function seatBounds(seat: Seat): Rect {
-    if (!seat.rotation) return { x: seat.x, y: seat.y, w: seat.w, h: seat.h };
-    const angle = (seat.rotation * Math.PI) / 180;
-    const cx = seat.x + seat.w / 2;
-    const cy = seat.y + seat.h / 2;
-    const corners = [
-        { x: -seat.w / 2, y: -seat.h / 2 },
-        { x: seat.w / 2, y: -seat.h / 2 },
-        { x: seat.w / 2, y: seat.h / 2 },
-        { x: -seat.w / 2, y: seat.h / 2 },
-    ].map((corner) => ({
-        x: cx + corner.x * Math.cos(angle) - corner.y * Math.sin(angle),
-        y: cy + corner.x * Math.sin(angle) + corner.y * Math.cos(angle),
-    }));
-    const xs = corners.map((corner) => corner.x);
-    const ys = corners.map((corner) => corner.y);
-    const minX = Math.min(...xs);
-    const minY = Math.min(...ys);
-    return { x: minX, y: minY, w: Math.max(...xs) - minX, h: Math.max(...ys) - minY };
-}
 
 /** Resizes a seat from a corner handle. The drag delta is mapped into the seat's rotated space. */
 function resizeSeat(origin: Seat, handle: ResizeHandle, dx: number, dy: number, snap: boolean): Rect {

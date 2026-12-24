@@ -53,7 +53,7 @@ export default function LocationForm({ location }: Props) {
                     <Card>
                         <CardHeader>
                             <CardTitle>Location details</CardTitle>
-                            <CardDescription>Shown in the sidebar and used for booking dates.</CardDescription>
+                            <CardDescription>The name members see when they pick where they book.</CardDescription>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
                             <div className="grid gap-2">

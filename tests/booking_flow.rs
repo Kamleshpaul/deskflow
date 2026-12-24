@@ -1,8 +1,9 @@
 use app::events::BookingCreated;
 use app::models::{Booking, BookingStatus, Building, Company, CompanySettings, Location, Role, Room, Seat, User};
 use laravel::event;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use laravel::time::{Dates, ToSpan};
 
 mod support;
 
@@ -515,6 +516,76 @@ async fn members_cannot_move_someone_elses_booking(app: Application) -> laravel:
     app.assert_database_has("bookings", json!({ "id": theirs.id, "status": "booked" }))
         .await;
     app.assert_database_count("bookings", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_finished_booking_cannot_be_cancelled(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let booking = create!(Booking {
+        seat: &demo.seats[0],
+        user: &demo.member,
+        company: &demo.company,
+        date: support::next_weekday(1).minus(30.days()),
+    })
+    .await?;
+
+    let cancel = async || {
+        app.delete(format!("/bookings/{}", booking.id))
+            .acting_as(&demo.member)
+            .from("/my-bookings")
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .assert_inertia()
+    };
+
+    cancel().await.has_flash("error");
+    assert_eq!(Booking::find_or_fail(booking.id).await?.status, BookingStatus::Booked);
+
+    // Companies that let people book past days let them take a mistake back.
+    let mut settings = CompanySettings::first_where(CompanySettings::company_id.eq(demo.company.id))
+        .await?
+        .expect("settings");
+    update!(settings { allow_past: true }).await?;
+    cancel().await.has_flash("success");
+    assert_eq!(
+        Booking::find_or_fail(booking.id).await?.status,
+        BookingStatus::Cancelled
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_page_past_the_end_shows_the_last_page_of_bookings(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let first = support::next_weekday(1);
+    for day in 0..11 {
+        create!(Booking {
+            seat: &demo.seats[0],
+            user: &demo.member,
+            company: &demo.company,
+            date: first.plus(day.days()),
+        })
+        .await?;
+    }
+    let last = Booking::query()
+        .order_by(Booking::date.desc())
+        .first()
+        .await?
+        .expect("a booking");
+
+    app.delete(format!("/bookings/{}", last.id))
+        .acting_as(&demo.member)
+        .from("/my-bookings?tab=upcoming&page=2")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("bookings.data", 10)
+        .equals("bookings.current_page", 1);
 
     Ok(())
 }

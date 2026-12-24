@@ -1,6 +1,6 @@
 import { useReducer } from 'react';
 
-import { clamp } from './geometry';
+import { clamp, rowPositions, seatBounds } from './geometry';
 import type { Rect, Seat, SeatKind } from '../../types/room';
 
 const HISTORY_LIMIT = 100;
@@ -265,23 +265,16 @@ function reduce(state: BuilderState, action: BuilderAction): BuilderState {
             const spacing = clamp(action.spacing, 1, 100);
             const size = seatSize(action.kind);
             const created: Seat[] = [];
-            let x = 6;
-            let y = 6;
-            for (let index = 0; index < count; index += 1) {
-                if (x + size.w > 94) {
-                    x = 6;
-                    y += size.h + 4;
-                }
+            for (const { x, y } of rowPositions(state.seats.map(seatBounds), size, count, spacing)) {
                 created.push(
                     createSeat({
                         label: nextLabel([...state.seats, ...created]),
                         kind: action.kind,
                         x,
-                        y: clamp(y, 0, 100 - size.h),
+                        y,
                         ...size,
                     }),
                 );
-                x += spacing;
             }
             return {
                 ...pushHistory(state, [...state.seats, ...created]),

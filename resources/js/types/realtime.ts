@@ -7,6 +7,7 @@ export type BookingEventPayload = {
     seat_label: string;
     room_id: number;
     room_name: string;
+    user_id: number;
     user_name: string;
     date: string;
     slot: BookingSlot;

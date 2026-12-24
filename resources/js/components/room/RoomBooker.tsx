@@ -157,14 +157,14 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
         bookings,
         myBookings,
     } = map;
-    const { currentCompany, auth } = usePage<SharedProps>().props;
+    const { currentCompany } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
 
     const [localBookings, setLocalBookings] = useState(bookings);
     const [favorites, setFavorites] = useState<number[]>(favoriteSeatIds);
     const [pendingSeat, setPendingSeat] = useState<Seat | null>(null);
-    /** Set when the pending seat replaces your booking that day instead of adding one. */
-    const [replacing, setReplacing] = useState<MyBooking | null>(null);
+    /** Whether the pending seat replaces your booking that day instead of adding one. */
+    const [moving, setMoving] = useState(false);
     const [detailsSeat, setDetailsSeat] = useState<Seat | null>(null);
     const [dialogSlot, setDialogSlot] = useState<BookingSlot>(slot);
     const [repeatWeekly, setRepeatWeekly] = useState(false);
@@ -226,7 +226,7 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                 const key = String(event.seat_id);
                 const entry: BookingEntry = {
                     bookingId: event.booking_id,
-                    userId: event.user_name === auth.user?.name ? currentUserId : -1,
+                    userId: event.user_id,
                     userName: event.user_name,
                     slot: event.slot,
                 };
@@ -348,12 +348,15 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
         counts[statusFor(seat) as Exclude<SeatStatus, 'selected'>] += 1;
     }
 
+    /** The slots this company books in: only full days while half days are off. */
+    const companySlots: BookingSlot[] = rules.halfDaySlots ? BOOKING_SLOTS : ['full_day'];
+
     /** Slots this seat and this viewer can still take on the date. */
     function availableSlots(seat: Seat): BookingSlot[] {
         const seatSlots = entriesFor(seat).map((entry) => entry.slot);
         const mySlots = myBookings.map((booking) => booking.slot);
 
-        return BOOKING_SLOTS.filter((option) => !slotConflicts(seatSlots, option) && !slotConflicts(mySlots, option));
+        return companySlots.filter((option) => !slotConflicts(seatSlots, option) && !slotConflicts(mySlots, option));
     }
 
     /**
@@ -374,21 +377,36 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
             .filter((entry) => entry.userId !== currentUserId)
             .map((entry) => entry.slot);
 
-        return slotConflicts(othersSlots, mine.slot) ? null : mine;
+        return slotConflicts(othersSlots, movedSlot(mine)) ? null : mine;
+    }
+
+    /** The slot your booking keeps when it moves; an old half day becomes a full one once they are off. */
+    function movedSlot(booking: MyBooking): BookingSlot {
+        return rules.halfDaySlots ? booking.slot : 'full_day';
+    }
+
+    /**
+     * What tapping a seat offers: the slots to book, your booking it could take over, and which of
+     * the two comes first. With one half day booked both can be possible. Moving comes first,
+     * unless you are looking at the half you haven't booked yet.
+     */
+    function offerFor(seat: Seat) {
+        const options = canBook && seat.is_active ? availableSlots(seat) : [];
+        const movable = movableBooking(seat);
+
+        return { options, movable, moveFirst: movable !== null && !options.includes(slot) };
     }
 
     function handleSeatClick(seat: Seat) {
-        // A seat you can still book opens the booking dialog; a free seat on a day you are
-        // already booked offers to move you there; everything else (taken, yours, inactive,
-        // closed day) opens its details so it can still be starred or cancelled.
-        const options = canBook && seat.is_active ? availableSlots(seat) : [];
-        const moveFrom = options.length === 0 ? movableBooking(seat) : null;
+        // A seat you can still book, or move to, opens the booking dialog; everything else (taken,
+        // yours, inactive, closed day) opens its details so it can still be starred or cancelled.
+        const { options, movable, moveFirst } = offerFor(seat);
 
-        if (options.length > 0 || moveFrom) {
+        if (options.length > 0 || movable) {
             setDetailsSeat(null);
             setPendingSeat(seat);
-            setReplacing(moveFrom);
-            setDialogSlot(moveFrom ? moveFrom.slot : options.includes(slot) ? slot : options[0]);
+            setMoving(moveFirst);
+            setDialogSlot(options.includes(slot) ? slot : (options[0] ?? 'full_day'));
             setRepeatWeekly(false);
             setRepeatMask(weekdayBit(selectedDate));
             setRepeatEndsOn(format(min([addDays(selectedDate, 28), maxEndDate]), 'yyyy-MM-dd'));
@@ -396,7 +414,6 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
         }
 
         setPendingSeat(null);
-        setReplacing(null);
         setDetailsSeat(seat);
     }
 
@@ -404,6 +421,10 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
     function toggleFavorite(seatId: number, next: boolean) {
         setFavorites((current) => (next ? [...current, seatId] : current.filter((id) => id !== seatId)));
     }
+
+    const pendingOffer = pendingSeat ? offerFor(pendingSeat) : null;
+    const replacing = moving ? (pendingOffer?.movable ?? null) : null;
+    const canChooseMove = pendingOffer !== null && pendingOffer.movable !== null && pendingOffer.options.length > 0;
 
     function confirmBooking() {
         if (!pendingSeat) {
@@ -419,7 +440,7 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
             {
                 seat_id: Number(pendingSeat.id),
                 date,
-                slot: dialogSlot,
+                slot: replacing ? movedSlot(replacing) : dialogSlot,
                 repeat_weekly: repeating,
                 weekdays_mask: repeating ? repeatMask : 0,
                 ends_on: repeating ? repeatEndsOn : null,
@@ -429,7 +450,6 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                 preserveScroll: true,
                 onSuccess: () => {
                     setPendingSeat(null);
-                    setReplacing(null);
                 },
                 onError: () => toast.error('That seat could not be booked. Pick another one.'),
                 onFinish: () => setProcessing(false),
@@ -517,9 +537,10 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                         </AlertTitle>
                         <AlertDescription>
                             {canBook && myBookings.length === 1
-                                ? 'Tap any free seat to move your booking there.'
+                                ? rules.halfDaySlots && myBookings[0].slot !== 'full_day'
+                                    ? 'Tap a free seat to move your booking there, or to book the other half of the day.'
+                                    : 'Tap any free seat to move your booking there.'
                                 : 'Your seat is highlighted in blue in its room.'}
-                            {rules.halfDaySlots && ' A morning and an afternoon booking can share the day.'}
                         </AlertDescription>
                         <AlertAction className="flex flex-wrap gap-1">
                             {myBookings[0].roomId !== room.id && (
@@ -564,9 +585,11 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                         </span>
                     ))}
                     <div className="ml-auto flex items-center gap-2">
-                        {canBook && (
+                        {canBook && myBookings.length < 2 && (
                             <Badge variant="outline" className="hidden lg:inline-flex">
-                                {myBookings.length > 0 ? 'Tap a free seat to move there' : 'Tap a free seat to book it'}
+                                {myBookings.length === 1
+                                    ? 'Tap a free seat to move there'
+                                    : 'Tap a free seat to book it'}
                             </Badge>
                         )}
                         <div
@@ -620,6 +643,7 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                                 const status = statusFor(seat) as Exclude<SeatStatus, 'selected'>;
                                 const who = bookedByFor(seat);
                                 const starred = favorites.includes(Number(seat.id));
+                                const offer = offerFor(seat);
                                 return (
                                     <li key={seat.id}>
                                         <button
@@ -662,11 +686,11 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                                                 variant={status === 'free' ? 'default' : 'outline'}
                                                 className="shrink-0"
                                             >
-                                                {status === 'free' && canBook
-                                                    ? myBookings.length > 0
-                                                        ? 'Move here'
-                                                        : 'Book'
-                                                    : STATUS_LABELS[status]}
+                                                {status === 'free' && offer.moveFirst
+                                                    ? 'Move here'
+                                                    : status === 'free' && offer.options.length > 0
+                                                      ? 'Book'
+                                                      : STATUS_LABELS[status]}
                                             </Badge>
                                         </button>
                                     </li>
@@ -681,7 +705,6 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                 onOpenChange={(open) => {
                     if (!open && !processing) {
                         setPendingSeat(null);
-                        setReplacing(null);
                     }
                 }}
             >
@@ -696,7 +719,8 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                                 <>
                                     {format(selectedDate, 'EEE d MMM yyyy')}. Your{' '}
                                     {SLOT_LABELS[replacing.slot].toLowerCase()} booking on {replacing.seatLabel}
-                                    {replacing.roomId !== room.id ? ` (${replacing.roomName})` : ''} moves here, and{' '}
+                                    {replacing.roomId !== room.id ? ` (${replacing.roomName})` : ''} moves here
+                                    {movedSlot(replacing) !== replacing.slot ? ' as a full day' : ''}, and{' '}
                                     {replacing.seatLabel} becomes free for someone else.
                                 </>
                             ) : (
@@ -752,7 +776,33 @@ export default function RoomBooker({ map, onNavigate, reloadOnly, title }: Props
                         </div>
                     )}
 
-                    {pendingSeat && rules.halfDaySlots && !replacing && (
+                    {canChooseMove && pendingOffer.movable && (
+                        <div className="flex flex-col gap-2">
+                            <Label>What would you like to do?</Label>
+                            <div className="grid grid-cols-2 gap-1 rounded-lg border p-1">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={moving ? 'default' : 'ghost'}
+                                    aria-pressed={moving}
+                                    onClick={() => setMoving(true)}
+                                >
+                                    Move my {SLOT_LABELS[pendingOffer.movable.slot].toLowerCase()}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={moving ? 'ghost' : 'default'}
+                                    aria-pressed={!moving}
+                                    onClick={() => setMoving(false)}
+                                >
+                                    Also book the {SLOT_LABELS[pendingOffer.options[0]].toLowerCase()}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {pendingSeat && rules.halfDaySlots && !replacing && !canChooseMove && (
                         <div className="flex flex-col gap-2">
                             <Label>Slot</Label>
                             <div className="flex items-center gap-1 rounded-lg border p-1">

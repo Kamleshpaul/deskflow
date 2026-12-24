@@ -405,23 +405,101 @@ async fn csv_exports_have_download_headers_and_escaped_fields(app: Application) 
 }
 
 #[laravel::test]
-async fn impossible_ranges_are_rejected(app: Application) -> laravel::Result<()> {
+async fn impossible_ranges_still_show_a_report(app: Application) -> laravel::Result<()> {
     let demo = support::demo().await?;
 
+    // The wrong way round: swapped.
     app.get("/admin/reports?from=2026-12-09&to=2026-12-07")
         .acting_as(&demo.admin)
         .await
-        .assert_status(422);
+        .assert_ok()
+        .assert_inertia()
+        .equals("filters.from", "2026-12-07")
+        .equals("filters.to", "2026-12-09")
+        .equals("rangeShortened", false);
 
+    // Too long: the latest 366 days.
     app.get("/admin/reports?from=2025-01-01&to=2026-12-09")
         .acting_as(&demo.admin)
         .await
-        .assert_status(422);
+        .assert_ok()
+        .assert_inertia()
+        .equals("filters.from", "2025-12-09")
+        .equals("filters.to", "2026-12-09")
+        .equals("rangeShortened", true);
 
     app.get("/admin/reports/export?from=2026-12-09&to=2026-12-07&type=daily")
         .acting_as(&demo.admin)
         .await
-        .assert_status(422);
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removed_seats_and_rooms_stay_in_reports(app: Application) -> laravel::Result<()> {
+    let demo = office_with_bookings().await?;
+    let building = Building::find_or_fail(demo.room.building_id).await?;
+    let (_, london_room, _) = add_london_office(&demo).await?;
+    app.travel_to(date("2026-12-10").at(12, 0, 0, 0).in_tz("UTC")?.timestamp());
+
+    app.delete(format!(
+        "/admin/locations/{}/buildings/{}/rooms/{}",
+        building.location_id, building.id, demo.room.id
+    ))
+    .acting_as(&demo.admin)
+    .await
+    .assert_redirect();
+
+    let range = "from=2026-12-07&to=2026-12-09";
+    app.get(format!("/admin/reports?{range}&building_id={}", building.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("report.summary.bookings", 4)
+        // The room's three seats existed on those days: 3 seat-days of 9.
+        .equals("report.summary.averageOccupancy", json!(33.3))
+        .has_count("report.rooms", 1)
+        .equals("report.rooms.0.id", demo.room.id)
+        .equals("report.rooms.0.removed", true)
+        .equals("report.rooms.0.seatDays", json!(3.0))
+        .equals("report.rooms.0.occupancy", json!(33.3))
+        .equals("report.topSeats.0.label", "A-01")
+        .equals("report.topSeats.0.removed", true);
+
+    app.get(format!("/admin/reports?{range}"))
+        .acting_as(&demo.admin)
+        .await
+        .assert_inertia()
+        .has_count("report.rooms", 2)
+        .equals("report.rooms.0.id", london_room.id)
+        .equals("report.daily.0.total", 4);
+
+    // After the removal only London's seat counts, and the empty removed room isn't listed.
+    app.get("/admin/reports?from=2026-12-14&to=2026-12-15")
+        .acting_as(&demo.admin)
+        .await
+        .assert_inertia()
+        .has_count("report.rooms", 1)
+        .equals("report.daily.0.total", 1);
+
+    // The admin booking list finds them by location too.
+    app.get(format!("/admin/bookings?location_id={}", building.location_id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("bookings.data", 5);
+
+    // Nothing to open for a room that is gone.
+    app.get("/my-bookings?tab=past")
+        .acting_as(&demo.member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("bookings.data.0.roomId", None::<()>)
+        .equals("bookings.data.0.roomName", "Main room");
 
     Ok(())
 }

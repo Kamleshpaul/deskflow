@@ -120,8 +120,17 @@ fn row(fields: &[&str]) -> String {
 }
 
 /// RFC 4180 quoting: fields with a comma, quote or line break are wrapped in quotes and
-/// their quotes doubled. Everything else is written as-is.
+/// their quotes doubled. A field a spreadsheet would run as a formula gets a leading `'`, so a
+/// name like `=HYPERLINK(...)` opens as text. The report's own numbers are never negative.
 pub fn escape(field: &str) -> String {
+    let guarded;
+    let field = if field.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        guarded = format!("'{field}");
+        &guarded
+    } else {
+        field
+    };
+
     if field.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", field.replace('"', "\"\""))
     } else {
@@ -139,5 +148,18 @@ mod tests {
         assert_eq!(escape("Doe, Jane"), "\"Doe, Jane\"");
         assert_eq!(escape("Jane \"JJ\" Doe"), "\"Jane \"\"JJ\"\" Doe\"");
         assert_eq!(escape("line\nbreak"), "\"line\nbreak\"");
+    }
+
+    #[test]
+    fn fields_a_spreadsheet_would_run_are_kept_as_text() {
+        assert_eq!(escape("=1+1"), "'=1+1");
+        assert_eq!(escape("+49 30"), "'+49 30");
+        assert_eq!(escape("-2"), "'-2");
+        assert_eq!(escape("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(
+            escape("=HYPERLINK(\"x\",\"y\")"),
+            "\"'=HYPERLINK(\"\"x\"\",\"\"y\"\")\""
+        );
+        assert_eq!(escape("A-01"), "A-01");
     }
 }

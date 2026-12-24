@@ -575,3 +575,91 @@ async fn removing_a_seat_with_only_past_bookings_archives_it(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_layout_someone_else_changed_is_not_overwritten(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let url = format!("/admin/rooms/{}/seats", demo.room.id);
+    let version = async || {
+        let page = app.get(&url).acting_as(&demo.admin).await.assert_ok().assert_inertia();
+        page.prop("layoutVersion").cloned().expect("a layout version")
+    };
+    let layout = |first_x: f64, version: &Value| {
+        json!({
+            "layout_version": version,
+            "seats": [
+                seat_payload(json!(demo.seats[0].id), "A-01", first_x),
+                seat_payload(json!(demo.seats[1].id), "A-02", 28.0),
+                seat_payload(json!(demo.seats[2].id), "A-03", 46.0),
+            ],
+        })
+    };
+
+    // Two admins open the same layout, and the first one moves a desk.
+    let opened = version().await;
+    app.put(&url)
+        .acting_as(&demo.admin)
+        .json(layout(20.0, &opened))
+        .await
+        .assert_redirect()
+        .assert_valid(&[]);
+    let latest = version().await;
+    assert_ne!(latest, opened, "moving a desk makes a new version");
+
+    app.put(&url)
+        .acting_as(&demo.admin)
+        .json(layout(60.0, &opened))
+        .await
+        .assert_invalid(&["layout_version"]);
+    assert_eq!(Seat::find_or_fail(demo.seats[0].id).await?.x, 20.0);
+
+    app.put(&url)
+        .acting_as(&demo.admin)
+        .json(layout(60.0, &latest))
+        .await
+        .assert_valid(&[]);
+    assert_eq!(Seat::find_or_fail(demo.seats[0].id).await?.x, 60.0);
+
+    Ok(())
+}
+
+async fn assert_deleting_removes_the_plan(
+    app: &Application,
+    url: impl Fn(&Location, &Building) -> String,
+) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let (location, building) = parents(&demo).await?;
+    let disk = storage::fake("public")?;
+
+    app.post(format!("/admin/rooms/{}/plan", demo.room.id))
+        .acting_as(&demo.admin)
+        .attach("plan", Attachment::fake_image("plan.png", 640, 480))
+        .form([("plan_width", "640"), ("plan_height", "480")])
+        .await
+        .assert_redirect();
+    let path = Room::find_or_fail(demo.room.id).await?.plan_path.expect("a plan");
+    disk.assert_exists(&path).await;
+
+    app.delete(url(&location, &building))
+        .acting_as(&demo.admin)
+        .await
+        .assert_redirect();
+
+    assert!(Room::find(demo.room.id).await?.is_none());
+    disk.assert_missing(&path).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_building_deletes_its_plan_images(app: Application) -> laravel::Result<()> {
+    assert_deleting_removes_the_plan(&app, |location, building| {
+        format!("/admin/locations/{}/buildings/{}", location.id, building.id)
+    })
+    .await
+}
+
+#[laravel::test]
+async fn deleting_a_location_deletes_its_plan_images(app: Application) -> laravel::Result<()> {
+    assert_deleting_removes_the_plan(&app, |location, _| format!("/admin/locations/{}", location.id)).await
+}

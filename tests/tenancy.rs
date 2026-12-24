@@ -1,6 +1,10 @@
-use app::models::{Booking, Company, CompanySettings, Location, Membership, Role, User, weekdays};
+use app::models::{
+    Booking, BookingSeries, BookingSlot, BookingStatus, Company, CompanySettings, Location, Membership, Role, Seat,
+    User, weekdays,
+};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::{Dates, ToSpan};
 
 mod support;
 
@@ -502,6 +506,72 @@ async fn another_companys_membership_is_not_found(app: Application) -> laravel::
         .acting_as(&demo.admin)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_a_member_frees_their_upcoming_seats(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let day = support::next_weekday(1);
+    let past = create!(Booking {
+        seat: &demo.seats[0],
+        user: &demo.member,
+        company: &demo.company,
+        date: day.minus(30.days()),
+    })
+    .await?;
+    let single = Booking::book(&demo.member, &demo.seats[0], day).await?;
+    let outcome = BookingSeries::create_weekly(
+        demo.company.id,
+        &demo.member,
+        &demo.seats[1],
+        day.plus(7.days()),
+        day.plus(14.days()),
+        BookingSlot::FullDay,
+        weekdays::bit(day.weekday()),
+    )
+    .await?;
+    let series = outcome.series.expect("a series");
+    let colleague = Booking::book(&demo.admin, &demo.seats[2], day).await?;
+    let membership = Membership::find_for(demo.member.id, demo.company.id)
+        .await?
+        .expect("a membership");
+
+    app.delete(format!("/admin/members/{}", membership.id))
+        .acting_as(&demo.admin)
+        .from("/admin/members")
+        .follow_redirects()
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .flash("success", "Member removed and their 3 upcoming bookings cancelled.");
+
+    let status = async |id| Booking::find_or_fail(id).await.map(|booking| booking.status);
+    assert_eq!(status(single.id).await?, BookingStatus::Cancelled);
+    assert_eq!(status(past.id).await?, BookingStatus::Booked, "history stays");
+    assert_eq!(status(colleague.id).await?, BookingStatus::Booked);
+    assert!(BookingSeries::find_or_fail(series.id).await?.cancelled_at.is_some());
+    Booking::book(&demo.admin, &demo.seats[1], day.plus(7.days())).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_day_booked_at_an_old_company_does_not_block_the_new_one(_app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let day = support::next_weekday(1);
+    let old = Company::factory().create().await?;
+    let old_seat = Seat::factory().create().await?;
+    create!(Booking {
+        seat: &old_seat,
+        user: &demo.member,
+        company: &old,
+        date: day,
+    })
+    .await?;
+
+    Booking::book(&demo.member, &demo.seats[0], day).await?;
 
     Ok(())
 }

@@ -1,4 +1,5 @@
 use laravel::model::update;
+use laravel::storage;
 
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Booking, Building, Location, Room, Seat};
@@ -141,6 +142,25 @@ pub async fn room_ids_in_buildings(building_ids: &[u64]) -> laravel::Result<Vec<
         .filter(Room::building_id.is_in(building_ids))
         .pluck(Room::id)
         .await
+}
+
+/// The uploaded plan images of these rooms, read before the rooms are deleted.
+pub async fn plan_paths(room_ids: &[u64]) -> laravel::Result<Vec<String>> {
+    let paths: Vec<Option<String>> = Room::query()
+        .filter(Room::id.is_in(room_ids))
+        .pluck(Room::plan_path)
+        .await?;
+
+    Ok(paths.into_iter().flatten().collect())
+}
+
+pub async fn delete_plans(paths: &[String]) -> laravel::Result<()> {
+    let disk = storage::disk("public")?;
+    for path in paths {
+        disk.delete(path).await?;
+    }
+
+    Ok(())
 }
 
 /// How these rooms may go: not while bookings are still to come, archived when they have

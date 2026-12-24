@@ -3,6 +3,7 @@ use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::time::{Dates, Timestamp, ToSpan, civil::Date};
 
+use crate::jobs::SendSeriesConfirmation;
 use crate::models::{Booking, BookingError, BookingSlot, Membership, Seat, User, weekdays};
 
 /// A weekly repeat: one seat and slot, booked on every selected weekday between two dates.
@@ -110,6 +111,8 @@ impl BookingSeries {
                 skipped,
             });
         }
+
+        SendSeriesConfirmation { series: series.clone() }.dispatch().await?;
 
         Ok(SeriesOutcome {
             series: Some(series),

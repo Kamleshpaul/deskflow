@@ -249,7 +249,9 @@ export default function Members({ members, invitations, deliversEmail, inviteCod
                         </DialogTitle>
                         <DialogDescription>
                             {pendingRemoval?.id === currentMembershipId ? 'You' : 'They'} will lose access to{' '}
-                            {currentCompany?.name ?? 'this company'}. This cannot be undone.
+                            {currentCompany?.name ?? 'this company'}, and{' '}
+                            {pendingRemoval?.id === currentMembershipId ? 'your' : 'their'} upcoming bookings are
+                            cancelled. This cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

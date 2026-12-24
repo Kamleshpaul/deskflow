@@ -1,6 +1,5 @@
 use app::models::Booking;
 use laravel::testing::prelude::*;
-use serde_json::Value;
 
 mod support;
 
@@ -18,9 +17,9 @@ async fn book_page_shows_your_booking_for_the_selected_day(app: Application) -> 
         .assert_ok()
         .assert_inertia()
         .component("Book/Index")
-        .equals("myBooking.seatLabel", seat.label.as_str())
-        .equals("myBooking.roomId", demo.room.id)
-        .equals("myBooking.roomName", demo.room.name.as_str());
+        .equals("myBookings.0.seatLabel", seat.label.as_str())
+        .equals("myBookings.0.roomId", demo.room.id)
+        .equals("myBookings.0.roomName", demo.room.name.as_str());
 
     Ok(())
 }
@@ -37,7 +36,7 @@ async fn book_page_has_no_booking_for_other_people_or_days(app: Application) -> 
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("myBooking", Value::Null);
+        .has_count("myBookings", 0);
 
     let other_day = support::next_weekday(8);
     app.get(format!("/book?date={other_day}"))
@@ -45,7 +44,7 @@ async fn book_page_has_no_booking_for_other_people_or_days(app: Application) -> 
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("myBooking", Value::Null);
+        .has_count("myBookings", 0);
 
     Ok(())
 }

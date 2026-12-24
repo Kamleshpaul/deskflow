@@ -80,6 +80,7 @@ interface RoomRow {
     name: string;
     buildingName: string;
     locationName: string;
+    removed: boolean;
     activeSeats: number;
     bookings: number;
     seatDays: number;
@@ -93,6 +94,7 @@ interface SeatRow {
     buildingName: string;
     locationName: string;
     active: boolean;
+    removed: boolean;
     bookings: number;
     seatDays: number;
 }
@@ -113,6 +115,8 @@ interface Props {
         buildings: BuildingOption[];
         rooms: RoomOption[];
     };
+    /** The chosen dates were too long, so the report starts later than asked. */
+    rangeShortened: boolean;
     report: {
         summary: Summary;
         daily: DailyPoint[];
@@ -171,7 +175,7 @@ function ExportMenu({ filters }: { filters: Filters }) {
     );
 }
 
-export default function Reports({ today, filters, options, report }: Props) {
+export default function Reports({ today, filters, options, rangeShortened, report }: Props) {
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
     const [locationId, setLocationId] = useState(filters.locationId ? String(filters.locationId) : ALL);
@@ -274,7 +278,7 @@ export default function Reports({ today, filters, options, report }: Props) {
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
                 <PageHeader
                     title="Utilization reports"
-                    description="How full your office is across a date range. Occupancy divides booked seat-days by today's active seats in the selected rooms, so a seat added mid-range counts for every day."
+                    description="How full your office is across a date range. Occupancy divides booked seat-days by today's active seats in the selected rooms, so a seat added mid-range counts for every day. Removed seats count until the day they were removed."
                     actions={<ExportMenu filters={filters} />}
                 />
 
@@ -289,6 +293,12 @@ export default function Reports({ today, filters, options, report }: Props) {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-4">
+                        {rangeShortened && (
+                            <p role="status" className="text-sm text-warning-foreground dark:text-warning">
+                                Reports cover at most 366 days, so this one starts on{' '}
+                                {format(parseISO(filters.from), 'd MMM yyyy')}.
+                            </p>
+                        )}
                         <div className="flex flex-wrap items-center gap-2">
                             {[
                                 { label: 'Last 7 days', days: 7 },
@@ -489,7 +499,14 @@ export default function Reports({ today, filters, options, report }: Props) {
                                         <TableRow key={room.id}>
                                             <TableCell>
                                                 <div className="flex flex-col">
-                                                    <span className="font-medium">{room.name}</span>
+                                                    <span className="font-medium">
+                                                        {room.name}
+                                                        {room.removed && (
+                                                            <Badge variant="outline" className="ml-1.5">
+                                                                Removed
+                                                            </Badge>
+                                                        )}
+                                                    </span>
                                                     <span className="text-xs text-muted-foreground">
                                                         {room.buildingName} · {room.locationName}
                                                     </span>
@@ -551,6 +568,7 @@ export default function Reports({ today, filters, options, report }: Props) {
                                                 <p className="truncate text-sm font-medium">{seat.label}</p>
                                                 <p className="truncate text-xs text-muted-foreground">
                                                     {seat.roomName} · {seat.locationName}
+                                                    {seat.removed && ' · Removed'}
                                                 </p>
                                             </div>
                                         </div>

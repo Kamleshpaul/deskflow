@@ -1,9 +1,10 @@
 use laravel::Enum;
+use laravel::db;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Company, User};
+use crate::models::{Booking, BookingSeries, Company, User};
 
 #[model]
 pub struct Membership {
@@ -71,6 +72,42 @@ impl Membership {
         Ok(Membership::role_for(user_id, company_id)
             .await?
             .is_some_and(Role::is_admin))
+    }
+
+    /// Takes the user out of the company and frees the seats they had booked. Past bookings stay
+    /// for history and reports. Returns how many bookings were cancelled.
+    pub async fn remove(self) -> laravel::Result<u64> {
+        db::transaction(async |_| {
+            let mut cancelled = 0;
+
+            let repeats = BookingSeries::query()
+                .filter(
+                    BookingSeries::company_id.eq(self.company_id)
+                        & BookingSeries::user_id.eq(self.user_id)
+                        & BookingSeries::cancelled_at.is_null(),
+                )
+                .get()
+                .await?;
+            for mut series in repeats {
+                cancelled += series.cancel().await?;
+            }
+
+            let bookings = Booking::query()
+                .filter(
+                    Booking::company_id.eq(self.company_id) & Booking::user_id.eq(self.user_id) & Booking::upcoming(),
+                )
+                .get()
+                .await?;
+            for mut booking in bookings {
+                booking.cancel().await?;
+                cancelled += 1;
+            }
+
+            self.clone().delete().await?;
+
+            Ok(cancelled)
+        })
+        .await
     }
 }
 

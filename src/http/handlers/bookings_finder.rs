@@ -83,7 +83,6 @@ pub async fn index(
             }))
         })
         .collect();
-    let my_booking = my_bookings.first().cloned();
 
     // Only the location the member books in; the top bar's picker switches it.
     let locations: Vec<_> = office
@@ -169,7 +168,6 @@ pub async fn index(
                 "halfDaySlots": rules.half_day_slots,
             }),
             locations,
-            myBooking => my_booking,
             myBookings => my_bookings,
             favoriteSeats => favorites,
         },

@@ -55,14 +55,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<BookingFilters
     };
 
     if let Some(room_ids) = room_ids {
-        let seat_ids: Vec<u64> = office
-            .seats
-            .iter()
-            .filter(|seat| room_ids.contains(&seat.room_id))
-            .map(|seat| seat.id)
-            .collect();
-
-        query = query.filter(Booking::seat_id.is_in(&seat_ids));
+        query = query.filter(Booking::seat_id.is_in(office.seat_ids_in_rooms(&room_ids)));
     }
 
     if let Some(term) = filters.user.as_deref().map(str::trim).filter(|term| !term.is_empty()) {

@@ -181,7 +181,8 @@ impl Booking {
                 return Err(BookingError::SeatTaken { date }.into());
             }
 
-            if Booking::conflicts(Booking::slots_for(Booking::user_id.eq(user.id), date).await?, slot) {
+            let own = Booking::user_id.eq(user.id) & Booking::company_id.eq(company_id);
+            if Booking::conflicts(Booking::slots_for(own, date).await?, slot) {
                 return Err(BookingError::AlreadyBooked { date }.into());
             }
 
@@ -203,6 +204,7 @@ impl Booking {
                 seat_label: seat.label.clone(),
                 room_id: room.id,
                 room_name: room.name.clone(),
+                user_id: user.id,
                 user_name: user.name.clone(),
                 date,
                 slot,
@@ -237,6 +239,7 @@ impl Booking {
                 seat_label: seat.label.clone(),
                 room_id: room.id,
                 room_name: room.name.clone(),
+                user_id: user.id,
                 user_name: user.name.clone(),
                 date: self.date,
                 slot: self.slot,
@@ -293,6 +296,36 @@ impl Booking {
     /// exact moments, it holds in every timezone.
     pub fn upcoming() -> Condition {
         Booking::status.eq(BookingStatus::Booked) & Booking::ends_at.gt(laravel::now().timestamp())
+    }
+
+    /// Works out `starts_at` and `ends_at` again for every booking in a building, after its
+    /// timezone changed. Plain SQL, so `updated_at` stays put and the bookings don't show up as
+    /// recent activity.
+    pub async fn recompute_windows(building: &Building) -> laravel::Result<()> {
+        let building_id = building.id;
+        let days = db::query!(
+            "SELECT DISTINCT bookings.date, bookings.slot FROM bookings \
+             JOIN seats ON seats.id = bookings.seat_id \
+             JOIN rooms ON rooms.id = seats.room_id \
+             WHERE rooms.building_id = {building_id}"
+        )
+        .select_as::<(Date, BookingSlot)>()
+        .await?;
+
+        for (date, slot) in days {
+            let (starts_at, ends_at) = slot.window(date, &building.timezone)?;
+
+            db::query!(
+                "UPDATE bookings SET starts_at = {starts_at}, ends_at = {ends_at} \
+                 WHERE date = {date} AND slot = {slot} AND seat_id IN ( \
+                     SELECT seats.id FROM seats JOIN rooms ON rooms.id = seats.room_id \
+                     WHERE rooms.building_id = {building_id})"
+            )
+            .update()
+            .await?;
+        }
+
+        Ok(())
     }
 
     /// Sorts bookings the way people read a day: by date, then full day, morning, afternoon.

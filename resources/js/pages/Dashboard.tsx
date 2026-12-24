@@ -140,7 +140,7 @@ export default function Dashboard({
     activity: initialActivity,
     favoriteSeats,
 }: Props) {
-    const { currentCompany } = usePage<SharedProps>().props;
+    const { currentCompany, auth } = usePage<SharedProps>().props;
     const companyId = currentCompany?.id ?? 0;
     // Admins run the office; only members book, so admins get the overview without the booking parts.
     const isAdmin = currentCompany?.role === 'admin';
@@ -160,6 +160,10 @@ export default function Dashboard({
     useEffect(() => {
         setToday(todayProp);
     }, [todayProp]);
+
+    useEffect(() => {
+        setActivity(initialActivity);
+    }, [initialActivity]);
 
     // Keep the "3 minutes ago" labels honest without a page reload.
     useEffect(() => {
@@ -181,7 +185,7 @@ export default function Dashboard({
         }
 
         reloadTimer.current = window.setTimeout(() => {
-            router.reload({ only: ['today', 'occupancy', 'rooms', 'favoriteSeats'] });
+            router.reload({ only: ['today', 'occupancy', 'rooms', 'upcoming', 'activity', 'favoriteSeats'] });
         }, 1000);
     }, []);
 
@@ -198,12 +202,14 @@ export default function Dashboard({
         );
     }, []);
 
-    // The numbers and the feed cover your location only, so changes in other rooms are skipped.
+    // The numbers and the feed cover your location only, so changes in other rooms are skipped,
+    // unless the booking is yours: your week shows those wherever they are.
     const roomIds = new Set(mapRooms.map((room) => room.id));
 
     useCompanyChannel(companyId, {
         BookingCreated: (event) => {
             if (!roomIds.has(event.room_id)) {
+                if (event.user_id === auth.user?.id) scheduleReload();
                 return;
             }
             pushActivity({
@@ -217,6 +223,7 @@ export default function Dashboard({
         },
         BookingCancelled: (event) => {
             if (!roomIds.has(event.room_id)) {
+                if (event.user_id === auth.user?.id) scheduleReload();
                 return;
             }
             pushActivity({
@@ -542,7 +549,11 @@ export default function Dashboard({
                                     <CircleDot className="size-3" /> realtime
                                 </Badge>
                             </CardTitle>
-                            <CardDescription>Bookings and cancellations across the company.</CardDescription>
+                            <CardDescription>
+                                {location
+                                    ? `Bookings and cancellations in ${location.name}.`
+                                    : 'Bookings and cancellations.'}
+                            </CardDescription>
                         </CardHeader>
                         <CardContent>
                             {activity.length === 0 ? (

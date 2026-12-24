@@ -214,8 +214,8 @@ pub fn bootstrap_env(dir: &Path, app_url: &str) -> std::io::Result<EnvStatus> {
     };
 
     let app_key = Encrypter::generate_key(Cipher::Aes256Cbc);
-    let reverb_key = random_token(16);
-    let reverb_secret = random_token(32);
+    let reverb_key = laravel::str::random(32);
+    let reverb_secret = laravel::str::random(64);
 
     let mut contents = template;
     for (name, value) in [
@@ -304,17 +304,6 @@ fn assigns(line: &str, name: &str) -> bool {
     let line = line.strip_prefix("export ").unwrap_or(line);
 
     line.split_once('=').is_some_and(|(key, _)| key.trim() == name)
-}
-
-/// A random lowercase hex token of `bytes` bytes, for keys and secrets.
-fn random_token(bytes: usize) -> String {
-    use std::fmt::Write as _;
-
-    (0..bytes).fold(String::with_capacity(bytes * 2), |mut token, _| {
-        let _ = write!(token, "{:02x}", fastrand::u8(..));
-
-        token
-    })
 }
 
 /// Start the server, a queue worker and Reverb together, with first-run setup.

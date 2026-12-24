@@ -32,6 +32,11 @@ pub async fn recalculate_stats_after_cancellation(event: Event<BookingCancelled>
 pub async fn email_booking_confirmation(event: Event<BookingCreated>) -> laravel::Result<()> {
     let booking = Booking::find_or_fail(event.booking_id).await?;
 
+    // A weekly repeat sends one email for all its days.
+    if booking.series_id.is_some() {
+        return Ok(());
+    }
+
     SendBookingConfirmation { booking }.dispatch().await?;
 
     Ok(())

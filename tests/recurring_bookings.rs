@@ -1,4 +1,5 @@
 use app::models::{Booking, BookingSeries, BookingSlot, BookingStatus, Company, weekdays};
+use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
@@ -200,6 +201,42 @@ async fn repeat_requests_validate_weekdays_and_the_end_date(app: Application) ->
         0,
         "no series should be created by an invalid request"
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_weekly_repeat_sends_one_email(_app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mail = mail::fake();
+    let day = support::next_weekday(1);
+    let every_week = async |weeks: i64| {
+        BookingSeries::create_weekly(
+            demo.company.id,
+            &demo.member,
+            &demo.seats[0],
+            day,
+            day.plus((weeks * 7).days()),
+            BookingSlot::FullDay,
+            weekdays::bit(day.weekday()),
+        )
+        .await
+    };
+
+    every_week(2).await?;
+
+    mail.assert_sent_times::<Message>(1);
+    mail.assert_sent_where::<Message>(|sent| {
+        sent.has_to(&demo.member.email)
+            && sent.subject() == "Your desk is booked for 3 days (Full day)"
+            && sent
+                .text()
+                .is_some_and(|text| text.contains(&day.plus(14.days()).strftime("%a %-d %b %Y").to_string()))
+    });
+
+    // Every day was taken, so there is nothing to confirm.
+    assert_eq!(every_week(2).await?.booked, 0);
+    mail.assert_sent_times::<Message>(1);
 
     Ok(())
 }

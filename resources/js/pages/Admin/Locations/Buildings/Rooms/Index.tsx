@@ -128,7 +128,7 @@ export default function RoomsIndex({ location, building, rooms }: Props) {
                                                     </Button>
                                                     <ConfirmDelete
                                                         title={`Delete ${room.name}?`}
-                                                        description="This also deletes its seats and their bookings. This cannot be undone."
+                                                        description="Its seats go too. If it still has upcoming bookings, nothing is deleted until you cancel them. Past bookings stay in history and reports. This cannot be undone."
                                                         onConfirm={() => deleteRoom(room)}
                                                     >
                                                         <Button

@@ -35,7 +35,7 @@ export default function FavoriteSeatsLive(props: Props) {
         }
 
         timer.current = window.setTimeout(() => {
-            router.reload({ only: ['favoriteSeats', 'myBooking'] });
+            router.reload({ only: ['favoriteSeats', 'myBookings'] });
         }, 1000);
     }, []);
 

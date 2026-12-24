@@ -12,7 +12,7 @@ use laravel::time::{Dates, ToSpan, civil::Date};
 use serde::Serialize;
 
 use crate::http::handlers::company_scope::{self, CompanyOffice};
-use crate::models::{BookingSlot, User};
+use crate::models::{BookingSlot, User, zone};
 
 /// The longest window a report may cover, inclusive.
 pub const MAX_RANGE_DAYS: i64 = 366;
@@ -41,7 +41,7 @@ pub struct ReportFilters {
 
 impl ReportFilters {
     /// The window the report covers. Defaults to the last 30 days ending today.
-    pub fn range(&self, today: Date) -> laravel::Result<ReportRange> {
+    pub fn range(&self, today: Date) -> ReportRange {
         let end = self.to.unwrap_or(today);
         let start = self.from.unwrap_or_else(|| end.minus(29.days()));
 
@@ -55,25 +55,27 @@ pub struct ReportRange {
     pub start: Date,
     pub end: Date,
     pub weekdays_only: bool,
+    /// The chosen dates spanned more than a report covers, so it starts later than asked.
+    pub shortened: bool,
 }
 
 impl ReportRange {
-    pub fn new(start: Date, end: Date, weekdays_only: bool) -> laravel::Result<Self> {
-        if end < start {
-            return Err(laravel::abort(422));
-        }
+    /// Dates in the wrong order are swapped, and a window that is too long keeps its latest days:
+    /// a hand-edited or half-changed URL still shows a report instead of an error page.
+    pub fn new(start: Date, end: Date, weekdays_only: bool) -> Self {
+        let (start, end) = if end < start { (end, start) } else { (start, end) };
+        let shortened = i64::from((end - start).get_days()) + 1 > MAX_RANGE_DAYS;
 
-        let days = i64::from((end - start).get_days()) + 1;
-
-        if days > MAX_RANGE_DAYS {
-            return Err(laravel::abort(422));
-        }
-
-        Ok(Self {
-            start,
+        Self {
+            start: if shortened {
+                end.minus((MAX_RANGE_DAYS - 1).days())
+            } else {
+                start
+            },
             end,
             weekdays_only,
-        })
+            shortened,
+        }
     }
 
     pub fn calendar_days(&self) -> u64 {
@@ -120,6 +122,8 @@ pub struct ReportScope {
     pub room_ids: Option<Vec<u64>>,
     pub active_by_room: HashMap<u64, u64>,
     pub active_seats: u64,
+    /// Seats removed since, by room, with the building's date they were removed on.
+    removed: Vec<(u64, Date)>,
 }
 
 impl ReportScope {
@@ -156,14 +160,7 @@ impl ReportScope {
         let room_ids = if let Some(room_id) = filters.room_id {
             Some(vec![room_id])
         } else if let Some(building_id) = filters.building_id {
-            Some(
-                office
-                    .rooms
-                    .iter()
-                    .filter(|room| room.building_id == building_id)
-                    .map(|room| room.id)
-                    .collect(),
-            )
+            Some(office.room_ids_in_building(building_id))
         } else {
             filters
                 .location_id
@@ -178,12 +175,40 @@ impl ReportScope {
         }
 
         let active_seats = active_by_room.values().sum();
+        let removed = office
+            .all_seats()
+            .filter(|seat| room_ids.as_ref().is_none_or(|ids| ids.contains(&seat.room_id)))
+            .filter_map(|seat| {
+                let timezone = zone(office.timezone_of_seat(seat.id, "UTC"));
+
+                Some((seat.room_id, seat.archived_at?.to_zoned_datetime(timezone).date()))
+            })
+            .collect();
 
         Ok(Self {
             room_ids,
             active_by_room,
             active_seats,
+            removed,
         })
+    }
+
+    /// Seats that could be booked on `date`: today's active ones, plus seats removed later.
+    fn seats_on(&self, date: Date) -> u64 {
+        self.active_seats + self.removed.iter().filter(|(_, removed_on)| date < *removed_on).count() as u64
+    }
+
+    /// Seat-days one room had to offer across the window.
+    fn room_capacity(&self, room_id: u64, dates: &[Date]) -> u64 {
+        let active = self.active_by_room.get(&room_id).copied().unwrap_or(0) * dates.len() as u64;
+        let removed: usize = self
+            .removed
+            .iter()
+            .filter(|(id, _)| *id == room_id)
+            .map(|(_, removed_on)| dates.iter().filter(|date| *date < removed_on).count())
+            .sum();
+
+        active + removed as u64
     }
 
     pub fn includes_room(&self, room_id: u64) -> bool {
@@ -222,6 +247,8 @@ pub struct RoomReport {
     pub name: String,
     pub building_name: String,
     pub location_name: String,
+    /// The room was removed since; it is listed for the bookings it had.
+    pub removed: bool,
     pub active_seats: u64,
     pub bookings: u64,
     pub seat_days: f64,
@@ -238,6 +265,8 @@ pub struct SeatUsage {
     pub building_name: String,
     pub location_name: String,
     pub active: bool,
+    /// The seat was removed since; it is listed for the bookings it had.
+    pub removed: bool,
     pub bookings: u64,
     pub seat_days: f64,
 }
@@ -310,7 +339,7 @@ impl Report {
         let bookings: u64 = daily.iter().map(|day| day.bookings).sum();
         let seat_days: f64 = daily.iter().map(|day| day.seat_days).sum();
         let included_days = range.included_day_count();
-        let capacity = (scope.active_seats as f64) * (included_days as f64);
+        let capacity = daily.iter().map(|day| day.total).sum::<u64>() as f64;
 
         let mut peak: Option<&DailyPoint> = None;
         for day in &daily {
@@ -341,7 +370,7 @@ impl Report {
 
         Ok(Report {
             summary,
-            weekday_pattern: weekday_pattern(&daily, range, scope),
+            weekday_pattern: weekday_pattern(&daily),
             rooms,
             seats,
             people,
@@ -422,44 +451,39 @@ async fn daily(company_id: u64, range: &ReportRange, scope: &ReportScope) -> lar
         .into_iter()
         .map(|date| {
             let (bookings, seat_days) = totals.get(&date.to_string()).copied().unwrap_or((0, 0.0));
+            let total = scope.seats_on(date);
 
             DailyPoint {
                 date,
                 bookings,
                 seat_days: round1(seat_days),
-                total: scope.active_seats,
-                occupancy: company_scope::percent(seat_days, scope.active_seats as f64),
+                total,
+                occupancy: company_scope::percent(seat_days, total as f64),
             }
         })
         .collect())
 }
 
-fn weekday_pattern(daily: &[DailyPoint], range: &ReportRange, scope: &ReportScope) -> Vec<WeekdayPoint> {
-    let by_date: HashMap<String, &DailyPoint> = daily.iter().map(|day| (day.date.to_string(), day)).collect();
+fn weekday_pattern(daily: &[DailyPoint]) -> Vec<WeekdayPoint> {
     let mut days = [0u64; 7];
     let mut seat_days = [0.0f64; 7];
+    let mut capacity = [0u64; 7];
 
-    for date in range.included_dates() {
-        let index = (date.weekday() as i64 - 1) as usize;
+    for day in daily {
+        let index = (day.date.weekday() as i64 - 1) as usize;
         days[index] += 1;
-
-        if let Some(day) = by_date.get(&date.to_string()) {
-            seat_days[index] += day.seat_days;
-        }
+        seat_days[index] += day.seat_days;
+        capacity[index] += day.total;
     }
 
     (0..7)
-        .map(|index| {
-            let capacity = scope.active_seats * days[index];
-
-            WeekdayPoint {
-                weekday: index as u8,
-                label: WEEKDAY_LABELS[index],
-                days: days[index],
-                seat_days: round1(seat_days[index]),
-                capacity,
-                occupancy: company_scope::percent(seat_days[index], capacity as f64),
-            }
+        .map(|index| WeekdayPoint {
+            weekday: index as u8,
+            label: WEEKDAY_LABELS[index],
+            days: days[index],
+            seat_days: round1(seat_days[index]),
+            capacity: capacity[index],
+            occupancy: company_scope::percent(seat_days[index], capacity[index] as f64),
         })
         .collect()
 }
@@ -496,15 +520,15 @@ async fn rooms(
         entry.1 += row.slot.weight() * row.bookings as f64;
     }
 
-    let included_days = range.included_day_count() as f64;
+    let dates = range.included_dates();
 
     Ok(office
-        .rooms
-        .iter()
+        .all_rooms()
         .filter(|room| scope.includes_room(room.id))
+        .filter(|room| room.archived_at.is_none() || totals.contains_key(&room.id))
         .map(|room| {
             let (bookings, seat_days) = totals.get(&room.id).copied().unwrap_or((0, 0.0));
-            let active_seats = scope.active_by_room.get(&room.id).copied().unwrap_or(0);
+            let capacity = scope.room_capacity(room.id, &dates);
 
             RoomReport {
                 id: room.id,
@@ -517,10 +541,11 @@ async fn rooms(
                     .location_of_room(room.id)
                     .map(|location| location.name.clone())
                     .unwrap_or_default(),
-                active_seats,
+                removed: room.archived_at.is_some(),
+                active_seats: scope.active_by_room.get(&room.id).copied().unwrap_or(0),
                 bookings,
                 seat_days: round1(seat_days),
-                occupancy: company_scope::percent(seat_days, active_seats as f64 * included_days),
+                occupancy: company_scope::percent(seat_days, capacity as f64),
             }
         })
         .collect())
@@ -559,9 +584,9 @@ async fn seats(
     }
 
     let mut seats: Vec<SeatUsage> = office
-        .seats
-        .iter()
+        .all_seats()
         .filter(|seat| scope.includes_room(seat.room_id))
+        .filter(|seat| seat.archived_at.is_none() || totals.contains_key(&seat.id))
         .map(|seat| {
             let (bookings, seat_days) = totals.get(&seat.id).copied().unwrap_or((0, 0.0));
             let room = office.room(seat.room_id);
@@ -579,6 +604,7 @@ async fn seats(
                     .map(|location| location.name.clone())
                     .unwrap_or_default(),
                 active: seat.is_active,
+                removed: seat.archived_at.is_some(),
                 bookings,
                 seat_days: round1(seat_days),
             }
@@ -688,7 +714,7 @@ mod tests {
 
     #[test]
     fn a_weekdays_only_range_skips_saturday_and_sunday() {
-        let range = ReportRange::new("2026-12-07".parse().unwrap(), "2026-12-13".parse().unwrap(), true).unwrap();
+        let range = ReportRange::new("2026-12-07".parse().unwrap(), "2026-12-13".parse().unwrap(), true);
 
         assert_eq!(range.calendar_days(), 7);
         assert_eq!(range.included_day_count(), 5);

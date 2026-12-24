@@ -197,6 +197,15 @@ pub async fn destroy(
     company_scope::ensure_booking(&current, &booking)?;
     user.authorize(BookingPolicy::cancel, &booking).await?;
 
+    // Someone may have been at that desk, so reports keep it. Companies that allow booking past
+    // days can also take a mistaken one back.
+    if booking.ends_at <= laravel::now().timestamp()
+        && !CompanySettings::rules_for(current.company.id).await?.allow_past
+    {
+        inertia::flash("error", "This booking is already over, so it can't be cancelled.")?;
+        return Ok(Redirect::back());
+    }
+
     let mut booking = booking;
     booking.cancel().await?;
 

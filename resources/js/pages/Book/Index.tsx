@@ -84,21 +84,18 @@ interface Props {
     canBook: boolean;
     rules: BookingRules;
     locations: LocationSummary[];
-    myBooking: MyBooking | null;
+    /** A full day, or a morning and an afternoon. */
+    myBookings: MyBooking[];
     favoriteSeats: FavoriteSeatSummary[];
 }
 
-export default function BookIndex({ date, today, canBook, rules, locations, myBooking, favoriteSeats }: Props) {
+export default function BookIndex({ date, today, canBook, rules, locations, myBookings, favoriteSeats }: Props) {
     const selected = parseISO(date);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const isToday = date === today;
 
-    function cancelBooking() {
-        if (!myBooking) {
-            return;
-        }
-
+    function cancelBooking(myBooking: MyBooking) {
         router.delete(`/bookings/${myBooking.id}`, {
             preserveScroll: true,
             onStart: () => setCancelling(true),
@@ -185,11 +182,11 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                     favorites={favoriteSeats}
                     date={date}
                     canBook={canBook}
-                    hasBooking={myBooking !== null}
+                    hasBooking={myBookings.length > 0}
                 />
 
-                {myBooking && (
-                    <Card className="border-seat-mine/40 bg-seat-mine/5">
+                {myBookings.map((myBooking) => (
+                    <Card key={myBooking.id} className="border-seat-mine/40 bg-seat-mine/5">
                         <CardContent className="flex flex-wrap items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <span className="flex size-10 items-center justify-center rounded-full bg-seat-mine text-seat-mine-foreground">
@@ -234,7 +231,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                 <Button variant="outline">Keep it</Button>
                                             </DialogClose>
                                             <DialogClose asChild>
-                                                <Button variant="destructive" onClick={cancelBooking}>
+                                                <Button variant="destructive" onClick={() => cancelBooking(myBooking)}>
                                                     Cancel booking
                                                 </Button>
                                             </DialogClose>
@@ -244,7 +241,7 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                             </div>
                         </CardContent>
                     </Card>
-                )}
+                ))}
 
                 {!canBook && (
                     <Card className="border-warning/35 bg-warning/10">
@@ -291,13 +288,17 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                     const bookedPercent =
                                                         total === 0 ? 0 : Math.round((room.booked / total) * 100);
                                                     const freePercent = total === 0 ? 0 : 100 - bookedPercent;
-                                                    const mine = myBooking?.roomId === room.id;
+                                                    const mine = myBookings.filter(
+                                                        (booking) => booking.roomId === room.id,
+                                                    );
                                                     return (
                                                         <Link
                                                             key={room.id}
                                                             href={`/rooms/${room.id}?date=${date}`}
                                                             className={`group flex flex-col gap-2 rounded-lg border p-3 transition hover:border-primary hover:bg-muted/40 ${
-                                                                mine ? 'border-seat-mine/60 bg-seat-mine/5' : ''
+                                                                mine.length > 0
+                                                                    ? 'border-seat-mine/60 bg-seat-mine/5'
+                                                                    : ''
                                                             }`}
                                                         >
                                                             <span className="flex items-center justify-between gap-2">
@@ -322,10 +323,16 @@ export default function BookIndex({ date, today, canBook, rules, locations, myBo
                                                                     {room.partly > 0 &&
                                                                         ` · ${room.partly} partly booked`}
                                                                 </span>
-                                                                {mine && (
+                                                                {mine.length > 0 && (
                                                                     <span className="flex shrink-0 items-center gap-1 font-medium text-seat-mine">
                                                                         <Armchair className="size-3.5" /> Your seat{' '}
-                                                                        {myBooking.seatLabel}
+                                                                        {[
+                                                                            ...new Set(
+                                                                                mine.map(
+                                                                                    (booking) => booking.seatLabel,
+                                                                                ),
+                                                                            ),
+                                                                        ].join(', ')}
                                                                     </span>
                                                                 )}
                                                             </span>

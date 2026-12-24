@@ -84,6 +84,7 @@ async fn booking_a_seat_dispatches_booking_created(_app: Application) -> laravel
             && event.seat_id == demo.seats[0].id
             && event.seat_label == demo.seats[0].label
             && event.room_id == demo.room.id
+            && event.user_id == demo.member.id
             && event.user_name == demo.member.name
             && event.date == date
             && event.company_id == demo.company.id
@@ -123,6 +124,7 @@ async fn booking_events_queue_a_stats_recalculation(app: Application) -> laravel
             seat_label: demo.seats[0].label.clone(),
             room_id: demo.room.id,
             room_name: demo.room.name.clone(),
+            user_id: demo.member.id,
             user_name: demo.member.name.clone(),
             date,
             slot: app::models::BookingSlot::FullDay,

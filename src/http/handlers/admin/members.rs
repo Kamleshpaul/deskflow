@@ -103,14 +103,21 @@ pub async fn destroy(current: CurrentCompany, membership: Membership) -> laravel
 
     let removed_self = membership.user_id == current.membership.user_id;
 
-    membership.delete().await?;
+    let cancelled = membership.remove().await?;
 
     if removed_self {
         // The company is gone for you now; onboarding lets you join or create another.
         return Ok(Redirect::to("/dashboard"));
     }
 
-    inertia::flash("success", "Member removed.")?;
+    inertia::flash(
+        "success",
+        match cancelled {
+            0 => "Member removed.".to_owned(),
+            1 => "Member removed and their upcoming booking cancelled.".to_owned(),
+            count => format!("Member removed and their {count} upcoming bookings cancelled."),
+        },
+    )?;
 
     Ok(Redirect::back())
 }

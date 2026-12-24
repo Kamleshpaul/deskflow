@@ -180,3 +180,32 @@ fn seat_payload(id: serde_json::Value, label: &str, x: f64) -> serde_json::Value
         "is_active": true,
     })
 }
+
+#[laravel::test]
+async fn correcting_a_buildings_timezone_moves_its_bookings(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let building = building_in(&demo, "UTC").await?;
+    app.travel_to(utc(2026, 1, 12, 12)?);
+    let booking = Booking::book(&demo.member, &demo.seats[0], date(2026, 1, 15)).await?;
+    let half = Booking::book_slot(&demo.admin, &demo.seats[1], date(2026, 1, 15), BookingSlot::FullDay).await?;
+    let touched = booking.updated_at;
+
+    app.travel_to(utc(2026, 1, 13, 12)?);
+    app.put(format!(
+        "/admin/locations/{}/buildings/{}",
+        building.location_id, building.id
+    ))
+    .acting_as(&demo.admin)
+    .form([("name", "HQ"), ("timezone", "America/New_York")])
+    .await
+    .assert_redirect()
+    .assert_valid(&[]);
+
+    let booking = Booking::find_or_fail(booking.id).await?;
+    assert_eq!(booking.starts_at, utc(2026, 1, 15, 5)?);
+    assert_eq!(booking.ends_at, utc(2026, 1, 16, 5)?);
+    assert_eq!(booking.updated_at, touched, "it isn't new activity");
+    assert_eq!(Booking::find_or_fail(half.id).await?.starts_at, utc(2026, 1, 15, 5)?);
+
+    Ok(())
+}

@@ -16,7 +16,7 @@ use crate::http::middleware::CurrentCompany;
 /// The report page. Every filter lives in the query string so a report is shareable.
 pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>) -> laravel::Result<Page> {
     let today = current.today();
-    let range = filters.range(today)?;
+    let range = filters.range(today);
     let office = CompanyOffice::load(current.company.id).await?;
     let scope = ReportScope::resolve(&office, &filters)?;
     let report = Report::build(current.company.id, &range, &scope, &office, Some(20)).await?;
@@ -64,6 +64,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>
                 "roomId": filters.room_id,
                 "weekdaysOnly": range.weekdays_only,
             }),
+            rangeShortened => range.shortened,
             options => json!({
                 "locations": locations,
                 "buildings": buildings,
@@ -85,7 +86,7 @@ pub async fn index(current: CurrentCompany, Query(filters): Query<ReportFilters>
 
 /// The same report as a CSV download: `type=daily|rooms|seats|people`.
 pub async fn export(current: CurrentCompany, Query(filters): Query<ReportFilters>) -> laravel::Result<Download> {
-    let range = filters.range(current.today())?;
+    let range = filters.range(current.today());
     let kind = ExportType::parse(filters.export_type.as_deref())?;
     let office = CompanyOffice::load(current.company.id).await?;
     let scope = ReportScope::resolve(&office, &filters)?;

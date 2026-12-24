@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use laravel::db::{self, Json};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::storage;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, invalid};
 use serde::{Deserialize, Deserializer};
 use serde_json::json;
 
@@ -19,6 +20,10 @@ use crate::models::{Building, Location, Room, Seat, SeatKind};
 pub struct SaveSeats {
     #[validate(max_items(1000))]
     pub seats: Vec<SeatInput>,
+    /// The `layoutVersion` the builder opened. A save based on an older layout is refused, so
+    /// two admins can't silently undo each other's work.
+    #[serde(default)]
+    pub layout_version: Option<String>,
 }
 
 #[laravel::input]
@@ -90,36 +95,9 @@ pub async fn edit(current: CurrentCompany, room: Room) -> laravel::Result<Page> 
     let building = Building::find_or_fail(room.building_id).await?;
     let location = Location::find_or_fail(building.location_id).await?;
 
-    let seats = Seat::query()
-        .filter(Seat::room_id.eq(room.id) & Seat::archived_at.is_null())
-        .order_by(Seat::id)
-        .get()
-        .await?;
-
-    let layout_version = format!(
-        "{}-{}-{}",
-        seats.len(),
-        seats.iter().filter(|seat| seat.is_active).count(),
-        seats.iter().map(|seat| seat.id).max().unwrap_or(0)
-    );
-
-    let seats: Vec<_> = seats
-        .iter()
-        .map(|seat| {
-            json!({
-                "id": seat.id,
-                "label": seat.label,
-                "kind": seat.kind,
-                "x": seat.x,
-                "y": seat.y,
-                "w": seat.w,
-                "h": seat.h,
-                "rotation": seat.rotation,
-                "amenities": seat.amenities.0,
-                "is_active": seat.is_active,
-            })
-        })
-        .collect();
+    let seats = layout_of(&room).await?;
+    let layout_version = layout_version(&seats);
+    let seats: Vec<_> = seats.iter().map(seat_prop).collect();
 
     let plan_url = match &room.plan_path {
         Some(path) => Some(storage::disk("public")?.url(path).await?),
@@ -144,14 +122,56 @@ pub async fn edit(current: CurrentCompany, room: Room) -> laravel::Result<Page> 
     ))
 }
 
+/// The room's seats in use, in a stable order.
+async fn layout_of(room: &Room) -> laravel::Result<Vec<Seat>> {
+    Ok(Seat::query()
+        .filter(Seat::room_id.eq(room.id) & Seat::archived_at.is_null())
+        .order_by(Seat::id)
+        .get()
+        .await?
+        .into_iter()
+        .collect())
+}
+
+fn seat_prop(seat: &Seat) -> serde_json::Value {
+    json!({
+        "id": seat.id,
+        "label": seat.label,
+        "kind": seat.kind,
+        "x": seat.x,
+        "y": seat.y,
+        "w": seat.w,
+        "h": seat.h,
+        "rotation": seat.rotation,
+        "amenities": seat.amenities.0,
+        "is_active": seat.is_active,
+    })
+}
+
+/// Changes whenever anything the builder can edit changes.
+fn layout_version(seats: &[Seat]) -> String {
+    let mut hasher = DefaultHasher::new();
+    for seat in seats {
+        seat_prop(seat).to_string().hash(&mut hasher);
+    }
+
+    format!("{:016x}", hasher.finish())
+}
+
 pub async fn update(current: CurrentCompany, room: Room, Valid(form): Valid<SaveSeats>) -> laravel::Result<Redirect> {
     scope::ensure_room_company(&current, &room).await?;
 
     let deactivated = db::transaction_with_attempts(3, async |_| -> laravel::Result<usize> {
-        let existing = Seat::query()
-            .filter(Seat::room_id.eq(room.id) & Seat::archived_at.is_null())
-            .get()
-            .await?;
+        let existing = layout_of(&room).await?;
+
+        if form
+            .layout_version
+            .as_ref()
+            .is_some_and(|version| *version != layout_version(&existing))
+        {
+            invalid!(layout_version => "Someone else changed this layout after you opened it.");
+        }
+
         let by_id: HashMap<u64, Seat> = existing.iter().map(|seat| (seat.id, seat.clone())).collect();
 
         let mut errors = InvalidInput::new();

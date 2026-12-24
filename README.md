@@ -15,7 +15,7 @@ Model your offices as locations, buildings, rooms and seats, then let people boo
 </p>
 
 <p>
-  <a href="https://kamleshpaul.github.io/deskflow/">Website</a> ·
+  <a href="https://deskflow.kamleshpaul.com/">Website</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -76,9 +76,10 @@ The project is early (0.x) and actively developed.
 - **Full-day or half-day booking.** By default a seat and a person each get one booking per day.
   Admins can turn on **half-day slots** (morning / afternoon): a seat or a person can then hold one
   full day, or a morning plus an afternoon. Conflicts are re-checked inside the booking transaction
-  and backed by partial unique indexes on `(seat, date, slot)` and `(user, date, slot)`.
+  and backed by partial unique indexes on `(seat, date, slot)` and `(company, user, date, slot)`.
 - **Recurring bookings.** Repeat a booking weekly on chosen weekdays up to the booking window. Dates
-  that clash or break a rule are skipped and listed; cancel a single day or the rest of the series.
+  that clash or break a rule are skipped and listed, and one confirmation email lists every booked day.
+  Cancel a single day or the rest of the series.
 - **Favorite seats.** Star seats on the room map, then see them with today's availability on the
   dashboard and the Book page and book them in one click.
 - **Company booking rules.** Admins set how many days ahead people can book, which weekdays are
@@ -90,27 +91,31 @@ The project is early (0.x) and actively developed.
   location/building/room, then open an interactive room map and tap a free seat. The map opens on
   the room with the most free seats.
 - **Move a booking.** Already booked that day? Tap another free seat and choose "Move here". The
-  move is atomic: if the new seat was taken in the meantime, you keep your old one.
+  move is atomic: if the new seat was taken in the meantime, you keep your old one. With only a
+  morning or an afternoon booked, you can move it or book the other half as well.
 - **Map or list.** Every room has a Map/List switch. Phones open on a list of full-width seat rows
   (free first, favorites starred, who holds the taken seats); the choice is remembered.
 - **Building timezones.** Every building has its own IANA timezone. "Today" and booking-rule checks
   use the building's local day, and every booking also stores its exact start and end in UTC, so
-  "upcoming" is correct in any timezone, even across daylight-saving changes. My bookings shows the
-  time in your own timezone when you are somewhere else.
+  "upcoming" is correct in any timezone, even across daylight-saving changes. Changing a building's
+  timezone works those times out again. My bookings shows the time in your own timezone when you are
+  somewhere else.
 - **My bookings.** Upcoming and past reservations, grouped by week and paginated; past days read
   "Done".
 - **Cancel anywhere.** Cancel your own booking from the dashboard, room map or my-bookings page;
-  admins can cancel anyone's booking from the admin bookings list.
+  admins can cancel anyone's booking from the admin bookings list. A finished booking stays in the
+  records, unless the company allows booking past dates.
 
 ### Seat builder & room plans
 
 - **Visual seat builder** on top of the room-plan image: place, move, resize and rotate seats,
   Shift-click or marquee to multi-select, duplicate, delete, nudge with the arrow keys, or add a row
-  of N seats with a configurable gap.
+  of N seats with a configurable gap, placed where the plan is still free.
 - **Snap to a 1% grid**, auto labels (`A-01`, `A-02`, …), duplicate-label warnings, an inspector for
   label, kind (desk/standing/meeting room), amenities and active state, plus 100-step undo/redo.
 - **Bulk save** of the whole layout in one transaction. Unsaved changes are guarded both when you
   close the tab and when you navigate elsewhere in the app, and an empty room shows how to start.
+  If another admin changed the layout after you opened it, your save is refused instead of undoing theirs.
 - **Room-plan upload** per room: PNG, JPG or WebP up to 5 MB, with the image's pixel width and
   height. Images are stored on the `public` disk and served from `/storage/room-plans/…`.
 - **Percentage geometry.** Seat coordinates are stored as percentages of the plan, so a layout scales
@@ -119,7 +124,8 @@ The project is early (0.x) and actively developed.
   open core, tall tower and a very long 1:4 strip for scroll/zoom testing. They are drawn by
   [`scripts/room-plans/generate.py`](scripts/room-plans/generate.py).
 - **Booking map** reuses the same canvas in read-only mode with free/taken/mine/inactive colours,
-  hover tooltips showing who booked a seat, and zoom/pan/pinch.
+  hover tooltips showing who booked a seat, and zoom/pan/pinch. Scrolling moves the page; hold Ctrl or ⌘
+  while scrolling to zoom.
 - **Safe deletes.** Removing a seat that has upcoming bookings deactivates it instead of deleting it,
   and one with only past bookings is archived so history and reports stay intact. Locations,
   buildings and rooms with upcoming bookings cannot be removed, and ones with only past bookings
@@ -137,8 +143,8 @@ The project is early (0.x) and actively developed.
   Removing a seat, room, building or location with past bookings archives it, so booking history
   and reports stay intact; offices with upcoming bookings can't be removed.
 - **Member management:** search by name or email, copy or regenerate the invite code (with a
-  confirmation, since the old code stops working), promote/demote admins and remove members. The
-  last admin gets a clear message instead of an error page, and stepping down asks first.
+  confirmation, since the old code stops working), promote/demote admins and remove members.
+  Removing someone cancels their upcoming bookings, so their seats are free again. The last admin gets a clear message instead of an error page, and stepping down asks first.
 - **Email invitations:** invite anyone by email as a member or an admin. The link works for 7 days and only
   for that address; new people set a name and password, existing accounts log in and accept. Pending
   invitations show whether the email went out, and can be copied, sent again or revoked.
@@ -155,15 +161,15 @@ The project is early (0.x) and actively developed.
   person or slot; paginated; cancel any upcoming booking or a whole recurring series. The cancel
   dialog names whose booking it is.
 - **Utilization reports:** occupancy over time, weekday pattern, per-room breakdown, most- and
-  least-used seats and top bookers for any date range and office, with CSV export. Half-day bookings
-  count as half a seat-day.
+  least-used seats and top bookers for up to 366 days and any office, with CSV export. Half-day bookings
+  count as half a seat-day. Removed rooms and seats stay in the periods they were used in.
 
 ### Realtime & queue
 
 - **Laravel Reverb** WebSocket server and **Laravel Echo** in the browser.
 - **Private company channel** (`company.{id}`), authorized so only members of that company can listen.
 - **Events:** `BookingCreated`, `BookingCancelled`, `SeatLayoutUpdated` and `DashboardStatsUpdated`.
-- **Database queue:** booking confirmation mail and email invitations, debounced daily-stats
+- **Database queue:** booking confirmation mail (one per booking or weekly repeat) and email invitations, debounced daily-stats
   recalculation (2 s debounce, 30 s max wait) and simulated bookings.
 - **Live UI:** dashboard occupancy, activity feed, room maps and the admin bookings table update as
   other people book or cancel. A connection badge/dot shows the WebSocket state.
@@ -252,7 +258,7 @@ The project is early (0.x) and actively developed.
   </tr>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/admin-members.png"><img src="docs/screenshots/admin-members.png" alt="Admin members page with invite code and roles" /></a>
+      <a href="docs/screenshots/admin-members.png"><img src="docs/screenshots/admin-members.png" alt="Admin members page with invite code, email invitations and roles" /></a>
       <br />
       <sub><b>Members</b> — invite code, search, roles and last-admin protection.</sub>
     </td>
@@ -285,6 +291,14 @@ The project is early (0.x) and actively developed.
       <br />
       <sub><b>Theme</b> — start from a preset and adjust every colour, for your company only.</sub>
     </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/admin-email.png"><img src="docs/screenshots/admin-email.png" alt="Email page with the company's SMTP server settings" /></a>
+      <br />
+      <sub><b>Email</b> — your company's own mail server for invitations and confirmations.</sub>
+    </td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -509,7 +523,7 @@ confirmations then go through it. Companies without one use the server's `MAIL_M
    up to 5 MB plus its pixel dimensions), and lands you in the **seat builder** to place, move,
    resize, rotate and label seats. Save the layout.
 3. Use **Admin → Members** to invite people by email, find people, copy or regenerate the invite code, promote/demote admins
-   or remove members. The last admin cannot be demoted or removed.
+   or remove members (which cancels their upcoming bookings). The last admin cannot be demoted or removed.
 4. Use **Admin → Settings** to upload a company logo and set the default timezone, the allowed email
    domains and booking rules (days ahead, allowed weekdays, past dates, half-day slots).
 5. Use **Admin → Email** to add your company's SMTP server and send yourself a test email.
@@ -741,7 +755,7 @@ erDiagram
 
 Booking integrity is enforced at two levels: a transaction that re-checks conflicts before
 inserting (a full day blocks both halves), and two partial unique indexes on `bookings`
-(`(seat_id, date, slot)` and `(user_id, date, slot)`, both `WHERE status = 'booked'`). Foreign keys
+(`(seat_id, date, slot)` and `(company_id, user_id, date, slot)`, both `WHERE status = 'booked'`). Foreign keys
 cascade on delete, except `bookings.series_id` and `memberships.location_id`, which use
 `ON DELETE SET NULL`. Removing a seat, room, building or location with booking history sets
 `archived_at` instead of deleting the row, so past bookings and reports are preserved.
@@ -780,7 +794,7 @@ Everything is run from the repository root.
 
 ## Testing & quality
 
-The suite has 177 feature tests in 22 files under `tests/` plus 16 unit tests in `src/` (193 total),
+The suite has 202 feature tests in 24 files under `tests/` plus 17 unit tests in `src/` (219 total),
 covering authentication, social login, allowed email domains, profiles, company logos and themes, tenancy isolation and member roles, the location picker, the office
 hierarchy and guided setup, the seat builder save path, booking rules and conflicts, the booking flow
 (including moving a booking), the book page, half-day slots, recurring bookings, favorite seats,

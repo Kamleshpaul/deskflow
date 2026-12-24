@@ -65,9 +65,14 @@ pub async fn index(
         tab: Some(tab.as_str().to_owned()),
     };
 
-    let (office, page) = tokio::try_join!(CompanyOffice::load(current.company.id), query.paginate(10))?;
+    let (office, mut page) = tokio::try_join!(CompanyOffice::load(current.company.id), query.paginate(10))?;
+    // Cancelling the only booking on the last page leaves that page behind; show the new last one.
+    if page.current_page() > page.last_page() {
+        page = query.paginate(10).page(page.last_page()).await?;
+    }
     let bookings = page.appends(&filters).map(|booking| {
         let seat = office.seat(booking.seat_id);
+        let room = seat.and_then(|seat| office.room(seat.room_id));
 
         json!({
             "id": booking.id,
@@ -80,11 +85,9 @@ pub async fn index(
             "seriesId": booking.series_id,
             "repeatsWeekly": booking.series.as_ref().is_some_and(|series| series.cancelled_at.is_none()),
             "seatLabel": seat.map(|seat| seat.label.clone()).unwrap_or_default(),
-            "roomId": seat.map(|seat| seat.room_id),
-            "roomName": seat
-                .and_then(|seat| office.room(seat.room_id))
-                .map(|room| room.name.clone())
-                .unwrap_or_default(),
+            // The map to open; a removed room has none.
+            "roomId": room.filter(|room| room.archived_at.is_none()).map(|room| room.id),
+            "roomName": room.map(|room| room.name.clone()).unwrap_or_default(),
             "locationName": seat
                 .and_then(|seat| office.location_of_room(seat.room_id))
                 .map(|location| location.name.clone())
