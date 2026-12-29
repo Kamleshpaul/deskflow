@@ -11,6 +11,7 @@ use crate::http::handlers::{
 };
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
+use crate::http::middleware::ensure_password_login::ensure_password_login;
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/dashboard");
@@ -21,7 +22,7 @@ pub fn routes(route: &mut Router) {
             route.get("/invitations/{token}", invitations::show);
             route
                 .post("/invitations/{token}", invitations::store)
-                .middleware(RedirectIfAuthenticated);
+                .middleware((RedirectIfAuthenticated, ensure_password_login));
             route
                 .put("/invitations/{token}", invitations::update)
                 .middleware(Authenticate);
@@ -29,11 +30,11 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
-        route.post("/login", auth::login);
+        route.post("/login", auth::login).middleware(ensure_password_login);
         route.get("/register", auth::show_register);
         route
             .post("/register", auth::register)
-            .middleware(Throttle::per_minute(10).bucket("register"));
+            .middleware((ensure_password_login, Throttle::per_minute(10).bucket("register")));
         route.get("/login/service/{provider}", social::redirect);
         route.get("/login/service/{provider}/callback", social::callback);
     });
@@ -51,7 +52,9 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(10).bucket("profile"))
             .group(|route| {
                 route.patch("/profile", profile::update);
-                route.put("/profile/password", profile_password::update);
+                route
+                    .put("/profile/password", profile_password::update)
+                    .middleware(ensure_password_login);
             });
 
         route.middleware(ensure_company_member).group(|route| {

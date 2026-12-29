@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 
@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout';
+import type { SharedProps } from '@/types/auth';
 
 interface Props {
     profile: {
@@ -136,14 +137,16 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
 }
 
 export default function Profile({ profile }: Props) {
+    const { passwordLogin } = usePage<SharedProps>().props;
+
     return (
         <AppLayout>
             <Head title="Profile" />
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-                <PageHeader title="Profile" description="Your name and password." />
+                <PageHeader title="Profile" description={passwordLogin ? 'Your name and password.' : 'Your name.'} />
                 <div className="grid items-start gap-4 lg:grid-cols-2">
                     <DetailsForm profile={profile} />
-                    <PasswordForm hasPassword={profile.hasPassword} />
+                    {passwordLogin && <PasswordForm hasPassword={profile.hasPassword} />}
                 </div>
             </div>
         </AppLayout>

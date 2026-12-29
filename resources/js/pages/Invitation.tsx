@@ -95,7 +95,7 @@ function CreateAccount({ invitation }: { invitation: OpenInvitation }) {
 }
 
 export default function Invitation({ invitation, memberOf, socialProviders = [] }: Props) {
-    const { auth } = usePage<SharedProps>().props;
+    const { auth, passwordLogin } = usePage<SharedProps>().props;
     const [accepting, setAccepting] = useState(false);
 
     if (!invitation) {
@@ -132,7 +132,7 @@ export default function Invitation({ invitation, memberOf, socialProviders = [] 
             {!auth.user && !invitation.hasAccount && (
                 <>
                     <SocialLogin providers={socialProviders} />
-                    <CreateAccount invitation={invitation} />
+                    {passwordLogin && <CreateAccount invitation={invitation} />}
                 </>
             )}
             {!auth.user && invitation.hasAccount && (

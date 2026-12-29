@@ -27,5 +27,7 @@ export interface SharedProps {
     locations: Array<{ id: number; name: string }>;
     /** The location the member books in (their pick, else the first one). */
     currentLocationId: number | null;
+    /** False when the server only allows Google and Microsoft sign-in. */
+    passwordLogin: boolean;
     reverb: ReverbConfig;
 }

@@ -3,8 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::rate_limit::{self, Limit};
-use laravel::validation::{ValidRequest, invalid};
+use laravel::validation::invalid;
 
 use crate::http::handlers::{companies, social};
 use crate::models::{Membership, User};
@@ -38,18 +37,10 @@ pub async fn show_login() -> Page {
     inertia::render("Auth/Login", props! { socialProviders => social::enabled_providers() })
 }
 
-pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
-    let limit = Limit::per_minute(5);
-    let key = format!("login:{}|{}", login.email.to_lowercase(), login.request().ip_network());
-
-    rate_limit::check(&key, limit).await??;
-
+pub async fn login(auth: Auth<User>, Valid(login): Valid<Login>) -> laravel::Result<Redirect> {
     let Some(user) = auth.validate(&login.email, &login.password).await? else {
-        rate_limit::hit(&key, limit).await?;
         invalid!(email => "These credentials do not match our records.");
     };
-
-    rate_limit::clear(&key).await?;
 
     if let Some(company) = Membership::company_refusing(&user).await? {
         invalid!(email => company.domain_refusal());

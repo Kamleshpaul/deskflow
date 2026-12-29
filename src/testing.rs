@@ -19,6 +19,7 @@ pub fn configure() -> ApplicationBuilder {
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
             ("OTEL_SDK_DISABLED", "true"),
+            ("PASSWORD_LOGIN", "true"),
             ("QUEUE_CONNECTION", "sync"),
             // Fixed Reverb credentials so channel authorization works without a `.env` (CI).
             ("REVERB_APP_ID", "deskflow-test"),

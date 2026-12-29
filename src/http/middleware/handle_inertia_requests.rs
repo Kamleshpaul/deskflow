@@ -4,6 +4,7 @@ use laravel::storage;
 use serde_json::{Value, json};
 
 use crate::config::realtime::Realtime;
+use crate::config::services::SignIn;
 use crate::http::middleware::CurrentCompany;
 use crate::models::{Company, Location, Membership, Role, User};
 
@@ -88,6 +89,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             "currentCompany" => current_company,
             locations,
             "currentLocationId" => current_location_id,
+            "passwordLogin" => laravel::config().section::<SignIn>().password_login,
             reverb => json!({
                 "key": reverb_key,
                 "host": reverb_host,

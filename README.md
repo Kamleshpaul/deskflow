@@ -497,6 +497,12 @@ Create an OAuth client with each provider you want, register its callback URL, a
   are not accepted, because other organizations' email addresses can't be trusted.
 - New Google accounts must be Gmail or Google Workspace accounts.
 
+Set `PASSWORD_LOGIN=false` and restart to allow only Google and Microsoft sign-in. It applies to every
+company on the server: the email and password forms disappear from the login, register, invitation and
+profile pages, and the server refuses passwords. Try the Google or Microsoft button first, because
+nobody can sign in without one. Existing accounts are matched by email address, and anyone already
+signed in stays signed in.
+
 Password sign-ups don't verify the email address, so someone with your invite code could register an
 address on an allowed domain that isn't theirs. Keep the invite code private.
 
@@ -566,6 +572,7 @@ src/
   jobs/                     Queued jobs (stats recalculation, confirmation mail, simulator)
   listeners/                Event listeners that queue jobs
   console/                  start and simulate:bookings commands
+  social.rs                 Microsoft sign-in for your own Entra tenant, and the sign-in callback URLs
   config/                   Database, CORS, realtime and service configuration sections
 database/
   migrations/               Forward-only Rust migrations (tables, indexes, partial unique indexes)
@@ -586,7 +593,6 @@ resources/css/app.css       Tailwind v4 theme, light/dark tokens, seat colours
 scripts/themes/             Refreshes the bundled tweakcn presets
 scripts/room-plans/         Python generator for the demo room plans (PNG + JSON)
 tests/                      cargo feature tests
-vendor/                     laravel-rust-socialite-providers, until it has a release for laravel-rust 0.5
 public/                     Static assets and the built Vite bundle
 storage/                    SQLite database, logs, public room-plan images and company logos
 ```
@@ -794,7 +800,7 @@ Everything is run from the repository root.
 
 ## Testing & quality
 
-The suite has 202 feature tests in 24 files under `tests/` plus 17 unit tests in `src/` (219 total),
+The suite has 206 feature tests in 24 files under `tests/` plus 17 unit tests in `src/` (223 total),
 covering authentication, social login, allowed email domains, profiles, company logos and themes, tenancy isolation and member roles, the location picker, the office
 hierarchy and guided setup, the seat builder save path, booking rules and conflicts, the booking flow
 (including moving a booking), the book page, half-day slots, recurring bookings, favorite seats,

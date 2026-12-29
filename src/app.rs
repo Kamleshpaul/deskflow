@@ -1,12 +1,12 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
-use laravel_rust_socialite_providers::SocialiteServiceProvider;
 
+use crate::config::services;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::mail::{COMPANY_MAILER, CompanySmtpTransport};
 use crate::models::User;
-use crate::routes;
+use crate::{routes, social};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -16,12 +16,17 @@ pub fn configure() -> ApplicationBuilder {
             config
                 .mail
                 .add_mailer(COMPANY_MAILER, MailerConfig::custom(COMPANY_MAILER));
+            social::set_callback_urls(&mut config.social, &config.app.url);
         })
         .with_services(|app| {
             app.mail().extend(COMPANY_MAILER, async |_, _| Ok(CompanySmtpTransport));
-        })
-        .with_providers(|providers| {
-            providers.add(SocialiteServiceProvider::new());
+            app.social().extend(social::MICROSOFT, |config| social::Microsoft {
+                tenant: config
+                    .section::<services::Microsoft>()
+                    .own_tenant()
+                    .unwrap_or_default()
+                    .to_owned(),
+            });
         })
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))

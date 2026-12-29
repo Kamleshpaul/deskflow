@@ -173,14 +173,14 @@
           <span class="metric__label">Bundled tweakcn presets + custom CSS</span>
         </div>
         <div class="metric">
-          <span class="metric__value">219 tests</span>
+          <span class="metric__value">223 tests</span>
           <span class="metric__label">Rust feature &amp; unit test suite</span>
         </div>
       </div>
       <div class="stack-row" aria-label="Built with">
         <span class="stack-row__label">Powered by</span>
         <span class="stack-pill"><img src="assets/icons/rust.svg" alt="" width="15" height="15">Rust 1.99+</span>
-        <span class="stack-pill">Laravel for Rust 0.5</span>
+        <span class="stack-pill">Laravel for Rust 0.7</span>
         <span class="stack-pill"><img src="assets/icons/react.svg" alt="" width="15" height="15">React 19 + Inertia</span>
         <span class="stack-pill">SQLite WAL</span>
         <span class="stack-pill">Laravel Reverb</span>
@@ -925,7 +925,7 @@
             <li>Emails through your own SMTP server</li>
             <li>Light, dark &amp; system appearance</li>
             <li>Accessible charts + CSV export</li>
-            <li>219 automated Rust tests</li>
+            <li>223 automated Rust tests</li>
           </ul>
         </div>
       </div>
@@ -1029,7 +1029,7 @@
             <div role="tabpanel" id="op-4" aria-labelledby="ot-4" hidden>
               <p>Build or contribute from source. Requires Rust 1.99+ (edition 2024) and Node.js 22.18+ / 24.11+. One command starts server, queue, Vite and Reverb.</p>
               <dl class="spec-list">
-                <div><dt>Backend</dt><dd>Rust, Laravel for Rust 0.5</dd></div>
+                <div><dt>Backend</dt><dd>Rust, Laravel for Rust 0.7</dd></div>
                 <div><dt>Frontend</dt><dd>React 19, Inertia, Tailwind v4</dd></div>
                 <div><dt>Database</dt><dd>SQLite in WAL mode</dd></div>
               </dl>
@@ -1209,7 +1209,7 @@ WantedBy=multi-user.target</code></pre>
         </details>
         <details class="faq-item">
           <summary>How do Google and Microsoft sign-in work?</summary>
-          <p>Add your OAuth credentials to <code>.env</code> and buttons appear automatically on login and registration. Microsoft requires your own Entra tenant ID (not <code>common</code>) so other organizations cannot impersonate your emails, and company domain whitelisting applies to both password and SSO logins.</p>
+          <p>Add your OAuth credentials to <code>.env</code> and buttons appear automatically on login and registration. Microsoft requires your own Entra tenant ID (not <code>common</code>) so other organizations cannot impersonate your emails, and company domain whitelisting applies to both password and SSO logins. Set <code>PASSWORD_LOGIN=false</code> to turn off email and password sign-in for the whole server.</p>
         </details>
         <details class="faq-item">
           <summary>How do upgrades work?</summary>

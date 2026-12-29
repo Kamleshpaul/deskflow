@@ -13,11 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only for the invited address.
 - A mail server per company in **Admin → Email**. Its invitations and booking confirmations go through
   that SMTP server; other companies are not affected.
+- `PASSWORD_LOGIN=false` in `.env` allows only Google and Microsoft sign-in, for every company on the
+  server.
 
 ### Changed
 
-- Upgraded to `laravel-rust` 0.5. `laravel-rust-socialite-providers` has no release for it yet, so
-  `vendor/` holds a copy of its 0.3.0 that depends on 0.5.
+- Upgraded to `laravel-rust` 0.7.
+- Too many failed logins now show how long to wait on the login form, instead of an error page.
 - The login and registration limits count an IPv6 `/64` network as one address, so switching addresses
   inside it no longer resets them.
 - Scrolling over a room map moves the page. Hold Ctrl or ⌘ while scrolling to zoom, or pinch.

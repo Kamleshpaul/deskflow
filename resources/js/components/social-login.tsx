@@ -1,4 +1,7 @@
+import { usePage } from '@inertiajs/react';
+
 import { Button } from '@/components/ui/button';
+import type { SharedProps } from '@/types/auth';
 
 export type SocialProvider = 'google' | 'azure';
 
@@ -40,8 +43,14 @@ const details = {
 
 /** "Continue with …" buttons for the providers the server has credentials for. */
 export default function SocialLogin({ providers }: { providers: SocialProvider[] }) {
+    const { passwordLogin } = usePage<SharedProps>().props;
+
     if (providers.length === 0) {
-        return null;
+        return passwordLogin ? null : (
+            <p className="text-sm text-muted-foreground">
+                No way to sign in is set up yet. Ask the person who runs this server to add Google or Microsoft sign-in.
+            </p>
+        );
     }
 
     return (
@@ -59,11 +68,13 @@ export default function SocialLogin({ providers }: { providers: SocialProvider[]
                     );
                 })}
             </div>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="h-px flex-1 bg-border" />
-                or use your email
-                <span className="h-px flex-1 bg-border" />
-            </div>
+            {passwordLogin && (
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="h-px flex-1 bg-border" />
+                    or use your email
+                    <span className="h-px flex-1 bg-border" />
+                </div>
+            )}
         </div>
     );
 }
