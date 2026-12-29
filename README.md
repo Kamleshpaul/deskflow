@@ -307,7 +307,7 @@ The project is early (0.x) and actively developed.
 | Layer          | Choice                                                                      |
 | -------------- | --------------------------------------------------------------------------- |
 | Language       | Rust (edition 2024, rustc 1.99+)                                             |
-| Backend        | [Laravel for Rust](https://laravel.com/rust/docs) 0.4 (Axum + Tokio)         |
+| Backend        | [Laravel for Rust](https://laravel.com/rust/docs) 0.7 (Axum + Tokio)         |
 | Database       | SQLite in WAL mode (`storage/app/database.sqlite`)                           |
 | Frontend       | Inertia v3 · React 19 · TypeScript 5.9                                       |
 | Styling        | Tailwind CSS v4 · shadcn/ui (Radix) · lucide-react                           |
@@ -858,7 +858,7 @@ lock both rows before checking for conflicts). MySQL also has no partial indexes
 ### Cutting a release
 
 1. Bump `version` in `Cargo.toml` and add a `## [x.y.z]` section to `CHANGELOG.md`.
-2. Tag and push it: `git tag v0.4.0 && git push origin v0.4.0`.
+2. Tag and push it: `git tag v0.5.0 && git push origin v0.5.0`.
 3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
    GitHub Releases. The release notes are that version's `CHANGELOG.md` section, followed by

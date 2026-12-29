@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+A release about running DeskFlow for a real company: invite people by email, send mail through your own
+server, let people sign in with Google or Microsoft only, and a long list of booking and report fixes.
+
+### Upgrading from 0.4.0
+
+- Stop DeskFlow and back up `.env` and `storage/` together, then extract this release over the old
+  folder and start it again. The migrations run on their own.
+- The update cancels upcoming bookings still held by members who were removed earlier, so those seats
+  are free again. Past bookings are kept.
+- Google and Microsoft sign-in keep their settings, callback URLs and linked accounts.
+- If your `.env` sets `ASSET_URL`, pages now load their CSS and JavaScript from it. Remove it unless you
+  use a CDN.
+
 ### Added
 
 - Invite people by email in **Admin → Members**, as a member or an admin. The link works for 7 days and
@@ -250,7 +265,8 @@ First public snapshot: a working multi-tenant desk-booking app.
 - Feature test suite covering auth, tenancy, office hierarchy, bookings, floor plans, realtime,
   timezones and models, plus a CI workflow for Rust and frontend checks.
 
-[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.1.0...v0.2.0
