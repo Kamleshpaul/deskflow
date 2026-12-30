@@ -29,5 +29,7 @@ export interface SharedProps {
     currentLocationId: number | null;
     /** False when the server only allows Google and Microsoft sign-in. */
     passwordLogin: boolean;
+    /** False when an invitation is the only way to get a new account. */
+    signup: boolean;
     reverb: ReverbConfig;
 }

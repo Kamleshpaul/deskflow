@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::http::handlers::company_scope::CompanyOffice;
 use crate::http::middleware::CurrentCompany;
-use crate::models::{Booking, BookingStatus, User};
+use crate::models::{Booking, BookingStatus, CompanySettings, User};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -65,7 +65,11 @@ pub async fn index(
         tab: Some(tab.as_str().to_owned()),
     };
 
-    let (office, mut page) = tokio::try_join!(CompanyOffice::load(current.company.id), query.paginate(10))?;
+    let (office, rules, mut page) = tokio::try_join!(
+        CompanyOffice::load(current.company.id),
+        CompanySettings::rules_for(current.company.id),
+        query.paginate(10),
+    )?;
     // Cancelling the only booking on the last page leaves that page behind; show the new last one.
     if page.current_page() > page.last_page() {
         page = query.paginate(10).page(page.last_page()).await?;
@@ -92,7 +96,8 @@ pub async fn index(
                 .and_then(|seat| office.location_of_room(seat.room_id))
                 .map(|location| location.name.clone())
                 .unwrap_or_default(),
-            "canCancel": booking.status == BookingStatus::Booked && booking.ends_at > now,
+            "canCancel": booking.status == BookingStatus::Booked
+                && (booking.ends_at > now || rules.allow_past),
         })
     });
 

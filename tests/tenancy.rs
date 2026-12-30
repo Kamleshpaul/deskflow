@@ -1,6 +1,6 @@
 use app::models::{
-    Booking, BookingSeries, BookingSlot, BookingStatus, Company, CompanySettings, Location, Membership, Role, Seat,
-    User, weekdays,
+    Booking, BookingSeries, BookingSlot, BookingStatus, Company, CompanySettings, FavoriteSeat, Location, Membership,
+    Role, Seat, User, weekdays,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -572,6 +572,46 @@ async fn a_day_booked_at_an_old_company_does_not_block_the_new_one(_app: Applica
     .await?;
 
     Booking::book(&demo.member, &demo.seats[0], day).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn leaving_a_company_clears_your_starred_seats(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    create!(FavoriteSeat {
+        user: &demo.member,
+        seat: &demo.seats[0],
+    })
+    .await?;
+    let membership = Membership::find_for(demo.member.id, demo.company.id)
+        .await?
+        .expect("member membership");
+
+    app.delete(format!("/admin/members/{}", membership.id))
+        .acting_as(&demo.admin)
+        .await
+        .assert_redirect();
+
+    assert_eq!(FavoriteSeat::count_for_user(demo.member.id).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_admins_removing_each_other_leave_one_behind(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let other = User::factory().create().await?;
+    let second = support::join(&demo.company, &other, Role::Admin).await?;
+    let first = Membership::find_for(demo.admin.id, demo.company.id)
+        .await?
+        .expect("admin membership");
+
+    // Both requests got past the admin check before either changed anything.
+    assert!(second.remove().await?.is_some());
+    assert!(first.remove().await?.is_none());
+
+    app.get("/admin/members").acting_as(&demo.admin).await.assert_ok();
 
     Ok(())
 }

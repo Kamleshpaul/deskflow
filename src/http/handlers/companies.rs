@@ -8,6 +8,7 @@ use laravel::time::{Dates, ToSpan, civil::Date};
 use laravel::validation::invalid;
 use serde_json::json;
 
+use crate::config::services::SignIn;
 use crate::http::handlers::company_scope::{self, CompanyOffice};
 use crate::http::handlers::{favorite_seats, room_maps};
 use crate::http::middleware::CurrentCompany;
@@ -363,6 +364,9 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     if Membership::of_user(user.id).await?.is_some() {
         invalid!(name => "You already belong to a company.");
+    }
+    if !laravel::config().section::<SignIn>().signup {
+        invalid!(name => "New companies can't be created here. Join one with an invitation or an invite code.");
     }
 
     let company = laravel::db::transaction(async |_| -> laravel::Result<Company> {

@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { Building2, LoaderCircle, Ticket } from 'lucide-react';
 import type { FormEvent } from 'react';
 
@@ -8,8 +8,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/utils';
+import type { SharedProps } from '@/types/auth';
 
 export default function Onboarding() {
+    const { signup } = usePage<SharedProps>().props;
     const createForm = useForm({ name: '' });
     const joinForm = useForm({ invite_code: '' });
 
@@ -29,47 +32,53 @@ export default function Onboarding() {
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
                 <PageHeader
                     title="Welcome to DeskFlow"
-                    description="Create a company to start laying out your offices, or join an existing one with an invite code."
+                    description={
+                        signup
+                            ? 'Create a company to start laying out your offices, or join an existing one with an invite code.'
+                            : 'Join your company with an invite code, or open the invitation link your admin sent you.'
+                    }
                 />
-                <div className="grid gap-4 md:grid-cols-2">
-                    <Card>
-                        <form onSubmit={createCompany} className="flex h-full flex-col">
-                            <CardHeader>
-                                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                    <Building2 className="size-5" />
-                                </div>
-                                <CardTitle>Create a company</CardTitle>
-                                <CardDescription>
-                                    Start a fresh workspace for your team. You become the first admin.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="flex flex-1 flex-col gap-2">
-                                <Label htmlFor="company-name">Company name</Label>
-                                <Input
-                                    id="company-name"
-                                    value={createForm.data.name}
-                                    placeholder="Acme Inc."
-                                    autoComplete="organization"
-                                    aria-invalid={Boolean(createForm.errors.name)}
-                                    onChange={(event) => createForm.setData('name', event.target.value)}
-                                />
-                                {createForm.errors.name && (
-                                    <p className="text-sm text-destructive">{createForm.errors.name}</p>
-                                )}
-                            </CardContent>
-                            <CardFooter>
-                                <Button type="submit" className="w-full" disabled={createForm.processing}>
-                                    {createForm.processing ? (
-                                        <>
-                                            <LoaderCircle className="animate-spin" /> Creating…
-                                        </>
-                                    ) : (
-                                        'Create company'
+                <div className={cn('grid gap-4', signup && 'md:grid-cols-2')}>
+                    {signup && (
+                        <Card>
+                            <form onSubmit={createCompany} className="flex h-full flex-col">
+                                <CardHeader>
+                                    <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                        <Building2 className="size-5" />
+                                    </div>
+                                    <CardTitle>Create a company</CardTitle>
+                                    <CardDescription>
+                                        Start a fresh workspace for your team. You become the first admin.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="flex flex-1 flex-col gap-2">
+                                    <Label htmlFor="company-name">Company name</Label>
+                                    <Input
+                                        id="company-name"
+                                        value={createForm.data.name}
+                                        placeholder="Acme Inc."
+                                        autoComplete="organization"
+                                        aria-invalid={Boolean(createForm.errors.name)}
+                                        onChange={(event) => createForm.setData('name', event.target.value)}
+                                    />
+                                    {createForm.errors.name && (
+                                        <p className="text-sm text-destructive">{createForm.errors.name}</p>
                                     )}
-                                </Button>
-                            </CardFooter>
-                        </form>
-                    </Card>
+                                </CardContent>
+                                <CardFooter>
+                                    <Button type="submit" className="w-full" disabled={createForm.processing}>
+                                        {createForm.processing ? (
+                                            <>
+                                                <LoaderCircle className="animate-spin" /> Creating…
+                                            </>
+                                        ) : (
+                                            'Create company'
+                                        )}
+                                    </Button>
+                                </CardFooter>
+                            </form>
+                        </Card>
+                    )}
                     <Card>
                         <form onSubmit={joinCompany} className="flex h-full flex-col">
                             <CardHeader>

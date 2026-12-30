@@ -1,5 +1,7 @@
 use app::events::BookingCreated;
-use app::models::{Booking, BookingStatus, Building, Company, CompanySettings, Location, Role, Room, Seat, User};
+use app::models::{
+    Booking, BookingError, BookingStatus, Building, Company, CompanySettings, Location, Role, Room, Seat, User,
+};
 use laravel::event;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -586,6 +588,58 @@ async fn a_page_past_the_end_shows_the_last_page_of_bookings(app: Application) -
         .assert_inertia()
         .has_count("bookings.data", 10)
         .equals("bookings.current_page", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_seat_switched_off_after_the_page_loaded_cannot_be_booked(_app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut saved = demo.seats[0].clone();
+    update!(saved { is_active: false }).await?;
+
+    let error = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1))
+        .await
+        .expect_err("the seat is off");
+    assert!(matches!(
+        error.downcast_ref::<BookingError>(),
+        Some(BookingError::SeatInactive)
+    ));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn hand_edited_filters_never_break_a_page(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let room = format!("/rooms/{}", demo.room.id);
+    let requests = [
+        (&demo.member, "/dashboard?room=18446744073709551615".to_owned()),
+        (&demo.member, "/dashboard?date=9999-12-31".to_owned()),
+        (&demo.member, "/dashboard?date=-009999-01-01".to_owned()),
+        (&demo.member, "/book?date=9999-12-31".to_owned()),
+        (&demo.member, "/book?date=-009999-01-01".to_owned()),
+        (&demo.member, format!("{room}?date=9999-12-31")),
+        (&demo.member, format!("{room}?date=-009999-01-01")),
+        (&demo.member, "/my-bookings?page=18446744073709551615".to_owned()),
+        (&demo.admin, "/admin/reports?to=-009999-01-01".to_owned()),
+        (
+            &demo.admin,
+            "/admin/reports?from=-009999-01-01&to=9999-12-31".to_owned(),
+        ),
+        (&demo.admin, "/admin/reports?from=9999-12-31".to_owned()),
+        (&demo.admin, "/admin/bookings?room_id=18446744073709551615".to_owned()),
+        (&demo.admin, "/admin/bookings?user=%25%27%22".to_owned()),
+    ];
+
+    let mut broken = Vec::new();
+    for (user, path) in requests {
+        let status = app.get(&path).acting_as(user).await.status().as_u16();
+        if status >= 500 {
+            broken.push((path, status));
+        }
+    }
+    assert!(broken.is_empty(), "{broken:?}");
 
     Ok(())
 }

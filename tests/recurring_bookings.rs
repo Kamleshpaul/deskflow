@@ -1,6 +1,7 @@
-use app::models::{Booking, BookingSeries, BookingSlot, BookingStatus, Company, weekdays};
+use app::jobs::SendBookingConfirmation;
+use app::models::{Booking, BookingSeries, BookingSlot, BookingStatus, Company, CompanySettings, weekdays};
 use laravel::mail::{self, Message};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 
@@ -237,6 +238,42 @@ async fn a_weekly_repeat_sends_one_email(_app: Application) -> laravel::Result<(
     // Every day was taken, so there is nothing to confirm.
     assert_eq!(every_week(2).await?.booked, 0);
     mail.assert_sent_times::<Message>(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeat_cannot_start_centuries_ago(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut settings = CompanySettings::for_company(demo.company.id).await?.expect("settings");
+    update!(settings { allow_past: true }).await?;
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .form([
+            ("seat_id", demo.seats[0].id.to_string()),
+            ("date", "1500-01-01".to_owned()),
+            ("repeat_weekly", "1".to_owned()),
+            ("weekdays_mask", weekdays::MONDAY.to_string()),
+            ("ends_on", support::next_weekday(1).to_string()),
+        ])
+        .await
+        .assert_invalid(&["ends_on"]);
+    assert_eq!(Booking::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_booking_cancelled_before_its_email_sends_none(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut booking = Booking::book(&demo.member, &demo.seats[0], support::next_weekday(1)).await?;
+    booking.cancel().await?;
+    let mail = mail::fake();
+
+    app.job(SendBookingConfirmation { booking }).await.assert_succeeded();
+
+    mail.assert_nothing_sent();
 
     Ok(())
 }

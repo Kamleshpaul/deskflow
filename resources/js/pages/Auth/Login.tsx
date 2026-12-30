@@ -12,7 +12,7 @@ import AuthLayout from '@/layouts/AuthLayout';
 import type { SharedProps } from '@/types/auth';
 
 export default function Login({ socialProviders }: { socialProviders: SocialProvider[] }) {
-    const { passwordLogin } = usePage<SharedProps>().props;
+    const { passwordLogin, signup } = usePage<SharedProps>().props;
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -85,12 +85,17 @@ export default function Login({ socialProviders }: { socialProviders: SocialProv
                             )}
                         </Button>
                     </form>
-                    <p className="mt-6 text-center text-sm text-muted-foreground">
-                        Don&apos;t have an account?{' '}
-                        <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
-                            Create one
-                        </Link>
-                    </p>
+                    {signup && (
+                        <p className="mt-6 text-center text-sm text-muted-foreground">
+                            Don&apos;t have an account?{' '}
+                            <Link
+                                href="/register"
+                                className="font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                                Create one
+                            </Link>
+                        </p>
+                    )}
                 </>
             )}
         </AuthLayout>

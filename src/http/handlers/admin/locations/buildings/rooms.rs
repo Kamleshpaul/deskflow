@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -154,24 +155,29 @@ pub async fn destroy(
     scope::ensure_building(&location, &building)?;
     scope::ensure_room(&building, &room)?;
 
-    let removal = scope::removal_for_rooms(&[room.id]).await?;
+    let removal = db::transaction(async |_| -> laravel::Result<_> {
+        let removal = scope::removal_for_rooms(&[room.id]).await?;
 
-    match removal {
-        Removal::Blocked => {
-            inertia::flash("error", removal.message("This room"))?;
-            return Ok(redirect!(index, location = &location, building = &building));
+        match removal {
+            Removal::Blocked => {}
+            Removal::Archived => scope::archive_rooms(&[room.id]).await?,
+            Removal::Deleted => room.clone().delete().await?,
         }
-        // The plan image stays with an archived room; only a deleted one gives it up.
-        Removal::Archived => scope::archive_rooms(&[room.id]).await?,
-        Removal::Deleted => {
-            let plan_path = room.plan_path.clone();
 
-            room.delete().await?;
+        Ok(removal)
+    })
+    .await?;
 
-            if let Some(path) = plan_path {
-                storage::disk("public")?.delete(&path).await?;
-            }
-        }
+    if removal == Removal::Blocked {
+        inertia::flash("error", removal.message("This room"))?;
+        return Ok(redirect!(index, location = &location, building = &building));
+    }
+
+    // The plan image stays with an archived room; only a deleted one gives it up.
+    if removal == Removal::Deleted
+        && let Some(path) = &room.plan_path
+    {
+        storage::disk("public")?.delete(path).await?;
     }
 
     inertia::flash("success", removal.message("Room"))?;

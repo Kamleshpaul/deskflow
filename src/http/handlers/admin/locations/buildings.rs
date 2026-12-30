@@ -154,21 +154,30 @@ pub async fn destroy(current: CurrentCompany, location: Location, building: Buil
     scope::ensure_location(&current, &location)?;
     scope::ensure_building(&location, &building)?;
 
-    let room_ids = scope::room_ids_in_buildings(&[building.id]).await?;
-    let removal = scope::removal_for_rooms(&room_ids).await?;
+    let (removal, plans) = db::transaction(async |_| -> laravel::Result<_> {
+        let room_ids = scope::room_ids_in_buildings(&[building.id]).await?;
+        let removal = scope::removal_for_rooms(&room_ids).await?;
+        let mut plans = Vec::new();
 
-    match removal {
-        Removal::Blocked => {
-            inertia::flash("error", removal.message("This building"))?;
-            return Ok(redirect!(index, location = &location));
+        match removal {
+            Removal::Blocked => {}
+            Removal::Archived => scope::archive_buildings(&[building.id]).await?,
+            Removal::Deleted => {
+                plans = scope::plan_paths(&room_ids).await?;
+                building.clone().delete().await?;
+            }
         }
-        Removal::Archived => scope::archive_buildings(&[building.id]).await?,
-        Removal::Deleted => {
-            let plans = scope::plan_paths(&room_ids).await?;
-            building.delete().await?;
-            scope::delete_plans(&plans).await?;
-        }
+
+        Ok((removal, plans))
+    })
+    .await?;
+
+    if removal == Removal::Blocked {
+        inertia::flash("error", removal.message("This building"))?;
+        return Ok(redirect!(index, location = &location));
     }
+
+    scope::delete_plans(&plans).await?;
 
     inertia::flash("success", removal.message("Building"))?;
 

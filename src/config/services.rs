@@ -12,6 +12,25 @@ pub struct SignIn {
     /// Off leaves only the Google and Microsoft buttons.
     #[env("PASSWORD_LOGIN", default = true)]
     pub password_login: bool,
+    /// Off leaves invitations as the only way to get a new account.
+    #[env("SIGNUP", default = true)]
+    pub signup: bool,
+}
+
+/// The reverse proxies whose `X-Forwarded-*` headers are believed, separated by commas.
+#[derive(Debug, Clone, Section)]
+pub struct Proxies {
+    #[env("TRUSTED_PROXIES", default = "")]
+    pub trusted: String,
+}
+
+impl Proxies {
+    pub fn addresses(&self) -> impl Iterator<Item = &str> {
+        self.trusted
+            .split(',')
+            .map(str::trim)
+            .filter(|address| !address.is_empty())
+    }
 }
 
 /// The Microsoft Entra tenant whose accounts may sign in.

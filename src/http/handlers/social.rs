@@ -3,9 +3,10 @@ use laravel::auth::social;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
-use crate::config::services::Microsoft;
+use crate::config::services::{Microsoft, SignIn};
 use crate::http::handlers::companies;
-use crate::models::{Membership, User};
+use crate::http::middleware::ensure_signup::INVITATION_ONLY;
+use crate::models::{Invitation, Membership, User};
 use crate::social::{GOOGLE, MICROSOFT};
 
 /// The providers the login and register pages offer.
@@ -50,10 +51,9 @@ pub async fn callback(Params(provider): Params<String>, auth: Auth<User>) -> lar
         }
     };
 
-    let Some(user) = find_or_create_user(&profile).await? else {
-        return Ok(back_to_login(
-            "We couldn't confirm that account's email address. Use your work account or your password.",
-        ));
+    let user = match find_or_create_user(&profile).await? {
+        Ok(user) => user,
+        Err(refusal) => return Ok(back_to_login(refusal)),
     };
 
     if let Some(company) = Membership::company_refusing(&user).await? {
@@ -69,17 +69,19 @@ fn back_to_login(message: impl Into<String>) -> Redirect {
     Redirect::to("/login").with("error", message.into())
 }
 
-/// Returns `None` when the account is new here and its email address can't be trusted.
-async fn find_or_create_user(profile: &social::User) -> laravel::Result<Option<User>> {
+/// The user behind a provider's account, or what to tell someone who can't have one.
+async fn find_or_create_user(profile: &social::User) -> laravel::Result<Result<User, &'static str>> {
     let provider = profile.provider.as_str();
     let linked = User::first_where(User::provider.eq(provider) & User::provider_id.eq(&profile.id)).await?;
 
-    if linked.is_some() {
-        return Ok(linked);
+    if let Some(user) = linked {
+        return Ok(Ok(user));
     }
 
     let Some(email) = trusted_email(profile) else {
-        return Ok(None);
+        return Ok(Err(
+            "We couldn't confirm that account's email address. Use your work account or your password.",
+        ));
     };
 
     if let Some(mut user) = User::first_where(User::email.eq(&email)).await? {
@@ -101,7 +103,11 @@ async fn find_or_create_user(profile: &social::User) -> laravel::Result<Option<U
             .await?;
         }
 
-        return Ok(Some(user));
+        return Ok(Ok(user));
+    }
+
+    if !laravel::config().section::<SignIn>().signup && !Invitation::is_open_for(&email).await? {
+        return Ok(Err(INVITATION_ONLY));
     }
 
     let user = create!(User {
@@ -113,7 +119,7 @@ async fn find_or_create_user(profile: &social::User) -> laravel::Result<Option<U
     })
     .await?;
 
-    Ok(Some(user))
+    Ok(Ok(user))
 }
 
 /// The profile's email address, when the provider is an authority on who owns it.

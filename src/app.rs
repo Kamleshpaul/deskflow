@@ -40,7 +40,10 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            // Not the forwarded host: many proxies pass on whatever the client sent.
+            middleware.trust_proxies(config.section::<services::Proxies>().addresses());
+            middleware.trust_forwarded_headers(["X-Forwarded-For", "X-Forwarded-Proto"]);
             // DeskFlow is self-hosted: people open it on localhost, 127.0.0.1 or a LAN address,
             // so there is no single canonical host to pin. A release runs in production mode,
             // where the default (APP_URL only) would reject every address but localhost.

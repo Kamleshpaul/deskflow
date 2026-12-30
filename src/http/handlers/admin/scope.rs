@@ -163,7 +163,8 @@ pub async fn delete_plans(paths: &[String]) -> laravel::Result<()> {
     Ok(())
 }
 
-/// How these rooms may go: not while bookings are still to come, archived when they have
+/// How these rooms may go. Call it in the transaction that removes them, so nobody can book a seat
+/// in between: not while bookings are still to come, archived when they have
 /// booking history, and deleted outright otherwise.
 pub async fn removal_for_rooms(room_ids: &[u64]) -> laravel::Result<Removal> {
     let seat_ids = seat_ids_on(room_ids).await?;

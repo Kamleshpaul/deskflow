@@ -14,6 +14,11 @@ pub struct SendBookingConfirmation {
 #[job(queue = "bookings", tries = 3, backoff = [10.seconds(), 1.minutes()])]
 impl SendBookingConfirmation {
     async fn handle(self) -> laravel::Result<()> {
+        // Cancelled again before the email went out.
+        if self.booking.status == BookingStatus::Cancelled {
+            return Ok(());
+        }
+
         let user = User::find_or_fail(self.booking.user_id).await?;
         let seat = Seat::find_or_fail(self.booking.seat_id).await?;
         let room = Room::find_or_fail(seat.room_id).await?;

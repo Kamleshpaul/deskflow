@@ -473,6 +473,9 @@ development:
 | `REVERB_SCHEME`         | `http`                                                  | `http` locally, `https` behind TLS                              |
 | `FILESYSTEM_DISK`       | `local`                                                 | Default disk; room plans use the `public` disk                |
 | `MAIL_MAILER`           | `log`                                                   | Mailer for companies without their own SMTP server; `log` sends nothing |
+| `PASSWORD_LOGIN`        | `true`                                                  | `false` allows only Google and Microsoft sign-in               |
+| `SIGNUP`                | `true`                                                  | `false` allows new accounts by email invitation only           |
+| `TRUSTED_PROXIES`       | *(empty)*                                               | Addresses or networks of your reverse proxy, separated by commas |
 | `INERTIA_SSR`           | `false`                                                 | Server-side rendering toggle                                   |
 
 The server shares `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` with the
@@ -505,6 +508,15 @@ signed in stays signed in.
 
 Password sign-ups don't verify the email address, so someone with your invite code could register an
 address on an allowed domain that isn't theirs. Keep the invite code private.
+
+### Turning off sign-up
+
+Set `SIGNUP=false` and restart to stop strangers from creating accounts. Create your own account and
+company first, because it applies to everyone:
+
+- The register page closes, and Google or Microsoft only lets in people who already have an account.
+- People an admin invites by email can still create their account, with a password or with a provider.
+- Nobody can create another company. Existing accounts can still join one with its invite code.
 
 ### Email
 
@@ -833,7 +845,9 @@ The app is a single Rust binary plus the built frontend assets.
    `APP_URL`, matching Reverb credentials, and a `DATABASE_URL` that points at a persistent SQLite file
    with the WAL parameters (`journal_mode=wal&synchronous=normal&busy_timeout=5000`).
 3. **Run three services** (systemd, Supervisord, containers, …):
-   - `./target/release/deskflow serve` behind a reverse proxy that terminates TLS;
+   - `./target/release/deskflow serve` behind a reverse proxy that terminates TLS. Set
+     `TRUSTED_PROXIES` to the proxy's address (`127.0.0.1` on the same machine), and have the proxy set
+     `X-Forwarded-For` and `X-Forwarded-Proto`. Without it, all visitors share one rate limit;
    - `./target/release/deskflow queue:work --queue=bookings,default` for the queue;
    - `./target/release/deskflow reverb:start` for WebSockets (or point Echo at a hosted
      Pusher-compatible service).

@@ -43,7 +43,7 @@ impl ReportFilters {
     /// The window the report covers. Defaults to the last 30 days ending today.
     pub fn range(&self, today: Date) -> ReportRange {
         let end = self.to.unwrap_or(today);
-        let start = self.from.unwrap_or_else(|| end.minus(29.days()));
+        let start = self.from.unwrap_or_else(|| end.checked_sub(29.days()).unwrap_or(end));
 
         ReportRange::new(start, end, self.weekdays_only.unwrap_or(0) != 0)
     }

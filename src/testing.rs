@@ -27,7 +27,9 @@ pub fn configure() -> ApplicationBuilder {
             ("REVERB_APP_SECRET", "deskflow-test-secret"),
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
+            ("SIGNUP", "true"),
             ("SMS_SENDER", "log"),
+            ("TRUSTED_PROXIES", ""),
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()

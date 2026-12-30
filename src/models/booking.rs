@@ -113,6 +113,11 @@ impl BookingSlot {
 
         Ok((at(start)?, at(end)?))
     }
+
+    /// Whether this slot has already ended on `date` in the named timezone.
+    pub fn is_over(self, date: Date, timezone: &str) -> laravel::Result<bool> {
+        Ok(self.window(date, timezone)?.1 <= laravel::now().timestamp())
+    }
 }
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -120,6 +125,9 @@ pub enum BookingError {
     #[error("You cannot book a seat on a past date.")]
     #[status(422)]
     PastDate,
+    #[error("That part of the day is already over.")]
+    #[status(422)]
+    SlotOver,
     #[error("Bookings are not allowed on {weekday}.")]
     #[status(422)]
     WeekdayNotAllowed { weekday: String },
@@ -163,6 +171,11 @@ impl Booking {
         series_id: Option<u64>,
     ) -> laravel::Result<Booking> {
         db::transaction_with_attempts(3, async |_| {
+            // Read again: an admin may have switched it off or removed it since the page loaded.
+            let Some(seat) = Seat::find(seat.id).await?.filter(|seat| seat.archived_at.is_none()) else {
+                return Err(BookingError::SeatInactive.into());
+            };
+            let seat = &seat;
             let room = Room::find_or_fail(seat.room_id).await?;
             let building = Building::find_or_fail(room.building_id).await?;
             let location = Location::find_or_fail(building.location_id).await?;
@@ -172,6 +185,9 @@ impl Booking {
             // The building's own today: a seat in New York and one in London can be a day apart.
             Booking::validate_date(date, building.today(), &rules)?;
             Booking::validate_slot(slot, &rules)?;
+            if !rules.allow_past && slot.is_over(date, &building.timezone)? {
+                return Err(BookingError::SlotOver.into());
+            }
 
             if !seat.is_active {
                 return Err(BookingError::SeatInactive.into());

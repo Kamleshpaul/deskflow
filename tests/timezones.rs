@@ -1,4 +1,4 @@
-use app::models::{Booking, BookingSlot, BookingStatus, Building, Seat};
+use app::models::{Booking, BookingError, BookingSlot, BookingStatus, Building, CompanySettings, Seat};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -206,6 +206,41 @@ async fn correcting_a_buildings_timezone_moves_its_bookings(app: Application) ->
     assert_eq!(booking.ends_at, utc(2026, 1, 16, 5)?);
     assert_eq!(booking.updated_at, touched, "it isn't new activity");
     assert_eq!(Booking::find_or_fail(half.id).await?.starts_at, utc(2026, 1, 15, 5)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_half_day_that_is_over_cannot_be_booked_or_moved(app: Application) -> laravel::Result<()> {
+    let demo = support::demo().await?;
+    let mut settings = CompanySettings::for_company(demo.company.id).await?.expect("settings");
+    update!(settings { half_day_slots: true }).await?;
+    let day = date(2026, 1, 15);
+
+    app.travel_to(utc(2026, 1, 15, 9)?);
+    let morning = Booking::book_slot(&demo.member, &demo.seats[0], day, BookingSlot::Morning).await?;
+
+    app.travel_to(utc(2026, 1, 15, 15)?);
+    let error = Booking::book_slot(&demo.admin, &demo.seats[1], day, BookingSlot::Morning)
+        .await
+        .expect_err("the morning is over");
+    assert!(matches!(
+        error.downcast_ref::<BookingError>(),
+        Some(BookingError::SlotOver)
+    ));
+
+    app.post("/bookings")
+        .acting_as(&demo.member)
+        .json(json!({
+            "seat_id": demo.seats[1].id,
+            "date": day,
+            "slot": "afternoon",
+            "replaces": morning.id,
+        }))
+        .await;
+    assert_eq!(Booking::find_or_fail(morning.id).await?.status, BookingStatus::Booked);
+
+    Booking::book_slot(&demo.admin, &demo.seats[1], day, BookingSlot::Afternoon).await?;
 
     Ok(())
 }

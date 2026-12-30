@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `SIGNUP=false` in `.env` stops new accounts and new companies on the server. People an admin invites by
+  email can still join.
+- `TRUSTED_PROXIES` in `.env` names the reverse proxy in front of DeskFlow. Set it if you use one.
+
+### Changed
+
+- "Past" in **My bookings** offers to cancel a booking when the company allows booking past days.
+
+### Fixed
+
+- A morning that is already over can no longer be booked, or given up by moving its booking.
+- Two admins removing or demoting each other at the same moment could leave a company without an admin.
+- A seat booked while an admin was switching it off or removing its room could end up with a booking.
+- Leaving a company clears your starred seats, which used to count towards the limit in the next one.
+- A booking cancelled right away no longer sends its confirmation email.
+- A report whose end date is thousands of years ago no longer shows an error page.
+
+### Security
+
+- Behind a reverse proxy, every visitor shared one rate limit, so one person could block sign-ups for
+  everyone. Set `TRUSTED_PROXIES` to fix it.
+- Where booking past days is allowed, a weekly repeat starting centuries ago could keep the server busy.
+  A repeat now covers at most a year.
+- Updated npm packages with known vulnerabilities.
+
 ## [0.5.0] - 2026-12-29
 
 A release about running DeskFlow for a real company: invite people by email, send mail through your own

@@ -154,6 +154,7 @@ impl BookingSeries {
 fn skip_reason(error: &BookingError) -> &'static str {
     match error {
         BookingError::PastDate => "past date",
+        BookingError::SlotOver => "already over",
         BookingError::WeekdayNotAllowed { .. } => "weekday not allowed",
         BookingError::TooFarAhead { .. } => "too far ahead",
         BookingError::SeatInactive => "seat inactive",

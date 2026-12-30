@@ -128,6 +128,9 @@ pub async fn summaries(
 
             let available = if seat.is_active {
                 available_slots(&seat_slots, &my_slots, rules.half_day_slots)
+                    .into_iter()
+                    .filter(|slot| rules.allow_past || !slot.is_over(date, &building.timezone).unwrap_or(true))
+                    .collect()
             } else {
                 Vec::new()
             };

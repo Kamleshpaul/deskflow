@@ -150,9 +150,13 @@ connects back to the host it loaded the page from, so WebSockets work over the L
 8080 reachable as well. `SERVER_HOST=0.0.0.0` in `.env` does the same as `--host 0.0.0.0`.
 
 DeskFlow has no HTTPS of its own; put it behind a TLS reverse proxy (Caddy, nginx, Traefik) if you
-expose it beyond a trusted network. When the proxy is on another machine, configure the app's
-`trust_proxies` middleware (in `src/app.rs`) with the proxy addresses so client IPs and `https://`
-URLs are right; a same-machine proxy usually needs no change.
+expose it beyond a trusted network. Set `TRUSTED_PROXIES` in `.env` to the proxy's address, such as
+`127.0.0.1` when it runs on the same machine, and `APP_URL` to the `https://` address. The proxy must
+set `X-Forwarded-For` and `X-Forwarded-Proto`. Otherwise every visitor looks like the proxy and they
+all share one rate limit.
+
+On a public address, also set `SIGNUP=false` once your account and company exist, so only invited people
+can create an account.
 
 ## Realtime: one machine or many
 

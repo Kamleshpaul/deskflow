@@ -12,6 +12,8 @@ use crate::models::{
     Seat, User, today_in, weekdays,
 };
 
+const MAX_REPEAT_DAYS: i64 = 366;
+
 /// "Fri 18 Dec", the way the rest of the app writes a day.
 fn human_date(date: Date) -> String {
     date.strftime("%a %-d %b").to_string()
@@ -55,7 +57,7 @@ pub async fn store(
     }
 
     if let Some(old_id) = form.replaces {
-        return move_booking(&current, &user, &seat, form.date, slot, old_id).await;
+        return move_booking(&current, &user, &seat, &rules, form.date, slot, old_id).await;
     }
 
     match Booking::book_slot(&user, &seat, form.date, slot).await {
@@ -88,6 +90,7 @@ async fn move_booking(
     current: &CurrentCompany,
     user: &User,
     seat: &Seat,
+    rules: &BookingRules,
     date: Date,
     slot: BookingSlot,
     old_id: u64,
@@ -95,7 +98,9 @@ async fn move_booking(
     let mut old = Booking::find_or_fail(old_id).await?;
     company_scope::ensure_booking(current, &old)?;
 
-    if old.user_id != user.id || old.status != BookingStatus::Booked || old.date != date {
+    let is_over = old.ends_at <= laravel::now().timestamp() && !rules.allow_past;
+
+    if old.user_id != user.id || old.status != BookingStatus::Booked || old.date != date || is_over {
         inertia::flash("error", "That booking can't be moved.")?;
         return Ok(Redirect::back());
     }
@@ -176,6 +181,11 @@ async fn store_series(
 
     if ends_on < form.date {
         invalid!(ends_on => "The repeat must end on or after the first day.");
+    }
+
+    // Where past days can be booked, nothing else stops a repeat from starting centuries ago.
+    if i64::from((ends_on - form.date).get_days()) > MAX_REPEAT_DAYS {
+        invalid!(ends_on => "A repeat can cover at most a year.");
     }
 
     if ends_on > today.plus(rules.max_days_ahead.days()) {

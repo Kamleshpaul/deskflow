@@ -90,6 +90,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             locations,
             "currentLocationId" => current_location_id,
             "passwordLogin" => laravel::config().section::<SignIn>().password_login,
+            signup => laravel::config().section::<SignIn>().signup,
             reverb => json!({
                 "key": reverb_key,
                 "host": reverb_host,

@@ -41,6 +41,14 @@ impl Invitation {
             .await
     }
 
+    /// Whether anyone's invitation for this email address can still be accepted.
+    pub async fn is_open_for(email: &str) -> laravel::Result<bool> {
+        Invitation::query()
+            .filter(Invitation::email.eq(email) & Invitation::expires_at.gt(laravel::now()))
+            .exists()
+            .await
+    }
+
     pub fn is_for(&self, email: &str) -> bool {
         self.email.eq_ignore_ascii_case(email)
     }

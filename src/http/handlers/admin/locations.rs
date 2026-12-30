@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -148,31 +149,40 @@ pub async fn update(
 pub async fn destroy(current: CurrentCompany, mut location: Location) -> laravel::Result<Redirect> {
     scope::ensure_location(&current, &location)?;
 
-    let building_ids = Building::query()
-        .filter(Building::location_id.eq(location.id))
-        .pluck(Building::id)
-        .await?;
-    let room_ids = scope::room_ids_in_buildings(&building_ids).await?;
-    let removal = scope::removal_for_rooms(&room_ids).await?;
-
-    match removal {
-        Removal::Blocked => {
-            inertia::flash("error", removal.message("This location"))?;
-            return Ok(redirect!(index));
-        }
-        Removal::Archived => {
-            scope::archive_buildings(&building_ids).await?;
-            update!(location {
-                archived_at: laravel::now()
-            })
+    let (removal, plans) = db::transaction(async |_| -> laravel::Result<_> {
+        let building_ids = Building::query()
+            .filter(Building::location_id.eq(location.id))
+            .pluck(Building::id)
             .await?;
+        let room_ids = scope::room_ids_in_buildings(&building_ids).await?;
+        let removal = scope::removal_for_rooms(&room_ids).await?;
+        let mut plans = Vec::new();
+
+        match removal {
+            Removal::Blocked => {}
+            Removal::Archived => {
+                scope::archive_buildings(&building_ids).await?;
+                update!(location {
+                    archived_at: laravel::now()
+                })
+                .await?;
+            }
+            Removal::Deleted => {
+                plans = scope::plan_paths(&room_ids).await?;
+                location.clone().delete().await?;
+            }
         }
-        Removal::Deleted => {
-            let plans = scope::plan_paths(&room_ids).await?;
-            location.delete().await?;
-            scope::delete_plans(&plans).await?;
-        }
+
+        Ok((removal, plans))
+    })
+    .await?;
+
+    if removal == Removal::Blocked {
+        inertia::flash("error", removal.message("This location"))?;
+        return Ok(redirect!(index));
     }
+
+    scope::delete_plans(&plans).await?;
 
     inertia::flash("success", removal.message("Location"))?;
 

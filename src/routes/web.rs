@@ -12,6 +12,7 @@ use crate::http::handlers::{
 use crate::http::middleware::ensure_company_admin::ensure_company_admin;
 use crate::http::middleware::ensure_company_member::ensure_company_member;
 use crate::http::middleware::ensure_password_login::ensure_password_login;
+use crate::http::middleware::ensure_signup::ensure_signup;
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/dashboard");
@@ -31,10 +32,12 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
         route.post("/login", auth::login).middleware(ensure_password_login);
-        route.get("/register", auth::show_register);
-        route
-            .post("/register", auth::register)
-            .middleware((ensure_password_login, Throttle::per_minute(10).bucket("register")));
+        route.get("/register", auth::show_register).middleware(ensure_signup);
+        route.post("/register", auth::register).middleware((
+            ensure_signup,
+            ensure_password_login,
+            Throttle::per_minute(10).bucket("register"),
+        ));
         route.get("/login/service/{provider}", social::redirect);
         route.get("/login/service/{provider}/callback", social::callback);
     });

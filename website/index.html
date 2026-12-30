@@ -1205,7 +1205,7 @@ WantedBy=multi-user.target</code></pre>
         </details>
         <details class="faq-item">
           <summary>Can we expose DeskFlow to the public internet?</summary>
-          <p>Yes. Put it behind a TLS reverse proxy such as Caddy, nginx or Traefik. If the proxy runs on another host, configure <code>trust_proxies</code> in <code>src/app.rs</code>.</p>
+          <p>Yes. Put it behind a TLS reverse proxy such as Caddy, nginx or Traefik. Set <code>TRUSTED_PROXIES</code> in <code>.env</code> to the proxy's address, and <code>SIGNUP=false</code> so only people you invite can create an account.</p>
         </details>
         <details class="faq-item">
           <summary>How do Google and Microsoft sign-in work?</summary>
