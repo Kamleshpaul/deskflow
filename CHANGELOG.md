@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
+Close sign-up on a public server, run safely behind a reverse proxy, and a set of booking and security
+fixes. There is also a new [deployment and settings guide](https://deskflow.kamleshpaul.com/docs/).
+
+### Upgrading from 0.5.0
+
+- Stop DeskFlow and back up `.env` and `storage/` together, then extract this release over the old
+  folder and start it again.
+- If DeskFlow runs behind a reverse proxy, add `TRUSTED_PROXIES` to `.env` with the proxy's address, such
+  as `127.0.0.1` when it is on the same machine.
+
 ### Added
 
 - `SIGNUP=false` in `.env` stops new accounts and new companies on the server. People an admin invites by
@@ -25,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Leaving a company clears your starred seats, which used to count towards the limit in the next one.
 - A booking cancelled right away no longer sends its confirmation email.
 - A report whose end date is thousands of years ago no longer shows an error page.
+- The Windows instructions named a `-demo` option that does not exist. It is `--demo`.
 
 ### Security
 
@@ -292,7 +305,8 @@ First public snapshot: a working multi-tenant desk-booking app.
 - Feature test suite covering auth, tenancy, office hierarchy, bookings, floor plans, realtime,
   timezones and models, plus a CI workflow for Rust and frontend checks.
 
-[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Kamleshpaul/deskflow/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Kamleshpaul/deskflow/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Kamleshpaul/deskflow/compare/v0.2.0...v0.3.0

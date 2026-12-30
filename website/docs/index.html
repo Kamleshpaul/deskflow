@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deployment and settings | DeskFlow docs</title>
+<meta name="description" content="Install DeskFlow, run it as a service behind HTTPS, back it up, and change every .env setting. With copy-ready examples.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DeskFlow docs: deployment and settings">
+<meta property="og:description" content="Install, HTTPS, backups and every .env setting, with copy-ready examples.">
+<meta property="og:image" content="https://deskflow.kamleshpaul.com/share.jpg">
+<link rel="canonical" href="https://deskflow.kamleshpaul.com/docs/">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="header" id="header">
+  <div class="container header__inner">
+    <a class="brand" href="../" aria-label="DeskFlow home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/>
+          <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/>
+          <path d="M5 18v2"/><path d="M19 18v2"/>
+        </svg>
+      </span>
+      <span class="brand__name">DeskFlow</span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="Primary">
+      <a class="nav__link" href="../#booking">Booking</a>
+      <a class="nav__link" href="../#builder">Seat builder</a>
+      <a class="nav__link" href="../#admin">Admin</a>
+      <a class="nav__link" href="../#themes">Themes</a>
+      <a class="nav__link" href="../#performance">Performance</a>
+      <a class="nav__link" href="../#deploy">Deploy</a>
+      <a class="nav__link is-active" aria-current="page" href="./">Docs</a>
+      <a class="nav__link" href="../#faq">FAQ</a>
+    </nav>
+
+    <div class="header__actions">
+      <a class="header__github" href="https://github.com/Kamleshpaul/deskflow" target="_blank" rel="noopener noreferrer" aria-label="DeskFlow on GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.18-.02-2.14-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn btn--primary btn--sm" href="../#deploy">Download</a>
+      <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+        <svg class="ic-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <div class="container mobile-menu__inner">
+      <a href="../#booking">Booking</a>
+      <a href="../#builder">Seat builder</a>
+      <a href="../#admin">Admin</a>
+      <a href="../#themes">Themes</a>
+      <a href="../#performance">Performance</a>
+      <a href="../#deploy">Deploy</a>
+      <a href="./">Docs</a>
+      <a href="../#faq">FAQ</a>
+      <div class="mobile-menu__foot">
+        <a class="btn btn--secondary" href="https://github.com/Kamleshpaul/deskflow" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+        <a class="btn btn--primary" href="../#deploy">Download release</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container doc-layout">
+<nav class="doc-side" aria-label="On this page"><p>Deployment</p><ul><li><a href="#install">Install</a></li><li><a href="#service">Keep it running on a server</a></li><li><a href="#https">Use your own domain with HTTPS</a></li><li><a href="#backup">Back up and upgrade</a></li></ul><p>Settings</p><ul><li><a href="#change-env">Change a setting</a></li><li><a href="#recipes">Common changes</a></li><li><a href="#settings">All settings</a></li><li><a href="#trouble">Fix common problems</a></li></ul></nav>
+<main id="main" class="doc">
+<div class="doc-jump"><label for="doc-jump">On this page</label><select id="doc-jump"><optgroup label="Deployment"><option value="#install">Install</option><option value="#service">Keep it running on a server</option><option value="#https">Use your own domain with HTTPS</option><option value="#backup">Back up and upgrade</option></optgroup><optgroup label="Settings"><option value="#change-env">Change a setting</option><option value="#recipes">Common changes</option><option value="#settings">All settings</option><option value="#trouble">Fix common problems</option></optgroup></select></div>
+<h1>Deployment and settings</h1>
+<p class="section-lead">How to put DeskFlow on your own server, and how to change every setting in its <code>.env</code> file.</p>
+<section class="doc-sec" id="install" aria-labelledby="install-h">
+<h2 id="install-h">Install</h2>
+<p>Download the archive for your system from the <a class="inline-link" href="https://github.com/Kamleshpaul/deskflow/releases/latest" target="_blank" rel="noopener noreferrer">latest release</a>, extract it and start it. There is nothing else to install.</p>
+<h3>Linux and macOS</h3>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c1" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c1" tabindex="0"><code>tar xzf deskflow-*.tar.gz
+cd deskflow-*/
+./start.sh</code></pre></div>
+<h3>Windows</h3>
+<p>Extract the <code>.zip</code> and double-click <code>start.bat</code>, or run this in PowerShell from that folder:</p>
+<div class="term term--compact"><div class="term__head"><span>PowerShell</span><button type="button" class="copy-btn" data-copy="c2" aria-label="Copy PowerShell"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c2" tabindex="0"><code>.\start.ps1</code></pre></div>
+<p>Open <code>http://localhost:8000</code> and register the first account. The first start also creates your <code>.env</code> file with fresh secret keys, and sets up the database.</p>
+<h3>Start options</h3>
+<div class="doc-table"><table><thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>--demo</code></td><td>Adds demo companies, people and bookings, if the database is empty</td></tr><tr><td><code>--host 0.0.0.0</code></td><td>Lets other devices on your network connect</td></tr><tr><td><code>--port 8001</code></td><td>Uses another port for the web app</td></tr><tr><td><code>--no-queue</code></td><td>Does not start the queue worker</td></tr><tr><td><code>--no-reverb</code></td><td>Does not start the WebSocket server</td></tr></tbody></table></div>
+<p>On Windows, add them the same way: <code>.\start.ps1 --demo</code>.</p>
+</section>
+
+<section class="doc-sec" id="service" aria-labelledby="service-h">
+<h2 id="service-h">Keep it running on a server</h2>
+<p>On Linux, let systemd start DeskFlow with the server and restart it after a crash. Put the app in <code>/opt/deskflow</code> with its own user:</p>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c3" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c3" tabindex="0"><code>sudo useradd --system --home-dir /opt/deskflow --shell /usr/sbin/nologin deskflow
+sudo mkdir -p /opt/deskflow
+sudo tar xzf deskflow-*.tar.gz -C /opt/deskflow --strip-components=1
+sudo chown -R deskflow:deskflow /opt/deskflow</code></pre></div>
+<p>Create the service file:</p>
+<div class="term term--compact"><div class="term__head"><span>/etc/systemd/system/deskflow.service</span><button type="button" class="copy-btn" data-copy="c4" aria-label="Copy /etc/systemd/system/deskflow.service"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c4" tabindex="0"><code>[Unit]
+Description=DeskFlow desk booking
+After=network.target
+
+[Service]
+User=deskflow
+WorkingDirectory=/opt/deskflow
+ExecStart=/opt/deskflow/deskflow start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target</code></pre></div>
+<p>Start it and follow its log:</p>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c5" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c5" tabindex="0"><code>sudo systemctl daemon-reload
+sudo systemctl enable --now deskflow
+sudo journalctl -u deskflow -f</code></pre></div>
+<p>For macOS and Windows services, see the <a class="inline-link" href="https://github.com/Kamleshpaul/deskflow/blob/main/docs/RELEASE.md#running-as-a-service" target="_blank" rel="noopener noreferrer">release guide</a>.</p>
+</section>
+
+<section class="doc-sec" id="https" aria-labelledby="https-h">
+<h2 id="https-h">Use your own domain with HTTPS</h2>
+<p>DeskFlow has no HTTPS of its own, so put a reverse proxy in front. The proxy sends <code>/app/</code> and <code>/apps/</code> to the WebSocket server on port 8080, and everything else to the web app on port 8000.</p>
+<p>With Caddy, which gets the certificate for you:</p>
+<div class="term term--compact"><div class="term__head"><span>/etc/caddy/Caddyfile</span><button type="button" class="copy-btn" data-copy="c6" aria-label="Copy /etc/caddy/Caddyfile"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c6" tabindex="0"><code>desk.example.com {
+    @websocket path /app/* /apps/*
+    reverse_proxy @websocket 127.0.0.1:8080
+    reverse_proxy 127.0.0.1:8000
+}</code></pre></div>
+<p>Or with nginx, inside the <code>server</code> block that has your certificate:</p>
+<div class="term term--compact"><div class="term__head"><span>nginx</span><button type="button" class="copy-btn" data-copy="c7" aria-label="Copy nginx"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c7" tabindex="0"><code>client_max_body_size 16m;
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+location ~ ^/apps?/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection &quot;upgrade&quot;;
+    proxy_read_timeout 120s;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:8000;
+}</code></pre></div>
+<p>Then tell DeskFlow its public address and restart it:</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c8" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c8" tabindex="0"><code>APP_URL=https://desk.example.com
+REVERB_HOST=desk.example.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+REVERB_SERVER_HOST=127.0.0.1
+
+<span class="c"># From 0.5.1: the address your proxy connects from</span>
+TRUSTED_PROXIES=127.0.0.1</code></pre></div>
+<p class="doc-note">Open only ports 80 and 443 to the internet. Once your own account and company exist, <a class="inline-link" href="#recipe-signup">close sign-up</a> too.</p>
+</section>
+
+<section class="doc-sec" id="backup" aria-labelledby="backup-h">
+<h2 id="backup-h">Back up and upgrade</h2>
+<p>Everything you need to keep is in two places: the <code>.env</code> file and the <code>storage/</code> folder, which holds the database, room plans and logos. Stop DeskFlow, then copy both together.</p>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c9" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c9" tabindex="0"><code>sudo systemctl stop deskflow
+sudo tar czf backup-deskflow.tar.gz -C /opt/deskflow .env storage
+sudo systemctl start deskflow</code></pre></div>
+<p>To upgrade, make a backup, extract the new release over the old folder and start again. Your <code>.env</code> and data stay as they are, and database changes run by themselves.</p>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c10" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c10" tabindex="0"><code>sudo systemctl stop deskflow
+sudo tar xzf deskflow-*.tar.gz -C /opt/deskflow --strip-components=1
+sudo chown -R deskflow:deskflow /opt/deskflow
+sudo systemctl start deskflow</code></pre></div>
+<p class="doc-note">Keep only the new archive in the folder you run this from, so <code>deskflow-*.tar.gz</code> matches one file.</p>
+</section>
+
+<section class="doc-sec" id="change-env" aria-labelledby="change-env-h">
+<h2 id="change-env-h">Change a setting</h2>
+<p>All server settings live in one text file named <code>.env</code>, in the same folder as the <code>deskflow</code> program. The first start creates it.</p>
+<ol class="doc-steps"><li>Open the file, for example with <code>sudo nano /opt/deskflow/.env</code>. It is a hidden file, so your file manager may not show it.</li><li>Change the value after the <code>=</code>, or add the line if it is missing. Put values with spaces in double quotes, and values with a <code>$</code> in single quotes.</li><li>Save the file and restart DeskFlow. Settings are only read at startup.</li></ol>
+<div class="term term--compact"><div class="term__head"><span>Restart</span><button type="button" class="copy-btn" data-copy="c11" aria-label="Copy Restart"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c11" tabindex="0"><code><span class="c"># As a service</span>
+sudo systemctl restart deskflow
+
+<span class="c"># Started by hand: press Ctrl+C, then</span>
+./start.sh</code></pre></div>
+<p>A variable set by the server itself, such as <code>Environment=</code> in the systemd file, wins over the same line in <code>.env</code>. If a value makes no sense, DeskFlow refuses to start and names the line to fix.</p>
+<p class="doc-note">Never share <code>.env</code> or copy a new <code>.env.example</code> over it. It holds your secret keys.</p>
+</section>
+
+<section class="doc-sec" id="recipes" aria-labelledby="recipes-h">
+<h2 id="recipes-h">Common changes</h2>
+<p>Copy the lines into <code>.env</code>, put in your own values and restart.</p>
+<div class="doc-recipe" id="recipe-lan"><h3>Open it from other devices on your network</h3><p>Then browse to <code>http://</code> and the computer's address, such as <code>http://192.168.1.20:8000</code>. Ports 8000 and 8080 must both be reachable.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c12" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c12" tabindex="0"><code>SERVER_HOST=0.0.0.0
+APP_URL=http://192.168.1.20:8000</code></pre></div></div>
+<div class="doc-recipe" id="recipe-ports"><h3>Use other ports</h3><p><code>REVERB_SERVER_PORT</code> is the port the WebSocket server opens. <code>REVERB_PORT</code> is the one browsers connect to. Without a proxy they are the same.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c13" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c13" tabindex="0"><code>SERVER_PORT=9000
+APP_URL=http://localhost:9000
+REVERB_SERVER_PORT=9080
+REVERB_PORT=9080</code></pre></div></div>
+<div class="doc-recipe" id="recipe-google"><h3>Sign in with Google</h3><p>Create an OAuth client in the Google Cloud console with the callback <code>https://desk.example.com/login/service/google/callback</code>. The button appears once both values are set.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c14" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c14" tabindex="0"><code>GOOGLE_CLIENT_ID=your-client-id
+GOOGLE_CLIENT_SECRET=your-client-secret</code></pre></div></div>
+<div class="doc-recipe" id="recipe-microsoft"><h3>Sign in with Microsoft</h3><p>Register an app in Microsoft Entra with the callback <code>https://desk.example.com/login/service/azure/callback</code>. <code>AZURE_TENANT</code> must be your own tenant ID; <code>common</code> is not accepted.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c15" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c15" tabindex="0"><code>AZURE_CLIENT_ID=your-client-id
+AZURE_CLIENT_SECRET=your-client-secret
+AZURE_TENANT=your-tenant-id</code></pre></div></div>
+<div class="doc-recipe" id="recipe-sso"><h3>Allow only Google and Microsoft sign-in</h3><p>Try the Google or Microsoft button first. With passwords off, nobody can sign in without one. This applies to every company on the server.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c16" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c16" tabindex="0"><code>PASSWORD_LOGIN=false</code></pre></div></div>
+<div class="doc-recipe" id="recipe-signup"><h3>Close sign-up <span class="doc-new">From 0.5.1</span></h3><p>Create your own account and company first. After this, only people an admin invites by email can create an account, and nobody can add another company.</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c17" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c17" tabindex="0"><code>SIGNUP=false</code></pre></div></div>
+<div class="doc-recipe" id="recipe-email"><h3>Send real email</h3><p>Each company can add its own SMTP server in <strong>Admin &rarr; Email</strong>, with no change to <code>.env</code>. For companies without one, the server can send through Resend:</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c18" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c18" tabindex="0"><code>MAIL_MAILER=resend
+RESEND_API_KEY=your-api-key
+MAIL_FROM_ADDRESS=desks@example.com
+MAIL_FROM_NAME=&quot;${APP_NAME}&quot;</code></pre></div>
+<p>With the default, <code>log</code>, emails are only written to the log and nobody receives them.</p></div>
+<div class="doc-recipe" id="recipe-key"><h3>Replace the secret key</h3><p>Copy the current <code>APP_KEY</code> value into <code>APP_PREVIOUS_KEYS</code>, so people stay signed in and saved SMTP passwords can still be read:</p>
+<div class="term term--compact"><div class="term__head"><span>.env</span><button type="button" class="copy-btn" data-copy="c19" aria-label="Copy .env"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c19" tabindex="0"><code>APP_PREVIOUS_KEYS=your-current-app-key</code></pre></div>
+<p>Then create the new key from the DeskFlow folder and restart:</p>
+<div class="term term--compact"><div class="term__head"><span>Terminal</span><button type="button" class="copy-btn" data-copy="c20" aria-label="Copy Terminal"><svg class="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/></svg><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Copy</span></button></div><pre id="c20" tabindex="0"><code>cd /opt/deskflow
+sudo -u deskflow ./deskflow key:generate --force</code></pre></div></div>
+</section>
+
+<section class="doc-sec" id="settings" aria-labelledby="settings-h">
+<h2 id="settings-h">All settings</h2>
+<p>The default is what a new install starts with. Names and values are exact, so copy them as they are.</p>
+<div class="env-search"><label for="env-q">Find a setting</label><input id="env-q" type="search" placeholder="Try port, email or session" autocomplete="off" spellcheck="false"><p id="env-count" role="status">79 settings</p></div>
+<section class="env-group" aria-labelledby="env-app"><h3 id="env-app">App</h3><dl><div class="env-row" id="APP_NAME"><dt><a href="#APP_NAME"><code>APP_NAME</code></a></dt><dd class="env-row__text">The name shown in the browser title and in emails.</dd><dd class="env-row__def">Default: <code>DeskFlow</code></dd></div><div class="env-row" id="APP_URL"><dt><a href="#APP_URL"><code>APP_URL</code></a></dt><dd class="env-row__text">The address people open DeskFlow on. Sign-in callbacks and invitation links use it. An <code>https://</code> address also makes cookies HTTPS-only.</dd><dd class="env-row__def">Default: <code>http://localhost:8000</code></dd></div><div class="env-row" id="APP_KEY"><dt><a href="#APP_KEY"><code>APP_KEY</code></a></dt><dd class="env-row__text">Encrypts cookies and saved SMTP passwords. Back it up; without it that data can't be read.</dd><dd class="env-row__def">Default: created on first start</dd></div><div class="env-row" id="APP_PREVIOUS_KEYS"><dt><a href="#APP_PREVIOUS_KEYS"><code>APP_PREVIOUS_KEYS</code></a></dt><dd class="env-row__text">Old keys, separated by commas, after you replace <code>APP_KEY</code>.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="APP_ENV"><dt><a href="#APP_ENV"><code>APP_ENV</code></a></dt><dd class="env-row__text">Leave on <code>production</code>. <code>local</code> is for development.</dd><dd class="env-row__def">Default: <code>production</code></dd></div><div class="env-row" id="APP_DEBUG"><dt><a href="#APP_DEBUG"><code>APP_DEBUG</code></a></dt><dd class="env-row__text">Shows error details to everyone who hits an error. Keep it <code>false</code> on a real server.</dd><dd class="env-row__def">Default: <code>false</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-sign-in"><h3 id="env-sign-in">Sign-in</h3><dl><div class="env-row" id="PASSWORD_LOGIN"><dt><a href="#PASSWORD_LOGIN"><code>PASSWORD_LOGIN</code></a></dt><dd class="env-row__text"><code>false</code> leaves only Google and Microsoft sign-in, for every company.</dd><dd class="env-row__def">Default: <code>true</code></dd></div><div class="env-row" id="SIGNUP"><dt><a href="#SIGNUP"><code>SIGNUP</code></a><span class="doc-new">From 0.5.1</span></dt><dd class="env-row__text"><code>false</code> allows new accounts by email invitation only.</dd><dd class="env-row__def">Default: <code>true</code></dd></div><div class="env-row" id="GOOGLE_CLIENT_ID"><dt><a href="#GOOGLE_CLIENT_ID"><code>GOOGLE_CLIENT_ID</code></a></dt><dd class="env-row__text">The client ID from the Google Cloud console.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="GOOGLE_CLIENT_SECRET"><dt><a href="#GOOGLE_CLIENT_SECRET"><code>GOOGLE_CLIENT_SECRET</code></a></dt><dd class="env-row__text">The client secret from the Google Cloud console.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AZURE_CLIENT_ID"><dt><a href="#AZURE_CLIENT_ID"><code>AZURE_CLIENT_ID</code></a></dt><dd class="env-row__text">The application ID from Microsoft Entra.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AZURE_CLIENT_SECRET"><dt><a href="#AZURE_CLIENT_SECRET"><code>AZURE_CLIENT_SECRET</code></a></dt><dd class="env-row__text">The client secret from Microsoft Entra.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AZURE_TENANT"><dt><a href="#AZURE_TENANT"><code>AZURE_TENANT</code></a></dt><dd class="env-row__text">Your own tenant ID. <code>common</code>, <code>organizations</code> and <code>consumers</code> are not accepted.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="BCRYPT_ROUNDS"><dt><a href="#BCRYPT_ROUNDS"><code>BCRYPT_ROUNDS</code></a></dt><dd class="env-row__text">How hard password hashes are to crack. Each step up doubles the time a sign-in takes.</dd><dd class="env-row__def">Default: <code>12</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-web-server"><h3 id="env-web-server">Web server</h3><dl><div class="env-row" id="SERVER_HOST"><dt><a href="#SERVER_HOST"><code>SERVER_HOST</code></a></dt><dd class="env-row__text"><code>0.0.0.0</code> lets other devices connect. <code>--host</code> overrides it.</dd><dd class="env-row__def">Default: <code>127.0.0.1</code></dd></div><div class="env-row" id="SERVER_PORT"><dt><a href="#SERVER_PORT"><code>SERVER_PORT</code></a></dt><dd class="env-row__text">The port of the web app. <code>--port</code> overrides it.</dd><dd class="env-row__def">Default: <code>8000</code></dd></div><div class="env-row" id="TRUSTED_PROXIES"><dt><a href="#TRUSTED_PROXIES"><code>TRUSTED_PROXIES</code></a><span class="doc-new">From 0.5.1</span></dt><dd class="env-row__text">The address or network of your reverse proxy, separated by commas. Without it, all visitors share one rate limit.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="SERVER_MAX_CONNECTIONS"><dt><a href="#SERVER_MAX_CONNECTIONS"><code>SERVER_MAX_CONNECTIONS</code></a></dt><dd class="env-row__text">How many connections may be open at once. <code>0</code> removes the limit.</dd><dd class="env-row__def">Default: <code>8192</code></dd></div><div class="env-row" id="SERVER_IDLE_TIMEOUT"><dt><a href="#SERVER_IDLE_TIMEOUT"><code>SERVER_IDLE_TIMEOUT</code></a></dt><dd class="env-row__text">Seconds before an idle connection is closed.</dd><dd class="env-row__def">Default: <code>75</code></dd></div><div class="env-row" id="SERVER_BODY_TIMEOUT"><dt><a href="#SERVER_BODY_TIMEOUT"><code>SERVER_BODY_TIMEOUT</code></a></dt><dd class="env-row__text">Seconds a slow upload may take per 16 KB.</dd><dd class="env-row__def">Default: <code>60</code></dd></div><div class="env-row" id="SERVER_SHUTDOWN_TIMEOUT"><dt><a href="#SERVER_SHUTDOWN_TIMEOUT"><code>SERVER_SHUTDOWN_TIMEOUT</code></a></dt><dd class="env-row__text">Seconds to finish open requests when stopping.</dd><dd class="env-row__def">Default: <code>20</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-live-updates"><h3 id="env-live-updates">Live updates</h3><dl><div class="env-row" id="BROADCAST_CONNECTION"><dt><a href="#BROADCAST_CONNECTION"><code>BROADCAST_CONNECTION</code></a></dt><dd class="env-row__text">Sends live updates to browsers. <code>discard</code> turns them off.</dd><dd class="env-row__def">Default: <code>reverb</code></dd></div><div class="env-row" id="REVERB_HOST"><dt><a href="#REVERB_HOST"><code>REVERB_HOST</code></a></dt><dd class="env-row__text">The host browsers connect to. <code>localhost</code> means the host of the page they are on.</dd><dd class="env-row__def">Default: <code>localhost</code></dd></div><div class="env-row" id="REVERB_PORT"><dt><a href="#REVERB_PORT"><code>REVERB_PORT</code></a></dt><dd class="env-row__text">The port browsers connect to. Use <code>443</code> behind an HTTPS proxy.</dd><dd class="env-row__def">Default: <code>8080</code></dd></div><div class="env-row" id="REVERB_SCHEME"><dt><a href="#REVERB_SCHEME"><code>REVERB_SCHEME</code></a></dt><dd class="env-row__text"><code>https</code> when the site uses HTTPS.</dd><dd class="env-row__def">Default: <code>http</code></dd></div><div class="env-row" id="REVERB_SERVER_HOST"><dt><a href="#REVERB_SERVER_HOST"><code>REVERB_SERVER_HOST</code></a></dt><dd class="env-row__text">The address the WebSocket server listens on. Use <code>127.0.0.1</code> behind a proxy.</dd><dd class="env-row__def">Default: <code>0.0.0.0</code></dd></div><div class="env-row" id="REVERB_SERVER_PORT"><dt><a href="#REVERB_SERVER_PORT"><code>REVERB_SERVER_PORT</code></a></dt><dd class="env-row__text">The port the WebSocket server listens on.</dd><dd class="env-row__def">Default: <code>8080</code></dd></div><div class="env-row" id="REVERB_APP_ID"><dt><a href="#REVERB_APP_ID"><code>REVERB_APP_ID</code></a></dt><dd class="env-row__text">The name of the WebSocket app. Any value works.</dd><dd class="env-row__def">Default: <code>deskflow</code></dd></div><div class="env-row" id="REVERB_APP_KEY"><dt><a href="#REVERB_APP_KEY"><code>REVERB_APP_KEY</code></a></dt><dd class="env-row__text">The public key that browsers use.</dd><dd class="env-row__def">Default: created on first start</dd></div><div class="env-row" id="REVERB_APP_SECRET"><dt><a href="#REVERB_APP_SECRET"><code>REVERB_APP_SECRET</code></a></dt><dd class="env-row__text">The private key. It stays on the server.</dd><dd class="env-row__def">Default: created on first start</dd></div><div class="env-row" id="REVERB_APP_ALLOWED_ORIGINS"><dt><a href="#REVERB_APP_ALLOWED_ORIGINS"><code>REVERB_APP_ALLOWED_ORIGINS</code></a></dt><dd class="env-row__text">Hostnames whose pages may connect, separated by commas.</dd><dd class="env-row__def">Default: every site</dd></div><div class="env-row" id="REVERB_APP_MAX_CONNECTIONS"><dt><a href="#REVERB_APP_MAX_CONNECTIONS"><code>REVERB_APP_MAX_CONNECTIONS</code></a></dt><dd class="env-row__text">How many browsers may be connected at once.</dd><dd class="env-row__def">Default: no limit</dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-email"><h3 id="env-email">Email</h3><dl><div class="env-row" id="MAIL_MAILER"><dt><a href="#MAIL_MAILER"><code>MAIL_MAILER</code></a></dt><dd class="env-row__text"><code>resend</code> sends through Resend. <code>log</code> only writes emails to the log.</dd><dd class="env-row__def">Default: <code>log</code></dd></div><div class="env-row" id="RESEND_API_KEY"><dt><a href="#RESEND_API_KEY"><code>RESEND_API_KEY</code></a></dt><dd class="env-row__text">Your API key from Resend.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="MAIL_FROM_ADDRESS"><dt><a href="#MAIL_FROM_ADDRESS"><code>MAIL_FROM_ADDRESS</code></a></dt><dd class="env-row__text">The sender address for the server's own mailer.</dd><dd class="env-row__def">Default: <code>hello@example.com</code></dd></div><div class="env-row" id="MAIL_FROM_NAME"><dt><a href="#MAIL_FROM_NAME"><code>MAIL_FROM_NAME</code></a></dt><dd class="env-row__text">The sender name.</dd><dd class="env-row__def">Default: <code>&quot;${APP_NAME}&quot;</code></dd></div><div class="env-row" id="MAIL_LOGO_URL"><dt><a href="#MAIL_LOGO_URL"><code>MAIL_LOGO_URL</code></a></dt><dd class="env-row__text">A public link to a PNG logo for the top of emails.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="MAIL_TRIES"><dt><a href="#MAIL_TRIES"><code>MAIL_TRIES</code></a></dt><dd class="env-row__text">How many times to try sending an email.</dd><dd class="env-row__def">Default: <code>3</code></dd></div><div class="env-row" id="MAIL_BACKOFF"><dt><a href="#MAIL_BACKOFF"><code>MAIL_BACKOFF</code></a></dt><dd class="env-row__text">Seconds to wait between those tries.</dd><dd class="env-row__def">Default: <code>10,60</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-database"><h3 id="env-database">Database</h3><dl><div class="env-row" id="DATABASE_URL"><dt><a href="#DATABASE_URL"><code>DATABASE_URL</code></a></dt><dd class="env-row__text">Where the SQLite file is. Keep the options after the <code>?</code>, and keep the file on a local disk.</dd><dd class="env-row__def">Default: <code>sqlite://storage/app/database.sqlite?…</code></dd></div><div class="env-row" id="DB_CONNECTION"><dt><a href="#DB_CONNECTION"><code>DB_CONNECTION</code></a></dt><dd class="env-row__text">The database type. The downloads support SQLite only.</dd><dd class="env-row__def">Default: <code>sqlite</code></dd></div><div class="env-row" id="DB_MAX_CONNECTIONS"><dt><a href="#DB_MAX_CONNECTIONS"><code>DB_MAX_CONNECTIONS</code></a></dt><dd class="env-row__text">How many database connections each process may open.</dd><dd class="env-row__def">Default: <code>10</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-sessions"><h3 id="env-sessions">Sessions</h3><dl><div class="env-row" id="SESSION_LIFETIME"><dt><a href="#SESSION_LIFETIME"><code>SESSION_LIFETIME</code></a></dt><dd class="env-row__text">Minutes without activity before someone is signed out.</dd><dd class="env-row__def">Default: <code>120</code></dd></div><div class="env-row" id="SESSION_EXPIRE_ON_CLOSE"><dt><a href="#SESSION_EXPIRE_ON_CLOSE"><code>SESSION_EXPIRE_ON_CLOSE</code></a></dt><dd class="env-row__text"><code>true</code> signs people out when they close the browser.</dd><dd class="env-row__def">Default: <code>false</code></dd></div><div class="env-row" id="SESSION_DRIVER"><dt><a href="#SESSION_DRIVER"><code>SESSION_DRIVER</code></a></dt><dd class="env-row__text">Where sessions are kept: <code>database</code>, <code>redis</code>, <code>file</code>, <code>cookie</code> or <code>memory</code>.</dd><dd class="env-row__def">Default: <code>database</code></dd></div><div class="env-row" id="SESSION_ENCRYPT"><dt><a href="#SESSION_ENCRYPT"><code>SESSION_ENCRYPT</code></a></dt><dd class="env-row__text"><code>true</code> encrypts stored sessions.</dd><dd class="env-row__def">Default: <code>false</code></dd></div><div class="env-row" id="SESSION_COOKIE"><dt><a href="#SESSION_COOKIE"><code>SESSION_COOKIE</code></a></dt><dd class="env-row__text">The cookie name. It follows <code>APP_NAME</code>.</dd><dd class="env-row__def">Default: <code>deskflow_session</code></dd></div><div class="env-row" id="SESSION_DOMAIN"><dt><a href="#SESSION_DOMAIN"><code>SESSION_DOMAIN</code></a></dt><dd class="env-row__text">The cookie domain, to share it between subdomains.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="SESSION_SECURE_COOKIE"><dt><a href="#SESSION_SECURE_COOKIE"><code>SESSION_SECURE_COOKIE</code></a></dt><dd class="env-row__text">Sends the cookie over HTTPS only.</dd><dd class="env-row__def">Default: on when <code>APP_URL</code> is HTTPS</dd></div><div class="env-row" id="SESSION_SAME_SITE"><dt><a href="#SESSION_SAME_SITE"><code>SESSION_SAME_SITE</code></a></dt><dd class="env-row__text">The cookie's SameSite rule. Keep <code>lax</code> if you use Google or Microsoft sign-in.</dd><dd class="env-row__def">Default: <code>lax</code></dd></div><div class="env-row" id="SESSION_CONNECTION"><dt><a href="#SESSION_CONNECTION"><code>SESSION_CONNECTION</code></a></dt><dd class="env-row__text">Another database or Redis connection for sessions.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="SESSION_TABLE"><dt><a href="#SESSION_TABLE"><code>SESSION_TABLE</code></a></dt><dd class="env-row__text">The table for sessions.</dd><dd class="env-row__def">Default: <code>sessions</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-logs"><h3 id="env-logs">Logs</h3><dl><div class="env-row" id="LOG_LEVEL"><dt><a href="#LOG_LEVEL"><code>LOG_LEVEL</code></a></dt><dd class="env-row__text"><code>error</code>, <code>warn</code>, <code>info</code>, <code>debug</code> or <code>trace</code>.</dd><dd class="env-row__def">Default: <code>info</code></dd></div><div class="env-row" id="LOG_CHANNEL"><dt><a href="#LOG_CHANNEL"><code>LOG_CHANNEL</code></a></dt><dd class="env-row__text"><code>daily</code> writes files to <code>storage/logs</code>. Use <code>stderr,daily</code> for both.</dd><dd class="env-row__def">Default: <code>stderr</code></dd></div><div class="env-row" id="LOG_FORMAT"><dt><a href="#LOG_FORMAT"><code>LOG_FORMAT</code></a></dt><dd class="env-row__text"><code>json</code> writes one JSON object per line.</dd><dd class="env-row__def">Default: <code>text</code></dd></div><div class="env-row" id="LOG_DAILY_DAYS"><dt><a href="#LOG_DAILY_DAYS"><code>LOG_DAILY_DAYS</code></a></dt><dd class="env-row__text">Days to keep daily log files. <code>0</code> keeps all of them.</dd><dd class="env-row__def">Default: <code>14</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-queue-and-cache"><h3 id="env-queue-and-cache">Queue and cache</h3><dl><div class="env-row" id="QUEUE_CONNECTION"><dt><a href="#QUEUE_CONNECTION"><code>QUEUE_CONNECTION</code></a></dt><dd class="env-row__text">Where background jobs wait: <code>database</code>, <code>redis</code> or <code>sqs</code>.</dd><dd class="env-row__def">Default: <code>database</code></dd></div><div class="env-row" id="DB_QUEUE"><dt><a href="#DB_QUEUE"><code>DB_QUEUE</code></a></dt><dd class="env-row__text">The default queue name.</dd><dd class="env-row__def">Default: <code>default</code></dd></div><div class="env-row" id="DB_QUEUE_CONNECTION"><dt><a href="#DB_QUEUE_CONNECTION"><code>DB_QUEUE_CONNECTION</code></a></dt><dd class="env-row__text">Another database connection for jobs.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="DB_QUEUE_TABLE"><dt><a href="#DB_QUEUE_TABLE"><code>DB_QUEUE_TABLE</code></a></dt><dd class="env-row__text">The table for waiting jobs.</dd><dd class="env-row__def">Default: <code>jobs</code></dd></div><div class="env-row" id="DB_QUEUE_FAILED_CONNECTION"><dt><a href="#DB_QUEUE_FAILED_CONNECTION"><code>DB_QUEUE_FAILED_CONNECTION</code></a></dt><dd class="env-row__text">Another database connection for failed jobs.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="DB_QUEUE_FAILED_TABLE"><dt><a href="#DB_QUEUE_FAILED_TABLE"><code>DB_QUEUE_FAILED_TABLE</code></a></dt><dd class="env-row__text">The table for failed jobs.</dd><dd class="env-row__def">Default: <code>failed_jobs</code></dd></div><div class="env-row" id="CACHE_STORE"><dt><a href="#CACHE_STORE"><code>CACHE_STORE</code></a></dt><dd class="env-row__text">Where the cache is kept: <code>database</code>, <code>redis</code> or <code>memory</code>.</dd><dd class="env-row__def">Default: <code>database</code></dd></div><div class="env-row" id="CACHE_PREFIX"><dt><a href="#CACHE_PREFIX"><code>CACHE_PREFIX</code></a></dt><dd class="env-row__text">Goes in front of every cache key. It follows <code>APP_NAME</code>.</dd><dd class="env-row__def">Default: <code>deskflow_cache_</code></dd></div><div class="env-row" id="DB_CACHE_CONNECTION"><dt><a href="#DB_CACHE_CONNECTION"><code>DB_CACHE_CONNECTION</code></a></dt><dd class="env-row__text">Another database connection for the cache.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="DB_CACHE_TABLE"><dt><a href="#DB_CACHE_TABLE"><code>DB_CACHE_TABLE</code></a></dt><dd class="env-row__text">The table for the cache.</dd><dd class="env-row__def">Default: <code>cache</code></dd></div><div class="env-row" id="DB_CACHE_LOCK_CONNECTION"><dt><a href="#DB_CACHE_LOCK_CONNECTION"><code>DB_CACHE_LOCK_CONNECTION</code></a></dt><dd class="env-row__text">Another database connection for cache locks.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="DB_CACHE_LOCK_TABLE"><dt><a href="#DB_CACHE_LOCK_TABLE"><code>DB_CACHE_LOCK_TABLE</code></a></dt><dd class="env-row__text">The table for cache locks.</dd><dd class="env-row__def">Default: <code>cache_locks</code></dd></div></dl></section>
+<section class="env-group" aria-labelledby="env-redis-and-amazon-sqs"><h3 id="env-redis-and-amazon-sqs">Redis and Amazon SQS</h3><dl><div class="env-row" id="REDIS_URL"><dt><a href="#REDIS_URL"><code>REDIS_URL</code></a></dt><dd class="env-row__text">Your Redis server. Only used when a setting above is <code>redis</code>.</dd><dd class="env-row__def">Default: <code>redis://127.0.0.1:6379</code></dd></div><div class="env-row" id="REDIS_DB"><dt><a href="#REDIS_DB"><code>REDIS_DB</code></a></dt><dd class="env-row__text">The Redis database number.</dd><dd class="env-row__def">Default: <code>0</code></dd></div><div class="env-row" id="REDIS_CACHE_DB"><dt><a href="#REDIS_CACHE_DB"><code>REDIS_CACHE_DB</code></a></dt><dd class="env-row__text">The Redis database number for the cache.</dd><dd class="env-row__def">Default: <code>1</code></dd></div><div class="env-row" id="REDIS_QUEUE_CONNECTION"><dt><a href="#REDIS_QUEUE_CONNECTION"><code>REDIS_QUEUE_CONNECTION</code></a></dt><dd class="env-row__text">The Redis connection for jobs.</dd><dd class="env-row__def">Default: <code>default</code></dd></div><div class="env-row" id="REDIS_QUEUE"><dt><a href="#REDIS_QUEUE"><code>REDIS_QUEUE</code></a></dt><dd class="env-row__text">The default queue name in Redis.</dd><dd class="env-row__def">Default: <code>default</code></dd></div><div class="env-row" id="SQS_PREFIX"><dt><a href="#SQS_PREFIX"><code>SQS_PREFIX</code></a></dt><dd class="env-row__text">The start of your queue URL. Only used when <code>QUEUE_CONNECTION</code> is <code>sqs</code>.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="SQS_QUEUE"><dt><a href="#SQS_QUEUE"><code>SQS_QUEUE</code></a></dt><dd class="env-row__text">The default SQS queue.</dd><dd class="env-row__def">Default: <code>default</code></dd></div><div class="env-row" id="SQS_SUFFIX"><dt><a href="#SQS_SUFFIX"><code>SQS_SUFFIX</code></a></dt><dd class="env-row__text">Goes after every SQS queue name.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AWS_ACCESS_KEY_ID"><dt><a href="#AWS_ACCESS_KEY_ID"><code>AWS_ACCESS_KEY_ID</code></a></dt><dd class="env-row__text">Your AWS key, for SQS.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AWS_SECRET_ACCESS_KEY"><dt><a href="#AWS_SECRET_ACCESS_KEY"><code>AWS_SECRET_ACCESS_KEY</code></a></dt><dd class="env-row__text">Your AWS secret, for SQS.</dd><dd class="env-row__def">Default: empty</dd></div><div class="env-row" id="AWS_DEFAULT_REGION"><dt><a href="#AWS_DEFAULT_REGION"><code>AWS_DEFAULT_REGION</code></a></dt><dd class="env-row__text">The AWS region of your queue.</dd><dd class="env-row__def">Default: <code>us-east-1</code></dd></div></dl></section>
+<p class="env-none" id="env-none" hidden>No setting matches that. Try a shorter word.</p>
+<p class="doc-note"><code>.env.example</code> also lists <code>FILESYSTEM_DISK</code>, <code>INERTIA_SSR</code>, <code>AWS_BUCKET</code>, <code>AWS_USE_PATH_STYLE_ENDPOINT</code> and the <code>SMS_</code>, <code>TELNYX_</code>, <code>SLACK_</code> and <code>OTEL_</code> lines. DeskFlow's downloads don't use them, so leave them alone.</p>
+</section>
+
+<section class="doc-sec" id="trouble" aria-labelledby="trouble-h">
+<h2 id="trouble-h">Fix common problems</h2>
+<dl class="doc-faq"><div><dt>A change in <code>.env</code> does nothing</dt><dd>Restart DeskFlow. If it still has no effect, check that you edited the file next to the <code>deskflow</code> program, that the line has no <code>#</code> in front, and that the service file does not set the same variable.</dd></div><div><dt>The port is already in use</dt><dd>Another program has port 8000 or 8080. <a class="inline-link" href="#recipe-ports">Use other ports</a>.</dd></div><div><dt>The page opens, but seats don't update live</dt><dd>The browser can't reach the WebSocket server. On a local network, open port 8080. Behind HTTPS, check the <code>REVERB_</code> lines and the <a class="inline-link" href="#https">proxy rules</a>.</dd></div><div><dt>Google or Microsoft shows a redirect error</dt><dd>The callback registered with the provider must match <code>APP_URL</code> exactly, including <code>https://</code> and the port.</dd></div><div><dt>People can't stay signed in</dt><dd>If <code>APP_URL</code> starts with <code>https://</code>, the cookie only works over HTTPS. Open the site by that address, not by <code>http://</code> and an IP address.</dd></div><div><dt>Invitation emails don't arrive</dt><dd><code>MAIL_MAILER=log</code> sends nothing. <a class="inline-link" href="#recipe-email">Set up email</a>, or copy the invitation link from the admin page.</dd></div></dl>
+</section>
+</main>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer__grid">
+      <div class="footer__brand">
+        <a class="brand" href="../" aria-label="DeskFlow home">
+          <span class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/>
+              <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/>
+              <path d="M5 18v2"/><path d="M19 18v2"/>
+            </svg>
+          </span>
+          <span class="brand__name">DeskFlow</span>
+        </a>
+        <p>Open-source, self-hosted desk booking for hybrid offices. Built with Laravel for Rust, React and SQLite.</p>
+      </div>
+      <div class="footer__col">
+        <h3>Product</h3>
+        <ul>
+          <li><a href="../#booking">Room booking</a></li>
+          <li><a href="../#week">Daily habits</a></li>
+          <li><a href="../#reliability">Data integrity</a></li>
+          <li><a href="../#capabilities">All features</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>Admin</h3>
+        <ul>
+          <li><a href="../#builder">Seat builder</a></li>
+          <li><a href="../#admin">Rules &amp; reports</a></li>
+          <li><a href="../#themes">Company themes</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>Deployment</h3>
+        <ul>
+          <li><a href="../#deploy">Install options</a></li>
+          <li><a href="../#performance">Server requirements</a></li>
+          <li><a href="./">Deployment guide</a></li>
+          <li><a href="#settings">All settings</a></li>
+          <li><a href="https://github.com/Kamleshpaul/deskflow/releases" target="_blank" rel="noopener noreferrer">All releases</a></li>
+          <li><a href="../#faq">FAQ</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/Kamleshpaul/deskflow" target="_blank" rel="noopener noreferrer">Source code</a></li>
+          <li><a href="https://github.com/Kamleshpaul/deskflow/issues" target="_blank" rel="noopener noreferrer">Report a bug</a></li>
+          <li><a href="https://github.com/Kamleshpaul/deskflow/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer__legal">
+      <span>&copy; 2026 DeskFlow contributors</span>
+      <span>Theme presets by <a href="https://tweakcn.com" target="_blank" rel="noopener noreferrer">tweakcn</a> (Apache 2.0)</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="docs.js"></script>
+</body>
+</html>

@@ -437,7 +437,7 @@ cd deskflow-<version>-<target>
 ./start.sh --demo
 ```
 
-On Windows, extract the `.zip` and double-click `start.bat` (or run `.\start.ps1 -demo`).
+On Windows, extract the `.zip` and double-click `start.bat` (or run `.\start.ps1 --demo`).
 
 `start` creates `.env` on the first run, migrates the database, and runs the web app, queue worker
 and Reverb together; `--demo` seeds the demo company and logins. See
@@ -872,7 +872,7 @@ lock both rows before checking for conflicts). MySQL also has no partial indexes
 ### Cutting a release
 
 1. Bump `version` in `Cargo.toml` and add a `## [x.y.z]` section to `CHANGELOG.md`.
-2. Tag and push it: `git tag v0.5.0 && git push origin v0.5.0`.
+2. Tag and push it: `git tag v0.5.1 && git push origin v0.5.1`.
 3. `.github/workflows/release.yml` builds the frontend once, builds the binary for each target,
    assembles and smoke-tests the archives, and publishes them with their `.sha256` checksums to
    GitHub Releases. The release notes are that version's `CHANGELOG.md` section, followed by

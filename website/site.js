@@ -13,9 +13,12 @@ document.documentElement.classList.add('js');
   const header = $('#header');
   const toggle = $('#nav-toggle');
   const menu = $('#mobile-menu');
-  const navLinks = $$('.nav .nav__link');
+  const navLinks = $$('.nav .nav__link[href^="#"]');
 
-  const onScroll = () => header.classList.toggle('is-scrolled', scrollY > 12);
+  const onScroll = () => {
+    header.classList.toggle('is-scrolled', scrollY > 12);
+    if (scrollY <= 12) navLinks.forEach(l => l.classList.remove('is-active'));
+  };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 

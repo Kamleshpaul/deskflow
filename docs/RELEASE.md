@@ -17,9 +17,9 @@ Each archive has a `.sha256` next to it. Check it before running:
 
 ```bash
 # Linux
-sha256sum -c deskflow-0.5.0-x86_64-unknown-linux-gnu.tar.gz.sha256
+sha256sum -c deskflow-0.5.1-x86_64-unknown-linux-gnu.tar.gz.sha256
 # macOS
-shasum -a 256 -c deskflow-0.5.0-aarch64-apple-darwin.tar.gz.sha256
+shasum -a 256 -c deskflow-0.5.1-aarch64-apple-darwin.tar.gz.sha256
 ```
 
 ## Ubuntu / Linux
@@ -62,7 +62,7 @@ xattr -dr com.apple.quarantine deskflow-<version>-<target>
 2. Double-click `start.bat`, or from PowerShell in that folder:
 
    ```powershell
-   .\start.ps1 -demo
+   .\start.ps1 --demo
    ```
 
 Then open <http://localhost:8000>.
@@ -74,7 +74,7 @@ If PowerShell refuses to run the script (`running scripts is disabled on this sy
 `start.bat` or allow it for this one command:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File start.ps1 -demo
+powershell -ExecutionPolicy Bypass -File start.ps1 --demo
 ```
 
 ## Ports

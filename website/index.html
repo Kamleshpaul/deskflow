@@ -45,7 +45,9 @@
       <a class="nav__link" href="#builder">Seat builder</a>
       <a class="nav__link" href="#admin">Admin</a>
       <a class="nav__link" href="#themes">Themes</a>
+      <a class="nav__link" href="#performance">Performance</a>
       <a class="nav__link" href="#deploy">Deploy</a>
+      <a class="nav__link" href="docs/">Docs</a>
       <a class="nav__link" href="#faq">FAQ</a>
     </nav>
 
@@ -68,7 +70,9 @@
       <a href="#builder">Seat builder</a>
       <a href="#admin">Admin</a>
       <a href="#themes">Themes</a>
+      <a href="#performance">Performance</a>
       <a href="#deploy">Deploy</a>
+      <a href="docs/">Docs</a>
       <a href="#faq">FAQ</a>
       <div class="mobile-menu__foot">
         <a class="btn btn--secondary" href="https://github.com/Kamleshpaul/deskflow" target="_blank" rel="noopener noreferrer">View on GitHub</a>
@@ -156,27 +160,28 @@
     </div>
   </section>
 
-  <!-- Proof / Metrics Strip -->
-  <section class="metrics" aria-label="Architecture at a glance">
+  <!-- Headline numbers -->
+  <section class="metrics" aria-label="DeskFlow in numbers">
     <div class="container">
       <div class="metrics__grid">
         <div class="metric">
-          <span class="metric__value">1 binary</span>
-          <span class="metric__label">Web app, queue worker &amp; WebSockets</span>
+          <span class="metric__value">122 <small>MB</small></span>
+          <span class="metric__label">RAM after start, with the queue and WebSockets running</span>
         </div>
         <div class="metric">
-          <span class="metric__value">0 clashes</span>
-          <span class="metric__label">Transaction + partial unique indexes</span>
+          <span class="metric__value">2,178 <small>req/s</small></span>
+          <span class="metric__label">Room map for signed-in people, read from the database</span>
         </div>
         <div class="metric">
-          <span class="metric__value">42 themes</span>
-          <span class="metric__label">Bundled tweakcn presets + custom CSS</span>
+          <span class="metric__value">900+ <small>bookings/s</small></span>
+          <span class="metric__label">42 people booking at once, 0 double bookings</span>
         </div>
         <div class="metric">
-          <span class="metric__value">223 tests</span>
-          <span class="metric__label">Rust feature &amp; unit test suite</span>
+          <span class="metric__value">54 <small>MB</small></span>
+          <span class="metric__label">Disk space for the whole app, from a 25 MB download</span>
         </div>
       </div>
+      <a class="metrics__more" href="#performance">See how we measured it <span aria-hidden="true">&rarr;</span></a>
       <div class="stack-row" aria-label="Built with">
         <span class="stack-row__label">Powered by</span>
         <span class="stack-pill"><img src="assets/icons/rust.svg" alt="" width="15" height="15">Rust 1.99+</span>
@@ -925,10 +930,108 @@
             <li>Emails through your own SMTP server</li>
             <li>Light, dark &amp; system appearance</li>
             <li>Accessible charts + CSV export</li>
-            <li>223 automated Rust tests</li>
+            <li>236 automated Rust tests</li>
           </ul>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- Performance & requirements -->
+  <section class="section section--dark" id="performance" aria-labelledby="perf-h">
+    <div class="dark-grid" aria-hidden="true"></div>
+    <div class="container">
+      <div class="section-head section-head--split" data-reveal>
+        <div>
+          <p class="eyebrow eyebrow--dark">Performance</p>
+          <h2 id="perf-h">The whole stack runs in under 200 MB of RAM.</h2>
+        </div>
+        <p class="section-lead">
+          That covers the web app, queue worker, WebSocket server and database while 50 connections load pages non-stop.
+        </p>
+      </div>
+
+      <div class="perf-grid">
+        <div class="perf-card" data-reveal>
+          <div class="perf-card__head">
+            <h3>Requests per second</h3>
+            <span>50 connections</span>
+          </div>
+          <ul class="bench">
+            <li>
+              <span class="bench__name">Room map</span>
+              <span class="bench__val">2,178</span>
+              <span class="bench__track" aria-hidden="true"><i style="--w:100.0%"></i></span>
+              <span class="bench__time">23 ms median, 99% within 32 ms</span>
+            </li>
+            <li>
+              <span class="bench__name">Book page</span>
+              <span class="bench__val">1,470</span>
+              <span class="bench__track" aria-hidden="true"><i style="--w:67.5%"></i></span>
+              <span class="bench__time">31 ms median, 99% within 81 ms</span>
+            </li>
+            <li>
+              <span class="bench__name">Admin reports</span>
+              <span class="bench__val">1,260</span>
+              <span class="bench__track" aria-hidden="true"><i style="--w:57.9%"></i></span>
+              <span class="bench__time">38 ms median, 99% within 64 ms</span>
+            </li>
+            <li>
+              <span class="bench__name">Dashboard</span>
+              <span class="bench__val">671</span>
+              <span class="bench__track" aria-hidden="true"><i style="--w:30.8%"></i></span>
+              <span class="bench__time">73 ms median, 99% within 91 ms</span>
+            </li>
+          </ul>
+          <p class="perf-card__foot">The login page, which loads no office data, reaches <b>12,582</b> requests per second.</p>
+        </div>
+
+        <div class="perf-side">
+          <div class="perf-card" data-reveal>
+            <div class="perf-card__head">
+              <h3>Memory</h3>
+              <span>out of 512 MB</span>
+            </div>
+            <ul class="bench bench--mem">
+              <li>
+                <span>Idle</span><b>82 MB</b>
+                <span class="bench__track" aria-hidden="true"><i style="--w:16.0%"></i></span>
+              </li>
+              <li>
+                <span>Just started</span><b>122 MB</b>
+                <span class="bench__track" aria-hidden="true"><i style="--w:23.8%"></i></span>
+              </li>
+              <li>
+                <span>Peak under load</span><b>184 MB</b>
+                <span class="bench__track" aria-hidden="true"><i style="--w:35.9%"></i></span>
+              </li>
+            </ul>
+          </div>
+          <div class="perf-card" data-reveal>
+            <div class="perf-card__head"><h3>Booking rush</h3></div>
+            <dl class="perf-facts">
+              <div><dt>Bookings saved</dt><dd>560 in 0.61 s</dd></div>
+              <div><dt>Median wait</dt><dd>33 ms</dd></div>
+              <div><dt>99% saved within</dt><dd>217 ms</dd></div>
+              <div><dt>Double bookings</dt><dd class="is-ok">0</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="needs" data-reveal>
+        <h3>What your server needs</h3>
+        <dl class="needs__grid">
+          <div><dt>Memory</dt><dd>512 MB</dd><dd>Our suggestion, over twice the measured peak</dd></div>
+          <div><dt>Disk</dt><dd>54 MB + data</dd><dd>1,000 bookings add about 0.4 MB</dd></div>
+          <div><dt>Processor</dt><dd>x86_64 or arm64</dd><dd>Linux and macOS on both, Windows on x86_64</dd></div>
+          <div><dt>Other services</dt><dd>None</dd><dd>No Redis, Postgres or Node.js to install</dd></div>
+        </dl>
+      </div>
+
+      <p class="perf-method" data-reveal>
+        Measured on DeskFlow 0.5.0 on an Apple M1 laptop with 8 GB of RAM, with the load test on the same machine. The demo office had 45 people, 213 seats and 620 bookings. Each page is the median of three runs with no failed requests; the booking rush is one run. Your server will give different numbers.
+      </p>
     </div>
   </section>
 
@@ -1002,7 +1105,7 @@
             <div role="tabpanel" id="op-1" aria-labelledby="ot-1">
               <p>Prebuilt for x86_64 (Ubuntu 22.04+ / Debian 12+) and arm64 (Ubuntu 24.04+). Zero OpenSSL dependency — TLS uses rustls.</p>
               <dl class="spec-list">
-                <div><dt>Archive</dt><dd>.tar.gz + .sha256</dd></div>
+                <div><dt>Archive</dt><dd>.tar.gz, 23&ndash;24 MB</dd></div>
                 <div><dt>Default ports</dt><dd>8000 &amp; 8080</dd></div>
                 <div><dt>Health check</dt><dd><code>GET /up</code></dd></div>
               </dl>
@@ -1011,7 +1114,7 @@
             <div role="tabpanel" id="op-2" aria-labelledby="ot-2" hidden>
               <p>Builds for Apple Silicon and Intel. The binary is unsigned, so <code>start.sh</code> clears the quarantine attribute automatically before launching.</p>
               <dl class="spec-list">
-                <div><dt>Archive</dt><dd>.tar.gz + .sha256</dd></div>
+                <div><dt>Archive</dt><dd>.tar.gz, 23&ndash;24 MB</dd></div>
                 <div><dt>Default ports</dt><dd>8000 &amp; 8080</dd></div>
                 <div><dt>Health check</dt><dd><code>GET /up</code></dd></div>
               </dl>
@@ -1020,7 +1123,7 @@
             <div role="tabpanel" id="op-3" aria-labelledby="ot-3" hidden>
               <p>For 64-bit Windows. Double-click <code>start.bat</code> or run PowerShell. If SmartScreen warns on an unsigned app, choose <em>More info &rarr; Run anyway</em>.</p>
               <dl class="spec-list">
-                <div><dt>Archive</dt><dd>.zip + .sha256</dd></div>
+                <div><dt>Archive</dt><dd>.zip, 25 MB</dd></div>
                 <div><dt>Default ports</dt><dd>8000 &amp; 8080</dd></div>
                 <div><dt>Health check</dt><dd><code>GET /up</code></dd></div>
               </dl>
@@ -1099,10 +1202,10 @@ xattr -dr com.apple.quarantine deskflow-*</code></pre>
                 </button>
               </div>
               <pre id="k3" tabindex="0"><code><span class="c"># Inside the extracted folder</span>
-.\start.ps1 -demo
+.\start.ps1 --demo
 
 <span class="c"># If script execution is disabled on your PC</span>
-powershell -ExecutionPolicy Bypass -File start.ps1 -demo</code></pre>
+powershell -ExecutionPolicy Bypass -File start.ps1 --demo</code></pre>
             </div>
           </div>
 
@@ -1176,7 +1279,7 @@ WantedBy=multi-user.target</code></pre>
               <span>SQLite in WAL mode excels on one server. If you move off SQLite, add row locks before conflict checks — <a class="inline-link" href="https://github.com/Kamleshpaul/deskflow#if-you-move-off-sqlite" target="_blank" rel="noopener noreferrer">read the scaling note</a>.</span>
             </li>
           </ul>
-          <a class="inline-link ops-card__link" href="https://github.com/Kamleshpaul/deskflow/blob/main/docs/RELEASE.md" target="_blank" rel="noopener noreferrer">
+          <a class="inline-link ops-card__link" href="docs/">
             Read the full deployment &amp; upgrade guide &rarr;
           </a>
         </div>
@@ -1202,6 +1305,10 @@ WantedBy=multi-user.target</code></pre>
         <details class="faq-item">
           <summary>Is there a hosted cloud version?</summary>
           <p>No. You run DeskFlow on your own server or laptop, and all bookings, users, room plans and themes stay on your machine.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How big a server do we need?</summary>
+          <p>A small one. DeskFlow used 122 MB of RAM after starting and 184 MB at its peak in our load test, so we suggest 512 MB. The app takes 54 MB of disk space, plus your database and uploaded room plans. See <a class="inline-link" href="#performance">all the numbers</a>.</p>
         </details>
         <details class="faq-item">
           <summary>Can we expose DeskFlow to the public internet?</summary>
@@ -1293,7 +1400,9 @@ WantedBy=multi-user.target</code></pre>
         <h3>Deployment</h3>
         <ul>
           <li><a href="#deploy">Install options</a></li>
-          <li><a href="https://github.com/Kamleshpaul/deskflow/blob/main/docs/RELEASE.md" target="_blank" rel="noopener noreferrer">Release guide</a></li>
+          <li><a href="#performance">Server requirements</a></li>
+          <li><a href="docs/">Deployment guide</a></li>
+          <li><a href="docs/#settings">All settings</a></li>
           <li><a href="https://github.com/Kamleshpaul/deskflow/releases" target="_blank" rel="noopener noreferrer">All releases</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>
@@ -1308,7 +1417,7 @@ WantedBy=multi-user.target</code></pre>
       </div>
     </div>
     <div class="footer__legal">
-      <span>&copy; 2026 DeskFlow contributors &middot; Inspired by <a href="https://github.com/igeligel/workplacify" target="_blank" rel="noopener noreferrer">workplacify</a></span>
+      <span>&copy; 2026 DeskFlow contributors</span>
       <span>Theme presets by <a href="https://tweakcn.com" target="_blank" rel="noopener noreferrer">tweakcn</a> (Apache 2.0)</span>
     </div>
   </div>
